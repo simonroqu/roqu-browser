@@ -107,7 +107,7 @@ void run_user_scripts(DOM::Document& document)
     // NB: ladybirdTrustedClick only exists while user scripts run, before any of the page's scripts, so only user
     //     scripts can take it. They must keep it inside a function scope, since a top-level const would be a global.
     JS::PropertyKey trusted_click_key { "ladybirdTrustedClick"_utf16_fly_string };
-    global.define_direct_property(trusted_click_key, JS::NativeFunction::create(realm, trusted_click, 1, trusted_click_key), JS::Attribute::Configurable);
+    global.define_direct_property(trusted_click_key, JS::NativeFunction::create(realm, trusted_click, 1, trusted_click_key, &realm), JS::Attribute::Configurable);
 
     for (auto const& source : user_scripts()) {
         if (!user_script_matches(source, url))
