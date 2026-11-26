@@ -85,6 +85,7 @@
 #include <LibWeb/Namespace.h>
 #include <LibWeb/Page/EventHandler.h>
 #include <LibWeb/Page/RenderingStats.h>
+#include <LibWeb/Page/UserScripts.h>
 #include <LibWeb/Painting/BoxViews.h>
 #include <LibWeb/Painting/DocumentPaintState.h>
 #include <LibWeb/Painting/FlexboxInspectorOverlay.h>
@@ -3624,6 +3625,11 @@ void ConnectionFromClient::set_content_blocking_policy(Web::PageId page_id, bool
 {
     if (auto page = this->page(page_id); page.has_value())
         page->page().set_content_blocking_policy(enabled, disabled_sites);
+}
+
+void ConnectionFromClient::set_user_scripts(Vector<String> scripts)
+{
+    Web::set_user_scripts(move(scripts));
 }
 
 void ConnectionFromClient::set_content_blockers(Optional<IPC::File> compiled_rules, u64 compiled_rules_size)
