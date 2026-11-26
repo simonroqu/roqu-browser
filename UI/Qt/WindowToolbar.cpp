@@ -728,9 +728,12 @@ static constexpr int PERFORMANCE_MONITOR_ROW_MARGIN = 2;
 // The address field and its suggestions are one surface. While it lists suggestions, the field grows downward into it,
 // as wide as the field in a toolbar row, but no narrower than the minimum, and this wide over the page in the sidebar. It
 // stays this far from the window's edge.
-static constexpr int FIELD_PANEL_WIDTH = 600;
-static constexpr int FIELD_PANEL_MINIMUM_WIDTH = 100;
 static constexpr int FIELD_PANEL_WINDOW_MARGIN = 8;
+// personal: While editing, the field floats in the middle of the window (like Zen), this wide and this far down.
+static constexpr int FLOATING_FIELD_WIDTH = 720;
+static constexpr qreal FLOATING_FIELD_TOP_FRACTION = 0.25;
+static constexpr int FLOATING_FIELD_BACKDROP_ALPHA = 100;
+static constexpr int FLOATING_FIELD_ANIMATION_DURATION_MS = 180;
 // A line inset this far from the surface's sides sets the suggestions apart from the field, and the list has this much
 // room around it.
 static constexpr int FIELD_PANEL_DIVIDER_INSET = 8;
@@ -741,6 +744,53 @@ static constexpr int FIELD_PANEL_LIST_HORIZONTAL_PADDING = 3;
 // it can grow over the page while the field keeps the keyboard focus. On macOS, the panel is a native child of the
 // window. On Windows, it is shown in a layer of the window's composition tree. Elsewhere, the page steps aside while the
 // panel is grown, and Qt paints them both.
+// personal: Dims everything behind the floating field. Clicks go through to whatever is below, where they end the editing.
+class FieldBackdrop final : public QWidget {
+public:
+    AK_ALLOC_WITH_KMALLOC;
+
+    explicit FieldBackdrop(QWidget& window)
+        : QWidget(&window)
+        , m_fade(new QVariantAnimation(this))
+    {
+        setAttribute(Qt::WA_TransparentForMouseEvents);
+        hide();
+        m_fade->setDuration(FLOATING_FIELD_ANIMATION_DURATION_MS);
+        m_fade->setEasingCurve(QEasingCurve::OutCubic);
+        QObject::connect(m_fade, &QVariantAnimation::valueChanged, this, [this](QVariant const& value) {
+            m_alpha = value.toReal();
+            update();
+        });
+        QObject::connect(m_fade, &QVariantAnimation::finished, this, [this] {
+            if (m_alpha == 0)
+                hide();
+        });
+    }
+
+    bool is_fading_in() const { return isVisible() && m_fade->endValue().toReal() > 0; }
+
+    void fade_to(bool visible)
+    {
+        if (visible == is_fading_in())
+            return;
+        if (visible)
+            show();
+        m_fade->stop();
+        m_fade->setStartValue(m_alpha);
+        m_fade->setEndValue(visible ? 1.0 : 0.0);
+        m_fade->start();
+    }
+
+private:
+    virtual void paintEvent(QPaintEvent*) override
+    {
+        QPainter(this).fillRect(rect(), QColor(0, 0, 0, qRound(FLOATING_FIELD_BACKDROP_ALPHA * m_alpha)));
+    }
+
+    QVariantAnimation* m_fade { nullptr };
+    qreal m_alpha { 0 };
+};
+
 class FieldPanel final : public QWidget {
 public:
     AK_ALLOC_WITH_KMALLOC;
@@ -1384,6 +1434,7 @@ WindowToolbar::~WindowToolbar()
         return;
     m_location_edit_container->setParent(m_toolbar);
     delete m_field_panel.data();
+    delete m_field_backdrop.data();
 }
 
 int WindowToolbar::navigation_buttons_width_in_sidebar()
@@ -1522,6 +1573,7 @@ void WindowToolbar::host_field_in_panel()
 
 void WindowToolbar::create_field_panel()
 {
+    m_field_backdrop = new FieldBackdrop(*window());
     m_field_panel = new FieldPanel(*window());
     m_field_panel->setStyleSheet(styleSheet());
     m_field_panel->installEventFilter(this);
@@ -1545,11 +1597,11 @@ void WindowToolbar::create_field_panel()
     m_field_slot->hide();
 }
 
-// The field grows into the panel while it lists suggestions. Without any, it stays where it is.
+// personal: The field floats as a panel in the middle of the window for as long as it is edited, listing suggestions
+//           below it while it has any.
 bool WindowToolbar::field_panel_should_expand() const
 {
-    return m_location_edit && m_location_edit->is_editing_location() && m_location_edit->isVisible()
-        && m_location_edit->property("autocompleteOpen").toBool();
+    return m_location_edit && m_location_edit->is_editing_location() && m_location_edit->isVisible();
 }
 
 // NB: The sidebar's native view is raised as the sidebar is laid out. Raising the panel as a widget does nothing while it
@@ -1575,9 +1627,9 @@ void WindowToolbar::update_field_panel()
         return;
 
     auto expanded = field_panel_should_expand();
-    if (expanded != m_field_panel->is_expanded()) {
+    auto expansion_changed = expanded != m_field_panel->is_expanded();
+    if (expansion_changed) {
         m_field_panel->set_expanded(expanded);
-        m_suggestions_area->setVisible(expanded);
         // NB: The grown panel is the field's surface, so the field fills its top row, where it was.
         m_location_edit_layout->setContentsMargins(expanded ? QMargins() : field_margins_at_rest());
         // A click outside the grown panel shrinks it back.
@@ -1588,11 +1640,13 @@ void WindowToolbar::update_field_panel()
     }
 
     m_field_panel->set_in_sidebar(m_arrangement == ToolbarArrangement::Sidebar);
+    m_suggestions_area->setVisible(expanded && m_location_edit->property("autocompleteOpen").toBool());
 
     // NB: The slot keeps the field's place in the toolbar.
     auto margins_at_rest = field_margins_at_rest();
     auto field_height = m_location_edit_container->sizeHint().height() - m_location_edit_layout->contentsMargins().top() - m_location_edit_layout->contentsMargins().bottom();
     m_field_slot->setFixedHeight(field_height + margins_at_rest.top() + margins_at_rest.bottom());
+    set_field_backdrop_visible(expanded && m_field_slot->isVisible());
     if (!m_field_slot->isVisible()) {
         m_field_panel->hide();
         return;
@@ -1612,13 +1666,15 @@ void WindowToolbar::update_field_panel()
         size.setHeight(max(0, clipped.bottom() + 1 - position.y()));
     }
     if (expanded) {
-        auto field_rect = QRect(position, m_field_slot->size()).marginsRemoved(margins_at_rest);
-        position = field_rect.topLeft();
-        auto wanted_width = m_arrangement == ToolbarArrangement::Sidebar ? FIELD_PANEL_WIDTH : FIELD_PANEL_MINIMUM_WIDTH;
-        auto width = max(field_rect.width(), min(wanted_width, window.width() - position.x() - FIELD_PANEL_WINDOW_MARGIN));
+        auto width = max(0, min(FLOATING_FIELD_WIDTH, window.width() - (2 * FIELD_PANEL_WINDOW_MARGIN)));
+        position = QPoint((window.width() - width) / 2, static_cast<int>(window.height() * FLOATING_FIELD_TOP_FRACTION));
         size = QSize(width, min(m_field_panel->sizeHint().height(), window.height() - position.y()));
     }
-    m_field_panel->setGeometry(QRect(position, size));
+    if (m_field_backdrop->isVisible()) {
+        m_field_backdrop->setGeometry(window.rect());
+        m_field_backdrop->raise();
+    }
+    move_field_panel(QRect(position, size), expansion_changed && m_field_panel->isVisible());
     m_field_panel->show();
     raise_field_panel();
 }
@@ -1633,7 +1689,11 @@ bool WindowToolbar::eventFilter(QObject* watched, QEvent* event)
     if (type == QEvent::MouseButtonPress && m_field_panel->is_expanded() && !QApplication::activePopupWidget()) {
         auto global_position = static_cast<QMouseEvent*>(event)->globalPosition().toPoint();
         auto panel_rect = QRect(m_field_panel->mapToGlobal(QPoint()), m_field_panel->size());
-        if (!panel_rect.contains(global_position) && m_location_edit && m_location_edit->hasFocus())
+        // personal: Qt focuses the field before this filter sees the press that focused it, and by then the field has
+        //           floated away from where it was pressed. That press is not one outside of it.
+        auto* pressed_widget = qobject_cast<QWidget*>(watched);
+        auto is_press_on_field = m_location_edit && pressed_widget && (pressed_widget == m_location_edit || m_location_edit->isAncestorOf(pressed_widget));
+        if (!is_press_on_field && !panel_rect.contains(global_position) && m_location_edit && m_location_edit->hasFocus())
             m_location_edit->clearFocus();
         return false;
     }
@@ -1761,11 +1821,58 @@ BrowserWindow& WindowToolbar::browser_window() const
     return as<BrowserWindow>(*window());
 }
 
+// personal: The floating field glides between its place in the toolbar and the middle of the window.
+void WindowToolbar::move_field_panel(QRect target, bool animated)
+{
+    if (m_field_panel_animation && m_field_panel_animation->state() == QAbstractAnimation::Running) {
+        if (!animated) {
+            // NB: The layout moving on while the field glides only changes where it is headed.
+            m_field_panel_animation->setEndValue(target);
+            return;
+        }
+        m_field_panel_animation->stop();
+    }
+    if (!animated) {
+        m_field_panel->setGeometry(target);
+        return;
+    }
+    if (!m_field_panel_animation) {
+        m_field_panel_animation = new QVariantAnimation(this);
+        m_field_panel_animation->setDuration(FLOATING_FIELD_ANIMATION_DURATION_MS);
+        m_field_panel_animation->setEasingCurve(QEasingCurve::OutCubic);
+        QObject::connect(m_field_panel_animation, &QVariantAnimation::valueChanged, this, [this](QVariant const& value) {
+            if (m_field_panel)
+                m_field_panel->setGeometry(value.toRect());
+        });
+    }
+    m_field_panel_animation->setStartValue(m_field_panel->geometry());
+    m_field_panel_animation->setEndValue(target);
+    m_field_panel_animation->start();
+}
+
+void WindowToolbar::set_field_backdrop_visible(bool visible)
+{
+    if (m_field_backdrop)
+        m_field_backdrop->fade_to(visible);
+}
+
+void WindowToolbar::set_field_backdrop_view(WebContentView* view)
+{
+    if (m_field_backdrop_view == view || !m_field_backdrop)
+        return;
+    if (m_field_backdrop_view)
+        m_field_backdrop_view->remove_floating_surface(*m_field_backdrop);
+    m_field_backdrop_view = view;
+    if (view)
+        view->add_floating_surface(*m_field_backdrop);
+}
+
 void WindowToolbar::bind(Tab* tab)
 {
     if (m_tab)
         QObject::disconnect(m_tab, nullptr, this, nullptr);
     m_tab = tab;
+    set_field_backdrop_view(tab && tab->is_loaded() ? &tab->view() : nullptr);
 
     // A tab that hasn't loaded has no page yet, so it is shown once it has one.
     if (!tab || !tab->is_loaded()) {
@@ -1783,6 +1890,7 @@ void WindowToolbar::bind(Tab* tab)
 
 void WindowToolbar::show_tab(Tab& tab)
 {
+    set_field_backdrop_view(&tab.view());
     auto& location_edit = tab.location_edit();
     if (m_location_edit_layout->indexOf(&location_edit) == -1)
         m_location_edit_layout->addWidget(&location_edit);

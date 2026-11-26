@@ -34,6 +34,8 @@ class PerformanceMonitorWidget;
 class Popover;
 class ReloadButton;
 class FieldPanel;
+class FieldBackdrop;
+class WebContentView;
 class Tab;
 
 enum class ToolbarArrangement : u8 {
@@ -149,6 +151,14 @@ private:
     QWidget* m_sidebar_footer { nullptr };
     // The field's container floats in this panel over the field's slot, and grows while it lists suggestions.
     QPointer<FieldPanel> m_field_panel;
+    // personal: Dims the window behind the floating field. The page under it is drawn by Qt while it shows, so that it
+    //           and the field show over the page.
+    QPointer<FieldBackdrop> m_field_backdrop;
+    QPointer<WebContentView> m_field_backdrop_view;
+    QPointer<QVariantAnimation> m_field_panel_animation;
+    void set_field_backdrop_view(WebContentView*);
+    void set_field_backdrop_visible(bool);
+    void move_field_panel(QRect, bool animated);
     QWidget* m_field_slot { nullptr };
     QWidget* m_suggestions_area { nullptr };
     bool m_window_controls_visible { false };
