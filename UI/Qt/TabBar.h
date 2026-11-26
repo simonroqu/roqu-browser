@@ -408,6 +408,9 @@ private:
     bool vertical_tabs_effectively_expanded() const;
     bool cursor_is_over_vertical_tabs() const;
     bool vertical_tabs_are_on_right() const;
+    // personal: Whether the sidebar is laid out for the right side. With everything in the sidebar, it keeps the left
+    //           side's layout on either side; only where it sits changes.
+    bool has_right_sidebar_layout() const;
     bool window_controls_are_on_left() const;
     int vertical_tabs_layout_width() const;
     bool should_show_window_controls_in_tab_toolbar() const;

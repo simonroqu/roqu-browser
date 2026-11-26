@@ -670,8 +670,8 @@ void BrowserWindow::update_tabs_display()
 
     // Each window's sidebar stays open or collapsed as the user left it there. The setting is the state a new window
     // starts in, and every window takes it again when the layout changes, since that can open the sidebar to show it.
-    // NB: With everything in the sidebar, the sidebar is on the left, beside the traffic lights.
-    auto position = settings.everything_in_sidebar ? WebView::VerticalTabsPosition::Left : settings.vertical_tabs_position;
+    // personal: The sidebar that holds everything can be on the right too.
+    auto position = settings.vertical_tabs_position;
     SidebarLayout layout { settings.vertical_tabs_enabled, settings.everything_in_sidebar, position };
     if (m_sidebar_layout != layout) {
         m_sidebar_layout = layout;
