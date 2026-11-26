@@ -9,5 +9,10 @@ setInterval(() => {
     const video = document.querySelector('.html5-video-player.ad-showing video');
     if (video && isFinite(video.duration) && video.currentTime < video.duration)
         video.currentTime = video.duration;
-    document.querySelector('.ytp-skip-ad-button, .ytp-ad-skip-button, .ytp-ad-skip-button-modern')?.click();
+    // The end screen after an ad ("Überspringen") counts down for seconds, so press any skip button in an ad player.
+    // A full pointer sequence, since YouTube may listen for pointer or mouse events rather than click.
+    const skip = document.querySelector('.html5-video-player.ad-showing :is(button[class*="skip"], [class*="skip"] button)');
+    if (skip)
+        for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'])
+            skip.dispatchEvent(new (type.startsWith('pointer') ? PointerEvent : MouseEvent)(type, { bubbles: true, cancelable: true, view: window }));
 }, 250);
