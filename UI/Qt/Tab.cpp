@@ -1185,6 +1185,8 @@ void Tab::focus_location_editor(FocusRingTransition focus_ring_transition)
 #if defined(AK_OS_MACOS)
     make_appkit_window_first_responder(*m_location_edit);
 #endif
+    // personal: The toolbar may be hidden (collapsed sidebar with everything in it); the field then floats to be focused.
+    m_window->toolbar().float_field_for_editing();
     m_location_edit->setFocus();
     if (focus_ring_transition == FocusRingTransition::Immediate)
         m_location_edit->show_focus_ring_at_once();

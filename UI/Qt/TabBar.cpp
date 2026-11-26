@@ -3975,7 +3975,7 @@ void TabWidget::float_sidebar_buttons_while_toggling()
             return;
         m_floating_buttons_strip->hide();
         m_ladybird_button->show();
-        m_all_tabs_button->setVisible(m_show_all_tabs_button);
+        update_all_tabs_button_for_rail();
         return;
     }
 
@@ -4589,6 +4589,22 @@ bool TabWidget::vertical_tabs_are_on_right() const
     return m_vertical_tabs_position == WebView::VerticalTabsPosition::Right;
 }
 
+bool TabWidget::hides_toolbar_with_collapsed_sidebar() const
+{
+    return m_everything_in_sidebar && m_vertical_tabs_enabled && !m_vertical_tabs_expanded;
+}
+
+// personal: In the rail that heads itself with the Ladybird button, there is no room for all-tabs beside it, not even
+//           the room it keeps while hidden elsewhere.
+void TabWidget::update_all_tabs_button_for_rail()
+{
+    auto in_rail = hides_toolbar_with_collapsed_sidebar();
+    auto size_policy = m_all_tabs_button->sizePolicy();
+    size_policy.setRetainSizeWhenHidden(m_show_all_tabs_button && !in_rail);
+    m_all_tabs_button->setSizePolicy(size_policy);
+    m_all_tabs_button->setVisible(m_show_all_tabs_button && !in_rail);
+}
+
 bool TabWidget::has_right_sidebar_layout() const
 {
     return vertical_tabs_are_on_right() && !(m_everything_in_sidebar && m_vertical_tabs_enabled);
@@ -4740,7 +4756,7 @@ void TabWidget::rebuild_layout()
     all_tabs_button_size_policy.setRetainSizeWhenHidden(m_show_all_tabs_button);
     m_all_tabs_button->setSizePolicy(all_tabs_button_size_policy);
     place_all_tabs_and_sidebar_toggle();
-    m_all_tabs_button->setVisible(m_show_all_tabs_button);
+    update_all_tabs_button_for_rail();
     if (m_tab_bar->tab_layout() == TabLayout::Horizontal)
         m_vertical_tabs_toggle_button->hide();
 
@@ -4758,6 +4774,7 @@ void TabWidget::rebuild_layout()
             m_toolbar_follows_page_column = false;
             m_toolbar_placeholder->hide();
             m_main_layout->addWidget(m_toolbar);
+            m_toolbar->setVisible(m_tab_bar_visible && !hides_toolbar_with_collapsed_sidebar());
             add_page_to_page_column();
         }
         m_page_column->show();
@@ -5042,6 +5059,12 @@ void TabWidget::place_sidebar_toggle_in_corner()
     if (!sidebar_toggle_stays_in_corner())
         return;
 
+    if (hides_toolbar_with_collapsed_sidebar() && m_ladybird_buttons->parentWidget() == m_vertical_tab_bar_column) {
+        m_ladybird_buttons->adjustSize();
+        m_ladybird_buttons->move((m_vertical_tab_bar_column->width() - m_ladybird_buttons->width()) / 2, VERTICAL_TABS_TOP_MARGIN);
+        m_ladybird_buttons->raise();
+    }
+
     auto footer_height = WindowToolbar::sidebar_footer_height();
     auto reserved_height = sidebar_footer_reserved_height();
 
@@ -5061,6 +5084,9 @@ void TabWidget::place_sidebar_toggle_in_corner()
     // Hover expansion keeps the toolbar in its row, so the sidebar places its bookmarks button itself.
     if (m_bookmarks_menu_button->parentWidget() != m_vertical_tab_bar_column)
         return;
+    // personal: The sidebar's footer may have squeezed the button while it held it.
+    if (!vertical_tabs_effectively_expanded())
+        m_bookmarks_menu_button->set_size(ALL_TABS_BUTTON_SIZE);
     auto bookmarks_x = (VERTICAL_TABS_COLLAPSED_WIDTH - m_bookmarks_menu_button->width()) / 2;
     if (m_show_sidebar_button) {
         if (vertical_tabs_effectively_expanded())
@@ -5117,6 +5143,7 @@ void TabWidget::place_all_tabs_and_sidebar_toggle()
             m_ladybird_buttons->layout()->addWidget(m_all_tabs_button);
             static_cast<QBoxLayout*>(m_ladybird_buttons->layout())->setAlignment(m_all_tabs_button, Qt::AlignVCenter);
         }
+        update_all_tabs_button_for_rail();
         return;
     }
 
@@ -5148,7 +5175,7 @@ void TabWidget::place_toolbar_sidebar_buttons()
 
     trailing_slot.setVisible(m_tab_bar_visible && on_right && (m_show_all_tabs_button || m_show_sidebar_button));
 
-    if (!m_tab_bar_visible || !is_vertical || (m_vertical_tabs_expanded && !on_right)) {
+    if (!m_tab_bar_visible || !is_vertical || (m_vertical_tabs_expanded && !on_right) || hides_toolbar_with_collapsed_sidebar()) {
         slot.hide();
         return;
     }
@@ -5249,6 +5276,16 @@ void TabWidget::rebuild_layout_for_vertical_tabs()
                 top_row_layout->addWidget(m_vertical_tabs_toggle_button, 0, Qt::AlignVCenter);
             }
         }
+    } else if (hides_toolbar_with_collapsed_sidebar()) {
+        // personal: Without the toolbar, the collapsed rail is headed by the Ladybird button itself. It is centered over
+        //           the whole rail rather than laid out, as the rail's margin is on one side only (see
+        //           place_sidebar_toggle_in_corner(), which places it).
+        if (m_ladybird_buttons->parentWidget() != m_vertical_tab_bar_column)
+            m_ladybird_buttons->setParent(m_vertical_tab_bar_column);
+        m_ladybird_button->set_tile_vertical_offset(0);
+        m_ladybird_buttons->adjustSize();
+        m_ladybird_buttons->show();
+        m_vertical_tab_bar_column_layout->addSpacing((2 * VERTICAL_TABS_TOP_MARGIN) + m_ladybird_buttons->height() - VERTICAL_TAB_BAR_END_ROOM);
     } else {
         // Beside the collapsed rail, the Ladybird and all-tabs buttons sit in the toolbar, after the window controls
         // (see place_toolbar_sidebar_buttons()). Its tabs start as far below the toolbar as the open sidebar's start
@@ -5508,7 +5545,7 @@ void TabWidget::update_vertical_tabs_content_separator()
 {
     // NB: The toolbar's bottom line is only there over the page. Over the collapsed sidebar, the sidebar's color takes its
     //     place, so that the toolbar's color doesn't show in a line along the sidebar's top.
-    auto show_top_edge = m_tab_bar_visible && m_tab_bar->tab_layout() != TabLayout::Horizontal && !m_vertical_tabs_expanded;
+    auto show_top_edge = m_tab_bar_visible && m_tab_bar->tab_layout() != TabLayout::Horizontal && !m_vertical_tabs_expanded && !hides_toolbar_with_collapsed_sidebar();
     m_collapsed_sidebar_top_edge->setVisible(show_top_edge);
     if (show_top_edge) {
         auto palette = m_collapsed_sidebar_top_edge->palette();
@@ -5552,7 +5589,8 @@ void TabWidget::update_vertical_tabs_hover_layout()
 QRect TabWidget::vertical_tabs_chrome_rect() const
 {
     // NB: The open sidebar runs the full height of the window, and the collapsed one starts below the toolbar.
-    auto chrome_height = m_vertical_tabs_expanded ? 0 : m_toolbar->height();
+    // personal: ...as does the collapsed one without the toolbar (see hides_toolbar_with_collapsed_sidebar()).
+    auto chrome_height = (m_vertical_tabs_expanded || hides_toolbar_with_collapsed_sidebar()) ? 0 : m_toolbar->height();
     auto chrome_width = current_vertical_tabs_width();
     return {
         vertical_tabs_are_on_right() ? max(0, width() - chrome_width) : 0,
@@ -5660,7 +5698,7 @@ void TabWidget::update_tab_chrome_visibility()
     auto is_horizontal = tab_layout == TabLayout::Horizontal;
     auto show_top_row = m_tab_bar_visible && is_horizontal;
     m_tab_bar_row->setVisible(show_top_row);
-    m_toolbar->setVisible(m_tab_bar_visible);
+    m_toolbar->setVisible(m_tab_bar_visible && !hides_toolbar_with_collapsed_sidebar());
     m_toolbar_placeholder->setVisible(m_tab_bar_visible && m_toolbar_follows_page_column);
     m_vertical_tab_bar_column->setVisible(m_tab_bar_visible && !is_horizontal);
     place_sidebar_toggle_in_corner();
