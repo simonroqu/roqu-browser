@@ -3,6 +3,10 @@
 Jedes Feature ist ein eigener Commit. Wird ein Feature später erweitert, kommen die weiteren Commit-IDs zum selben Eintrag dazu.
 Änderungen an dieser Liste sind eigene Commits und stehen nicht in der Liste.
 
+## Stand
+- **Basis (upstream master):** `629fbe9f` vom 2026-11-26
+- **Zuletzt geprüftes Release:** `2026.47.8`
+
 ## Features
 
 ### Userscripts (document-start)
