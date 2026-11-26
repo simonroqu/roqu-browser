@@ -630,7 +630,7 @@ TEST_CASE(typed_text_is_kept_while_another_window_is_active)
                 EXPECT(!field.hasFocus());
                 if (url_change == URLChange::WhileTheOtherWindowIsActive)
                     field.set_url(new_url);
-                auto const* url_at_switch = url_change == URLChange::AfterTheSwitchBack ? "ladybird.org" : "example.com";
+                auto const* url_at_switch = url_change == URLChange::AfterTheSwitchBack ? "https://ladybird.org/" : "https://example.com/";
                 expect_text(field.text(), is_edited ? "typed" : url_at_switch, "in the inactive window");
 
                 if (!user_returns_to_field)

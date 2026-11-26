@@ -760,6 +760,13 @@ void LocationEdit::changeEvent(QEvent* event)
 
 bool LocationEdit::event(QEvent* event)
 {
+    // personal: The focus moved elsewhere in the window while another one was active, which ends the editing.
+    if (event->type() == QEvent::WindowActivate && m_parked_editing_session.has_value() && m_parked_editing_session->until_window_is_active
+        && window()->focusWidget() != this) {
+        m_parked_editing_session.clear();
+        QFocusEvent focus_out { QEvent::FocusOut, Qt::OtherFocusReason };
+        focusOutEvent(&focus_out);
+    }
     if (event->type() == QEvent::Enter)
         set_field_hovered(true);
     else if (event->type() == QEvent::Leave)
@@ -885,7 +892,14 @@ void LocationEdit::contextMenuEvent(QContextMenuEvent* event)
 // gets focus again.
 void LocationEdit::park_editing_session()
 {
-    if (!hasFocus() || m_parked_editing_session.has_value())
+    if (!hasFocus())
+        return;
+    park_editing_session_on_focus_out();
+}
+
+void LocationEdit::park_editing_session_on_focus_out()
+{
+    if (m_parked_editing_session.has_value())
         return;
 
     // NB: Only the popup's window closes. Dismissing the popup would end the omnibox's popup session, which drops an
@@ -897,6 +911,7 @@ void LocationEdit::park_editing_session()
         .cursor_position = cursorPosition(),
         .selection_start = selectionStart(),
         .selection_length = static_cast<int>(selectedText().length()),
+        .until_window_is_active = false,
     };
 }
 
@@ -959,6 +974,14 @@ void LocationEdit::focusInEvent(QFocusEvent* event)
 void LocationEdit::focusOutEvent(QFocusEvent* event)
 {
     QLineEdit::focusOutEvent(event);
+
+    // personal: Switching to another window parks the editing session like leaving the tab does, so the floating
+    //           field stays in the middle of the window (to copy the address somewhere, say) and picks up where it
+    //           left off when the window is active again.
+    if (event->reason() == Qt::ActiveWindowFocusReason && m_is_editing_location && !m_parked_editing_session.has_value()) {
+        park_editing_session_on_focus_out();
+        m_parked_editing_session->until_window_is_active = true;
+    }
 
     if (m_parked_editing_session.has_value())
         return;
@@ -1657,7 +1680,7 @@ void LocationEdit::set_text_and_restart_editing(QString const& text)
         highlight_location();
     // The parked cursor and selection belonged to the text that was just replaced.
     if (m_parked_editing_session.has_value())
-        m_parked_editing_session = ParkedEditingSession {};
+        m_parked_editing_session = ParkedEditingSession { .until_window_is_active = m_parked_editing_session->until_window_is_active };
     if (!m_omnibox.is_editing())
         return;
 
@@ -1691,7 +1714,7 @@ void LocationEdit::set_url(Optional<URL::URL> url)
         set_text_and_restart_editing(is_editing ? editing_url() : display_url());
         auto length = static_cast<int>(text().length());
         if (was_all_selected && m_parked_editing_session.has_value())
-            m_parked_editing_session = ParkedEditingSession { .cursor_position = length, .selection_start = 0, .selection_length = length };
+            m_parked_editing_session = ParkedEditingSession { .cursor_position = length, .selection_start = 0, .selection_length = length, .until_window_is_active = m_parked_editing_session->until_window_is_active };
         else if (was_all_selected)
             selectAll();
         else

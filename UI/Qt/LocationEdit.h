@@ -197,7 +197,10 @@ private:
         int cursor_position { 0 };
         int selection_start { -1 };
         int selection_length { 0 };
+        bool until_window_is_active { false };
     };
+    void park_editing_session_on_focus_out();
+
     Optional<ParkedEditingSession> m_parked_editing_session;
     bool m_has_user_edited_text { false };
     bool m_url_changed_under_edited_text { false };
