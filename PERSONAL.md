@@ -10,7 +10,7 @@ Jedes Feature ist ein eigener Commit. Wird ein Feature später erweitert, kommen
 ## Features
 
 ### Userscripts (document-start)
-- **Commits:** `e6472e8b`, `dc94593f`
+- **Commits:** `e6472e8b`, `dc94593f`, `630930d0`
 - **Was:** Lädt `*.user.js` aus `~/.config/Ladybird/Profiles/<Profil>/UserScripts/` (eigener Build: Profil `developer`) und führt jedes Script, dessen `@match`/`@include` zur URL passt, im Realm der Seite aus, bevor die Scripts der Seite starten (wie Tampermonkey mit `@run-at document-start`, `@grant none`).
 - **Echter Klick:** Während die Userscripts starten, gibt es `window.ladybirdTrustedClick(element)`: klickt die Mitte des Elements über die normale Eingabe der Seite, die Ereignisse sind also `isTrusted` (YouTube ignoriert andere Klicks). Danach wird es wieder gelöscht; Scripts müssen es in einer Funktion festhalten (ein `const` auf oberster Ebene wäre global und für die Seite sichtbar). Nur im obersten Dokument, nicht in iframes.
 - **Wofür:** Twitch-Adblock mit `vaft.user.js` aus `pixeltris/TwitchAdSolutions`.
