@@ -46,9 +46,9 @@ Jedes Feature ist ein eigener Commit. Wird ein Feature später erweitert, kommen
 - **Grenzen:** Der Alle-Tabs-Knopf fehlt im Streifen (kein Platz). Ohne Leiste gleitet das Adressfeld nicht zurück, es verschwindet. Ist das Fenster beim Ctrl+L nicht aktiv, bleibt das Feld bis zum nächsten Bearbeitungsende in der Mitte.
 
 ### YouTube-Werbung überspringen
-- **Commits:** `24451905`
+- **Commits:** `24451905`, `dc2abe5c`
 - **Braucht:** Userscripts.
-- **Was:** Userscript `Meta/personal/UserScripts/youtube-adskip.user.js`: prüft alle 250 ms, ob im Player Werbung läuft (`.ad-showing`), springt dann ans Ende der Werbung und klickt „Überspringen“, sobald der Knopf da ist.
+- **Was:** Userscript `Meta/personal/UserScripts/youtube-adskip.user.js`: prüft alle 250 ms, ob im Player Werbung läuft (`.ad-showing`), springt dann ans Ende der Werbung und drückt jeden Knopf mit „skip“ in der Klasse (auch „Überspringen“ auf dem Abschluss-Screen nach der Werbung) per vollständiger Maus-Ereignisfolge.
 - **Installieren:** Datei nach `~/.config/Ladybird/Profiles/developer/UserScripts/` kopieren (kein Symlink, der Loader nimmt nur normale Dateien), Browser neu starten. Nach Änderungen erneut kopieren.
 - **Grenzen:** Hängt an YouTubes CSS-Klassen; ändern die sich, Selektoren anpassen. Banner und Overlay-Werbung bleiben.
 
