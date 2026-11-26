@@ -7,4 +7,5 @@
 //! The APIs of WebExtensions in the pages of an extension.
 
 pub(crate) mod extension_api;
+pub(crate) mod trusted_click;
 pub(crate) mod user_scripts;

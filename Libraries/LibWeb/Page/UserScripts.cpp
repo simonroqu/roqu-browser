@@ -6,11 +6,24 @@
 
 #include <AK/Utf16String.h>
 #include <LibWeb/DOM/Document.h>
+#include <LibWeb/DOM/Element.h>
+#include <LibWeb/HTML/LocalNavigable.h>
 #include <LibWeb/HTML/Scripting/ClassicScript.h>
 #include <LibWeb/HTML/Scripting/Environments.h>
+#include <LibWeb/Page/Page.h>
 #include <LibWeb/Page/UserScripts.h>
+#include <LibWeb/WebDriver/ElementReference.h>
+#include <LibWebCommon/UIEvents/MouseButton.h>
 
 namespace Web {
+
+extern "C" {
+// Defined in Bindings/Rust/src/web_extensions/trusted_click.rs.
+void web_user_scripts_provide_trusted_click(HTML::EnvironmentSettingsObject&, bool provide);
+
+// Called by Bindings/Rust/src/web_extensions/trusted_click.rs.
+bool web_user_scripts_trusted_click(DOM::Element&);
+}
 
 static Vector<String>& user_scripts()
 {
@@ -60,6 +73,28 @@ bool user_script_matches(StringView source, StringView url)
     return false;
 }
 
+// Clicks the middle of the element as if the user did, so the events are trusted (isTrusted), which some sites
+// require. Returns whether it clicked.
+// ponytail: top-level documents only, since iframes would need their offset in the page added.
+bool web_user_scripts_trusted_click(DOM::Element& element)
+{
+    auto& document = element.document();
+    auto navigable = document.navigable();
+    if (!navigable || !navigable->is_top_level_traversable() || !element.is_connected())
+        return false;
+
+    auto rect = WebDriver::bounding_client_rect(element);
+    if (rect.is_empty())
+        return false;
+
+    auto& page = document.page();
+    auto position = page.css_to_device_point(rect.center());
+    auto button = to_underlying(UIEvents::MouseButton::Primary);
+    page.handle_mousedown(position, position, button, button, 0, 1);
+    page.handle_mouseup(position, position, button, 0, 0);
+    return true;
+}
+
 void run_user_scripts(DOM::Document& document)
 {
     if (user_scripts().is_empty())
@@ -67,6 +102,11 @@ void run_user_scripts(DOM::Document& document)
 
     auto url = document.url().serialize();
     auto& settings = document.relevant_settings_object();
+
+    // NB: ladybirdTrustedClick only exists while user scripts run, before any of the page's scripts, so only user
+    //     scripts can take it. They must keep it inside a function scope, since a top-level const would be a global.
+    web_user_scripts_provide_trusted_click(settings, true);
+
     for (auto const& source : user_scripts()) {
         if (!user_script_matches(source, url))
             continue;
@@ -74,6 +114,8 @@ void run_user_scripts(DOM::Document& document)
         // NB: Errors are reported to the page's console like any other script error.
         (void)script->run();
     }
+
+    web_user_scripts_provide_trusted_click(settings, false);
 }
 
 }
