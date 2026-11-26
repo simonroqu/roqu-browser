@@ -1209,6 +1209,30 @@ void Application::open_urls_in_new_tabs(ReadonlySpan<URL::URL> urls) const
         open_url_in_new_tab(url, Web::HTML::ActivateTab::No);
 }
 
+// ponytail: read from disk for every new WebContent process; restart the browser (or open a new process) to pick up edits.
+static Vector<String> load_user_scripts()
+{
+    Vector<String> scripts;
+    auto directory = LexicalPath::join(Application::profile().paths().config, "UserScripts"sv).string();
+    (void)Core::Directory::for_each_entry(directory, Core::DirIterator::SkipDots, [&](auto const& entry, auto const& parent) -> ErrorOr<IterationDecision> {
+        if (entry.type != Core::DirectoryEntry::Type::File || !entry.name.ends_with(".user.js"sv))
+            return IterationDecision::Continue;
+        auto path = LexicalPath::join(parent.path().string(), entry.name).string();
+        auto file = Core::File::open(path, Core::File::OpenMode::Read);
+        if (file.is_error())
+            return IterationDecision::Continue;
+        auto contents = file.value()->read_until_eof();
+        if (contents.is_error())
+            return IterationDecision::Continue;
+        if (auto source = String::from_utf8(contents.value()); !source.is_error())
+            scripts.append(source.release_value());
+        else
+            warnln("Ignoring user script that is not valid UTF-8: {}", path);
+        return IterationDecision::Continue;
+    });
+    return scripts;
+}
+
 ErrorOr<NonnullRefPtr<WebContentClient>> Application::create_web_content_client(BrowsingSession& session, Web::PageId initial_page_id, Optional<Web::HTML::CrossProcessId> navigable_to_adopt, Optional<Web::HTML::CrossProcessId> initial_document_state_id, Vector<Web::HTML::RemoteNavigableDescriptor> remote_navigables, Optional<Web::HTML::SessionHistoryEntryDescriptor> canonical_initial_history_entry, Web::HTML::VisibilityState system_visibility_state)
 {
     auto cross_process_id_allocator = allocate_cross_process_id_allocator();
@@ -1253,6 +1277,9 @@ ErrorOr<NonnullRefPtr<WebContentClient>> Application::create_web_content_client(
 
     if (m_content_blocker_list_buffer.has_value())
         client->async_set_content_blockers(*m_content_blocker_list_buffer);
+
+    if (auto user_scripts = load_user_scripts(); !user_scripts.is_empty())
+        client->async_set_user_scripts(move(user_scripts));
 
     m_web_content_clients.set(client);
     return client;

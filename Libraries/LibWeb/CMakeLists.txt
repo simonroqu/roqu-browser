@@ -523,6 +523,7 @@ set(SOURCES
     Page/EventHandler.cpp
     Page/MiddleButtonScrollHandler.cpp
     Page/Page.cpp
+    Page/UserScripts.cpp
     Page/PageCursor.cpp
     Page/PageHoverLink.cpp
     Page/RenderingStats.cpp

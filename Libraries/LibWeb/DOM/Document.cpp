@@ -220,6 +220,7 @@
 #include <LibWeb/Layout/TextNode.h>
 #include <LibWeb/Layout/TreeBuilder.h>
 #include <LibWeb/Layout/Viewport.h>
+#include <LibWeb/Page/UserScripts.h>
 #include <LibWeb/MediaSession/ActiveMediaSessionTracker.h>
 #include <LibWeb/Namespace.h>
 #include <LibWeb/NavigationTiming/PerformanceNavigationTiming.h>
@@ -7915,6 +7916,10 @@ void Document::update_for_history_step_application(NonnullRefPtr<HTML::SessionHi
 
     // 9. If documentIsNew is true, then:
     if (document_is_new) {
+        // AD-HOC: User scripts run at document-start, at the same point as WebDriver BiDi preload scripts below.
+        if (navigable())
+            run_user_scripts(*this);
+
         // FIXME: 1. Assert: document's during-loading navigation ID for WebDriver BiDi is not null.
         // 2. Invoke WebDriver BiDi navigation committed with navigable and a new WebDriver BiDi navigation status whose
         //    id is document's during-loading navigation ID for WebDriver BiDi, status is "committed", and url is
