@@ -385,6 +385,15 @@ void Tab::initialize(Optional<u64> hub_view_id)
     QObject::connect(m_location_edit, &LocationEdit::focus_return_requested, this, [this] {
         view().setFocus();
     });
+    // NB: A commit ends the editing before it navigates, so the entry ends only once that navigation had its turn.
+    QObject::connect(m_location_edit, &LocationEdit::editing_location_changed, this, [this] {
+        if (m_location_edit->is_editing_location())
+            return;
+        QTimer::singleShot(0, this, [this] {
+            if (!m_location_edit->is_editing_location())
+                end_new_tab_entry();
+        });
+    });
 
     view().on_title_change = [this](auto const& title) {
         auto new_title = qstring_from_utf16_string(title);
@@ -1201,8 +1210,34 @@ void Tab::load_html(StringView html)
     view().load_html(html);
 }
 
+void Tab::start_new_tab_entry()
+{
+    m_is_new_tab_entry = true;
+    set_url_is_hidden(true);
+    focus_location_editor();
+}
+
+// The field shows this tab's own address again.
+void Tab::end_new_tab_entry()
+{
+    if (!m_is_new_tab_entry)
+        return;
+    m_is_new_tab_entry = false;
+    set_url_is_hidden(false);
+    m_location_edit->set_url(view().displayed_url());
+}
+
 void Tab::location_edit_return_pressed(String input, Optional<URL::URL> fallback_url, WebView::OmniboxDestinationKind destination_kind)
 {
+    if (m_is_new_tab_entry) {
+        end_new_tab_entry();
+        if (input.is_empty())
+            return;
+        auto& tab = m_window->new_tab_from_url(Application::settings().new_tab_page_url(), Web::HTML::ActivateTab::Yes, BrowserWindow::TabLocation::end());
+        tab.location_edit_return_pressed(AK::move(input), AK::move(fallback_url), destination_kind);
+        return;
+    }
+
     if (input.is_empty())
         return;
 

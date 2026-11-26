@@ -721,6 +721,12 @@ Tab& BrowserWindow::new_tab_from_url(URL::URL const& url, Web::HTML::ActivateTab
 
 void BrowserWindow::open_new_tab()
 {
+    // personal: The address is asked for over the current page first (see Tab::start_new_tab_entry()).
+    if (m_current_tab && m_current_tab->is_loaded()) {
+        m_current_tab->start_new_tab_entry();
+        return;
+    }
+
     // NB: With the focus already in the selected tab's address field, its focus ring moves to the new tab's field as it
     //     is, rather than fading in again.
     auto focus_ring_transition = focus_is_in_location_edit_of(*this) ? Tab::FocusRingTransition::Immediate : Tab::FocusRingTransition::FadeIn;
