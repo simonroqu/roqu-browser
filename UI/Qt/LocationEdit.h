@@ -178,6 +178,8 @@ private:
         int selection_start { -1 };
         int selection_length { 0 };
     };
+    void park_editing_session_on_focus_out();
+
     Optional<ParkedEditingSession> m_parked_editing_session;
     bool m_has_user_edited_hidden_url { false };
     bool m_is_updating_chrome_style { false };
