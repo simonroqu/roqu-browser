@@ -113,7 +113,7 @@ struct TabSettings {
     bool vertical_tabs_expand_on_hover { false };
     VerticalTabsPosition vertical_tabs_position { VerticalTabsPosition::Left };
     // With vertical tabs, the open sidebar also holds the navigation buttons, the address field and the toolbar's other
-    // buttons, and there is no toolbar row. The sidebar is then always on the left.
+    // buttons, and there is no toolbar row. (personal: The sidebar can then be on either side.)
     bool everything_in_sidebar { false };
     Optional<u16> vertical_tabs_expanded_width;
     // A tab that was hidden for this many minutes is discarded, unless it does something the user would notice. Zero

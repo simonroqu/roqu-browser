@@ -4031,7 +4031,7 @@ void TabWidget::float_sidebar_buttons_while_toggling()
     auto toolbar_height = WindowToolbar::toolbar_height(should_show_window_controls_in_tab_toolbar());
     auto center_y = [&](QWidget const& image) { return (toolbar_height - image.height()) / 2; };
 
-    if (vertical_tabs_are_on_right()) {
+    if (has_right_sidebar_layout()) {
         // The tab buttons and any window controls stay anchored to the window's right edge.
         if (m_floating_ladybird_button)
             m_floating_ladybird_button->hide();
@@ -4589,6 +4589,11 @@ bool TabWidget::vertical_tabs_are_on_right() const
     return m_vertical_tabs_position == WebView::VerticalTabsPosition::Right;
 }
 
+bool TabWidget::has_right_sidebar_layout() const
+{
+    return vertical_tabs_are_on_right() && !(m_everything_in_sidebar && m_vertical_tabs_enabled);
+}
+
 bool TabWidget::window_controls_are_on_left() const
 {
     return (m_vertical_tabs_enabled && m_everything_in_sidebar) || window_controls_on_left();
@@ -4646,7 +4651,7 @@ int TabWidget::vertical_tabs_header_spacing() const
 // The open sidebar needs room for its window controls and header buttons even at its narrowest.
 int TabWidget::minimum_vertical_tabs_expanded_width() const
 {
-    if (m_ladybird_buttons && vertical_tabs_are_on_right()) {
+    if (m_ladybird_buttons && has_right_sidebar_layout()) {
         auto top_row_width = vertical_tabs_side_margin(true) + SIDEBAR_TOGGLE_PAGE_SIDE_MARGIN + m_toolbar->trailing_sidebar_slot_right_inset(m_window_controls_visible);
         if (m_show_all_tabs_button)
             top_row_width += m_all_tabs_button->sizeHint().width();
@@ -5074,7 +5079,7 @@ void TabWidget::place_all_tabs_and_sidebar_toggle()
     if (!toolbar_is_in_sidebar() && m_bookmarks_menu_button->parentWidget() != m_vertical_tab_bar_column)
         m_bookmarks_menu_button->setParent(m_vertical_tab_bar_column);
 
-    if (m_tab_bar->tab_layout() != TabLayout::Horizontal && vertical_tabs_are_on_right()) {
+    if (m_tab_bar->tab_layout() != TabLayout::Horizontal && has_right_sidebar_layout()) {
         auto& slot = m_toolbar->trailing_sidebar_slot();
         auto* slot_layout = static_cast<QBoxLayout*>(slot.layout());
 
@@ -5134,7 +5139,7 @@ void TabWidget::place_all_tabs_and_sidebar_toggle()
 void TabWidget::place_toolbar_sidebar_buttons()
 {
     auto is_vertical = m_tab_bar->tab_layout() != TabLayout::Horizontal;
-    auto on_right = is_vertical && vertical_tabs_are_on_right();
+    auto on_right = is_vertical && has_right_sidebar_layout();
 
     auto& slot = m_toolbar->sidebar_slot();
     auto& trailing_slot = m_toolbar->trailing_sidebar_slot();
@@ -5196,16 +5201,16 @@ void TabWidget::rebuild_layout_for_vertical_tabs()
         auto trailing_room = m_toolbar->trailing_sidebar_slot_right_inset(m_window_controls_visible) - vertical_tabs_side_margin(true);
         if (vertical_tabs_hold_window_controls())
             trailing_room -= m_window_controls->sizeHint().width();
-        auto trailing_margin = vertical_tabs_are_on_right() ? (vertical_tabs_hold_window_controls() ? 0 : trailing_room) : SIDEBAR_TOGGLE_PAGE_SIDE_MARGIN;
-        top_row_layout->setContentsMargins(vertical_tabs_are_on_right() ? SIDEBAR_TOGGLE_PAGE_SIDE_MARGIN : 0, 0, trailing_margin, 0);
+        auto trailing_margin = has_right_sidebar_layout() ? (vertical_tabs_hold_window_controls() ? 0 : trailing_room) : SIDEBAR_TOGGLE_PAGE_SIDE_MARGIN;
+        top_row_layout->setContentsMargins(has_right_sidebar_layout() ? SIDEBAR_TOGGLE_PAGE_SIDE_MARGIN : 0, 0, trailing_margin, 0);
         top_row_layout->addStrut(WindowToolbar::toolbar_height(should_show_window_controls_in_tab_toolbar()));
-        if (!sidebar_toggle_stays_in_corner() && !vertical_tabs_are_on_right()) {
+        if (!sidebar_toggle_stays_in_corner() && !has_right_sidebar_layout()) {
             m_vertical_tabs_toggle_button->setParent(m_vertical_tab_bar_column);
             // NB: The button was smaller while it sat in the collapsed sidebar's slot.
             m_vertical_tabs_toggle_button->set_size({ VERTICAL_TABS_TOGGLE_BUTTON_SIZE, VERTICAL_TABS_TOGGLE_BUTTON_SIZE });
             m_vertical_tabs_toggle_button->setVisible(m_show_sidebar_button);
         }
-        if (vertical_tabs_are_on_right()) {
+        if (has_right_sidebar_layout()) {
             top_row_layout->addStretch(1);
             auto& buttons = m_toolbar->trailing_sidebar_slot();
             top_row_layout->addWidget(&buttons, 0, Qt::AlignVCenter);
@@ -5252,7 +5257,7 @@ void TabWidget::rebuild_layout_for_vertical_tabs()
     }
 
     if (m_vertical_tabs_expanded) {
-        if (!vertical_tabs_are_on_right()) {
+        if (!has_right_sidebar_layout()) {
             m_ladybird_buttons->setParent(m_vertical_tab_bar_column);
             m_ladybird_button->set_tile_vertical_offset(0);
             m_ladybird_buttons->show();

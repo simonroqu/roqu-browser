@@ -13,11 +13,8 @@ const updateVerticalTabsDependentSettings = () => {
     const verticalTabsEnabled = !!TAB_SETTINGS.verticalTabsEnabled && !tabLayoutGroup.classList.contains("hidden");
     verticalTabsExpandOnHover.parentElement.classList.toggle("hidden", !verticalTabsEnabled);
     showSidebarButtonGroup.classList.toggle("hidden", !verticalTabsEnabled);
-    // With everything in the sidebar, the sidebar is always on the left.
-    verticalTabsPosition.parentElement.classList.toggle(
-        "hidden",
-        !verticalTabsEnabled || !!TAB_SETTINGS.everythingInSidebar
-    );
+    // personal: The sidebar can be on either side, also with everything in it.
+    verticalTabsPosition.parentElement.classList.toggle("hidden", !verticalTabsEnabled);
     showBookmarksBar.parentElement.classList.toggle(
         "hidden",
         verticalTabsEnabled && !!TAB_SETTINGS.everythingInSidebar
