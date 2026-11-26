@@ -176,6 +176,10 @@ public:
     void set_url_is_hidden(bool url_is_hidden) { m_location_edit->set_url_is_hidden(url_is_hidden); }
 
 public:
+    // personal: New Tab first asks for the address in this tab's (floating) field, over this tab's page, and opens the
+    //           new tab only once the address is entered.
+    void start_new_tab_entry();
+
     void show_private_session_popover();
     void show_bookmark_popover();
     void close_popovers();
@@ -207,6 +211,8 @@ private:
     FindInPageWidget& ensure_find_in_page();
 
     void location_edit_return_pressed(String, Optional<URL::URL>, WebView::OmniboxDestinationKind);
+    void end_new_tab_entry();
+    bool m_is_new_tab_entry { false };
     virtual void resizeEvent(QResizeEvent*) override;
     virtual void hideEvent(QHideEvent*) override;
     virtual void showEvent(QShowEvent*) override;
