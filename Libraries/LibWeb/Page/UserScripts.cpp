@@ -5,10 +5,17 @@
  */
 
 #include <AK/Utf16String.h>
+#include <LibJS/Runtime/NativeFunction.h>
+#include <LibJS/Runtime/Object.h>
+#include <LibWeb/Bindings/Wrappable.h>
 #include <LibWeb/DOM/Document.h>
+#include <LibWeb/DOM/Element.h>
+#include <LibWeb/HTML/LocalNavigable.h>
 #include <LibWeb/HTML/Scripting/ClassicScript.h>
 #include <LibWeb/HTML/Scripting/Environments.h>
+#include <LibWeb/Page/Page.h>
 #include <LibWeb/Page/UserScripts.h>
+#include <LibWebCommon/UIEvents/MouseButton.h>
 
 namespace Web {
 
@@ -60,6 +67,33 @@ bool user_script_matches(StringView source, StringView url)
     return false;
 }
 
+// Clicks the middle of the element as if the user did, so the events are trusted (isTrusted), which some sites
+// require. Returns whether it clicked.
+// ponytail: top-level documents only, since iframes would need their offset in the page added.
+static JS::ThrowCompletionOr<JS::Value> trusted_click(JS::VM& vm)
+{
+    auto argument = vm.argument(0);
+    auto* element_pointer = argument.is_object() ? Bindings::impl_from<DOM::Element>(&argument.as_object()) : nullptr;
+    if (!element_pointer)
+        return JS::Value(false);
+    auto& element = *element_pointer;
+    auto& document = element.document();
+    auto navigable = document.navigable();
+    if (!navigable || !navigable->is_top_level_traversable() || !element.is_connected())
+        return JS::Value(false);
+
+    auto rect = element.get_bounding_client_rect();
+    if (rect.is_empty())
+        return JS::Value(false);
+
+    auto& page = document.page();
+    auto position = page.css_to_device_point(rect.center());
+    auto button = to_underlying(UIEvents::MouseButton::Primary);
+    page.handle_mousedown(position, position, button, button, 0, 1);
+    page.handle_mouseup(position, position, button, 0, 0);
+    return JS::Value(true);
+}
+
 void run_user_scripts(DOM::Document& document)
 {
     if (user_scripts().is_empty())
@@ -67,6 +101,14 @@ void run_user_scripts(DOM::Document& document)
 
     auto url = document.url().serialize();
     auto& settings = document.relevant_settings_object();
+    auto& realm = settings.realm();
+    auto& global = realm.global_object();
+
+    // NB: ladybirdTrustedClick only exists while user scripts run, before any of the page's scripts, so only user
+    //     scripts can take it. They must keep it inside a function scope, since a top-level const would be a global.
+    JS::PropertyKey trusted_click_key { "ladybirdTrustedClick"_utf16_fly_string };
+    global.define_direct_property(trusted_click_key, JS::NativeFunction::create(realm, trusted_click, 1, trusted_click_key), JS::Attribute::Configurable);
+
     for (auto const& source : user_scripts()) {
         if (!user_script_matches(source, url))
             continue;
@@ -74,6 +116,8 @@ void run_user_scripts(DOM::Document& document)
         // NB: Errors are reported to the page's console like any other script error.
         (void)script->run();
     }
+
+    (void)global.internal_delete(trusted_click_key);
 }
 
 }
