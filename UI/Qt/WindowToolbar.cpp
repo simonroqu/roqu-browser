@@ -1626,7 +1626,7 @@ void WindowToolbar::update_field_panel()
     if (!m_field_panel)
         return;
 
-    auto expanded = field_panel_should_expand();
+    auto expanded = field_panel_should_expand() || (m_field_floats_without_slot && !m_field_slot->isVisible());
     auto expansion_changed = expanded != m_field_panel->is_expanded();
     if (expansion_changed) {
         m_field_panel->set_expanded(expanded);
@@ -1646,8 +1646,8 @@ void WindowToolbar::update_field_panel()
     auto margins_at_rest = field_margins_at_rest();
     auto field_height = m_location_edit_container->sizeHint().height() - m_location_edit_layout->contentsMargins().top() - m_location_edit_layout->contentsMargins().bottom();
     m_field_slot->setFixedHeight(field_height + margins_at_rest.top() + margins_at_rest.bottom());
-    set_field_backdrop_visible(expanded && m_field_slot->isVisible());
-    if (!m_field_slot->isVisible()) {
+    set_field_backdrop_visible(expanded);
+    if (!m_field_slot->isVisible() && !expanded) {
         m_field_panel->hide();
         return;
     }
@@ -1821,6 +1821,22 @@ BrowserWindow& WindowToolbar::browser_window() const
     return as<BrowserWindow>(*window());
 }
 
+// ponytail: If the focus never arrives (the window isn't active), the field keeps floating until the next edit ends.
+void WindowToolbar::float_field_for_editing()
+{
+    if (!m_field_panel || m_field_slot->isVisible())
+        return;
+    m_field_floats_without_slot = true;
+    update_field_panel();
+}
+
+void WindowToolbar::field_editing_changed()
+{
+    if (m_location_edit && !m_location_edit->is_editing_location())
+        m_field_floats_without_slot = false;
+    update_field_panel();
+}
+
 // personal: The floating field glides between its place in the toolbar and the middle of the window.
 void WindowToolbar::move_field_panel(QRect target, bool animated)
 {
@@ -1922,7 +1938,7 @@ void WindowToolbar::show_location_edit(LocationEdit* location_edit)
     if (location_edit) {
         location_edit->set_shows_host_only(m_arrangement == ToolbarArrangement::Sidebar);
         location_edit->set_suggestions_host(m_suggestions_area);
-        QObject::connect(location_edit, &LocationEdit::editing_location_changed, this, &WindowToolbar::update_field_panel, Qt::UniqueConnection);
+        QObject::connect(location_edit, &LocationEdit::editing_location_changed, this, &WindowToolbar::field_editing_changed, Qt::UniqueConnection);
         location_edit->installEventFilter(this);
         location_edit->show();
     }

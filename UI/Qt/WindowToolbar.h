@@ -55,6 +55,9 @@ class WindowToolbar final
     Q_OBJECT
 
 public:
+    // personal: Shows the field floating in the middle of the window before it is focused, while the toolbar that holds
+    //           its place is hidden.
+    void float_field_for_editing();
     AK_ALLOC_WITH_KMALLOC;
 
     WindowToolbar(WebView::IsPrivate, QWidget* parent);
@@ -135,6 +138,7 @@ private:
     void host_field_in_panel();
     bool field_panel_should_expand() const;
     void update_field_panel();
+    void field_editing_changed();
     void raise_field_panel();
     void apply_contents_opacity();
     void update_performance_monitor_row();
@@ -159,6 +163,7 @@ private:
     void set_field_backdrop_view(WebContentView*);
     void set_field_backdrop_visible(bool);
     void move_field_panel(QRect, bool animated);
+    bool m_field_floats_without_slot { false };
     QWidget* m_field_slot { nullptr };
     QWidget* m_suggestions_area { nullptr };
     bool m_window_controls_visible { false };

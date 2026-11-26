@@ -432,6 +432,9 @@ private:
     bool slides_page_with_toggling_sidebar() const;
     void slide_page_with_toggling_sidebar();
     bool toggle_moves_toolbar() const;
+    // personal: With everything in the sidebar, the collapsed sidebar is all there is: no toolbar row across the window.
+    bool hides_toolbar_with_collapsed_sidebar() const;
+    void update_all_tabs_button_for_rail();
     int sidebar_opening_time() const;
     int toolbar_row_height_while_toggling() const;
     void move_toolbar_with_toggling_sidebar();
