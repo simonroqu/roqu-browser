@@ -875,7 +875,14 @@ void LocationEdit::contextMenuEvent(QContextMenuEvent* event)
 // gets focus again.
 void LocationEdit::park_editing_session()
 {
-    if (!hasFocus() || m_parked_editing_session.has_value())
+    if (!hasFocus())
+        return;
+    park_editing_session_on_focus_out();
+}
+
+void LocationEdit::park_editing_session_on_focus_out()
+{
+    if (m_parked_editing_session.has_value())
         return;
 
     // NB: Only the popup's window closes. Dismissing the popup would end the omnibox's popup session, which drops an
@@ -948,6 +955,12 @@ void LocationEdit::focusInEvent(QFocusEvent* event)
 void LocationEdit::focusOutEvent(QFocusEvent* event)
 {
     QLineEdit::focusOutEvent(event);
+
+    // personal: Switching to another window parks the editing session like leaving the tab does, so the floating
+    //           field stays in the middle of the window (to copy the address somewhere, say) and picks up where it
+    //           left off when the window is active again.
+    if (event->reason() == Qt::ActiveWindowFocusReason && m_is_editing_location)
+        park_editing_session_on_focus_out();
 
     if (m_parked_editing_session.has_value())
         return;
