@@ -19,6 +19,7 @@
 
 #include <QActionGroup>
 #include <QMenu>
+#include <QMouseEvent>
 
 #ifndef LADYBIRD_HUB_IN_OWN_PROCESS
 #    include <LibWebView/Application.h>
@@ -146,9 +147,46 @@ void Bookmarks::add_show_bookmarks_bar_menu(QMenu& parent)
     m_show_bookmarks_bar_menus.append(menu);
 }
 
+// A middle click on a bookmark in a menu opens it in a new tab (Shift: in the background), as on the bookmarks bar.
+// NB: QMenu chooses an entry on the release of any button, which would open the bookmark in the current tab. The
+//     bookmarks bar's folders filter their own clicks first, so this one never sees them.
+class BookmarkMiddleClickFilter final : public QObject {
+public:
+    virtual bool eventFilter(QObject* object, QEvent* event) override
+    {
+        if (event->type() != QEvent::MouseButtonPress && event->type() != QEvent::MouseButtonRelease)
+            return false;
+
+        auto& mouse_event = as<QMouseEvent>(*event);
+        if (mouse_event.button() != Qt::MiddleButton)
+            return false;
+
+        auto* menu = as_if<QMenu>(object);
+        auto* action = menu ? menu->actionAt(mouse_event.position().toPoint()) : nullptr;
+        if (!action || action->menu() || action->property("type").toString() != QStringLiteral("bookmark"))
+            return false;
+
+        if (event->type() == QEvent::MouseButtonRelease) {
+            auto activate_tab = mouse_event.modifiers().testFlag(Qt::ShiftModifier) ? Web::HTML::ActivateTab::No : Web::HTML::ActivateTab::Yes;
+            Application::bookmarks().open_in_new_tab(ak_string_from_qstring(action->property("id").toString()), activate_tab);
+
+            while (auto* popup = QApplication::activePopupWidget())
+                popup->close();
+        }
+        return true;
+    }
+};
+
+static void install_bookmark_middle_click_filter(QMenu& menu)
+{
+    static auto* filter = new BookmarkMiddleClickFilter;
+    menu.installEventFilter(filter);
+}
+
 QMenu& Bookmarks::create_menu(QWidget& parent)
 {
     auto* menu = ChromeStyle::create_width_limited_menu("&Bookmarks", parent);
+    install_bookmark_middle_click_filter(*menu);
     menu->addAction(m_manage_bookmarks_action);
     add_show_bookmarks_bar_menu(*menu);
     menu->addSeparator();
@@ -284,6 +322,7 @@ QMenu& Bookmarks::create_folder_menu(QWidget& parent, BookmarkItem const& item, 
 
     auto title = bookmark_menu_title(folder.title.value_or("(no title)"_string));
     auto* menu = ChromeStyle::create_width_limited_menu(qstring_from_ak_string(title), parent);
+    install_bookmark_middle_click_filter(*menu);
     size_t bookmark_count = 0;
 
     for (auto const& child : folder.children) {
