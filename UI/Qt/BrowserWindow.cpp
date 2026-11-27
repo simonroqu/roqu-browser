@@ -843,12 +843,12 @@ void BrowserWindow::restore_tabs(Vector<RestoredSessionTab> const& tabs, i64 act
         return;
 
     // The first tab a strip gets becomes its current tab, so the active tab goes in first, at what's then index 0, and
-    // every other tab goes in around it at its own index.
+    // every other tab goes in around it at its own index. Pinned tabs wait to be selected like the rest.
     auto active_index = static_cast<size_t>(clamp<i64>(active_tab_index, 0, static_cast<i64>(tabs.size()) - 1));
     create_restored_tab(tabs[active_index], 0, false);
     for (size_t i = 0; i < tabs.size(); ++i) {
         if (i != active_index)
-            create_restored_tab(tabs[i], static_cast<int>(i), !tabs[i].pinned);
+            create_restored_tab(tabs[i], static_cast<int>(i), true);
     }
 }
 
