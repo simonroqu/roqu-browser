@@ -4,13 +4,13 @@ Jedes Feature ist ein eigener Commit. Wird ein Feature später erweitert, kommen
 Änderungen an dieser Liste sind eigene Commits und stehen nicht in der Liste.
 
 ## Stand
-- **Basis (upstream master):** `8f922465` vom 2026-11-27
+- **Basis (upstream master):** `bfa49f2a` vom 2026-11-27
 - **Zuletzt geprüftes Release:** `2026.48.0`
 
 ## Features
 
 ### Userscripts (document-start)
-- **Commits:** `94e5f476`, `28170065`, `37ae6fae`
+- **Commits:** `4dca5a1d`, `8270bc7b`, `0699b4e1`
 - **Was:** Lädt `*.user.js` aus `~/.config/Ladybird/Profiles/<Profil>/UserScripts/` (eigener Build: Profil `developer`) und führt jedes Script, dessen `@match`/`@include` zur URL passt, im Realm der Seite aus, bevor die Scripts der Seite starten (wie Tampermonkey mit `@run-at document-start`, `@grant none`).
 - **Echter Klick:** Während die Userscripts starten, gibt es `window.ladybirdTrustedClick(element)`: klickt die Mitte des Elements über die normale Eingabe der Seite, die Ereignisse sind also `isTrusted` (YouTube ignoriert andere Klicks). Danach wird es wieder gelöscht; Scripts müssen es in einer Funktion festhalten (ein `const` auf oberster Ebene wäre global und für die Seite sichtbar). Nur im obersten Dokument, nicht in iframes.
 - **Wofür:** Twitch-Adblock mit `vaft.user.js` aus `pixeltris/TwitchAdSolutions`.
@@ -19,7 +19,7 @@ Jedes Feature ist ein eigener Commit. Wird ein Feature später erweitert, kommen
 - **Test:** `Build/release/bin/TestLibWeb match_patterns`
 
 ### Schwebendes Adressfeld (wie Zen)
-- **Commits:** `8b24d72f`, `b9d92640`
+- **Commits:** `b1116a8e`, `1365398e`
 - **Was:** Sobald man in die Adressleiste klickt (oder Ctrl+L), gleitet das Feld animiert von seinem Platz in die Mitte des Fensters (720 px breit, ¼ der Fensterhöhe von oben), Vorschläge direkt darunter. Der Rest des Fensters wird weich abgedunkelt, die aktuelle Seite bleibt im Hintergrund sichtbar. Escape, Enter oder Klick daneben: Feld gleitet zurück. Wechselt man in ein anderes Fenster, bleibt das Feld samt Eingabe stehen und man macht beim Zurückkommen dort weiter.
 - **Dateien:** `UI/Qt/WindowToolbar.{cpp,h}` (`FieldBackdrop`, `move_field_panel`, `update_field_panel`), `UI/Qt/LocationEdit.{cpp,h}` (`focusOutEvent`: Fensterwechsel parkt die Bearbeitung).
 - **Einstellbar:** `FLOATING_FIELD_WIDTH`, `FLOATING_FIELD_TOP_FRACTION`, `FLOATING_FIELD_BACKDROP_ALPHA`, `FLOATING_FIELD_ANIMATION_DURATION_MS` oben in `WindowToolbar.cpp`.
@@ -27,41 +27,47 @@ Jedes Feature ist ein eigener Commit. Wird ein Feature später erweitert, kommen
 - **Grenzen:** Während das Feld offen ist, kann ein Video im Hintergrund etwas ruckeln.
 
 ### Neuer Tab erst bei Enter
-- **Commits:** `d00698c9`
+- **Commits:** `6e2e50f3`
 - **Braucht:** Schwebendes Adressfeld.
 - **Was:** Ctrl+T / „+“ öffnet keinen Tab sofort, sondern das leere schwebende Feld über der aktuellen Seite. Enter öffnet den neuen Tab mit der Eingabe, Escape oder Klick daneben öffnet keinen.
 - **Dateien:** `UI/Qt/Tab.{cpp,h}` (`start_new_tab_entry`, `end_new_tab_entry`), `UI/Qt/BrowserWindow.cpp` (`open_new_tab`).
 - **Grenzen:** Der neue Tab lädt kurz die Neuer-Tab-Seite, bevor er zum Ziel geht. Ist im Fenster noch keine Seite geladen, öffnet „Neuer Tab“ wie bisher sofort.
 
 ### Seitenleiste „Everything in sidebar“ auch rechts
-- **Commits:** `c59befcf`
+- **Commits:** `4efbf6c6`
 - **Was:** Die Einstellung „Sidebar position“ gilt auch im Modus „Everything in sidebar“ (vorher immer links). Die Leiste sitzt dann rechts, innen bleibt der Aufbau wie links (oben Ladybird-Knopf + Zurück/Vor/Neu laden, unten Umschalter in der Ecke).
 - **Dateien:** `UI/Qt/BrowserWindow.cpp` (Position nicht mehr erzwungen), `UI/Qt/TabBar.{cpp,h}` (`has_right_sidebar_layout()`: innerer Aufbau vs. Geometrie), `Base/res/ladybird/about-pages/settings/tabs.js` (Auswahl sichtbar), `Libraries/LibWebView/Settings.h` (Kommentar).
 - **Grenzen:** Auf der rechten Seite gleitet die Leiste beim Auf-/Zuklappen nicht, sie springt.
 
 ### Eingeklappte Seitenleiste ohne obere Leiste
-- **Commits:** `e89320df`
+- **Commits:** `b6cf302c`
 - **Braucht:** Schwebendes Adressfeld (für Ctrl+L / Neuer Tab ohne Leiste).
 - **Was:** Im Modus „Everything in sidebar“ und eingeklappt gibt es keine obere Leiste über die ganze Breite mehr, nur den schmalen Streifen: oben der Ladybird-Knopf (Dropdown), dann die Tabs und „+“, unten der Lesezeichen-Stern und der Umschalter. Ctrl+L, Alt+D und Neuer Tab öffnen das schwebende Adressfeld direkt in der Mitte.
 - **Dateien:** `UI/Qt/TabBar.{cpp,h}` (`hides_toolbar_with_collapsed_sidebar()`, `update_all_tabs_button_for_rail()`, Streifen beginnt oben, Ladybird-Knopf zentriert über dem ganzen Streifen, Stern bekommt seine Größe zurück), `UI/Qt/WindowToolbar.{cpp,h}` (`float_field_for_editing()`), `UI/Qt/Tab.cpp` (`focus_location_editor`).
 - **Grenzen:** Der Alle-Tabs-Knopf fehlt im Streifen (kein Platz). Ohne Leiste gleitet das Adressfeld nicht zurück, es verschwindet. Ist das Fenster beim Ctrl+L nicht aktiv, bleibt das Feld bis zum nächsten Bearbeitungsende in der Mitte.
 
 ### YouTube-Werbung überspringen
-- **Commits:** `d22f192c`, `140a5f80`, `c8ce0475`
+- **Commits:** `f744579c`, `791c117b`, `69f403c8`
 - **Braucht:** Userscripts (mit echtem Klick).
 - **Was:** Userscript `Meta/personal/UserScripts/youtube-adskip.user.js`: prüft alle 250 ms, ob im Player Werbung läuft (`.ad-showing`), springt dann ans Ende der Werbung und drückt „Überspringen“ (`.ytp-skip-ad-button`, auch auf dem Abschluss-Screen nach der Werbung) per echtem Klick. Bleibt eine Werbung ohne Knopf am Ende stehen, drückt es höchstens alle 2 s „Abspielen“.
 - **Installieren:** Datei nach `~/.config/Ladybird/Profiles/developer/UserScripts/` kopieren (kein Symlink, der Loader nimmt nur normale Dateien), Browser neu starten. Nach Änderungen erneut kopieren.
 - **Grenzen:** Hängt an YouTubes CSS-Klassen; ändern die sich, Selektoren anpassen. Banner und Overlay-Werbung bleiben.
 
 ### Lesezeichen in Menüs per Mittelklick im neuen Tab
-- **Commits:** `4b7a2610`
+- **Commits:** `39f6f566`
 - **Was:** Mittelklick auf ein Lesezeichen im Lesezeichen-Menü (Stern im Seitenleisten-Streifen, Ladybird-Menü → Bookmarks, Unterordner) öffnet es in einem neuen Tab, mit Shift im Hintergrund, wie schon in der Lesezeichenleiste. Vorher wählte QMenu den Eintrag beim Loslassen jeder Taste und öffnete ihn im aktuellen Tab.
 - **Dateien:** `UI/Qt/Menu.cpp` (`BookmarkMiddleClickFilter`, in `create_application_menu` an jedes Menü gehängt).
 - **Grenzen:** Ordner der Lesezeichenleiste behandeln ihre Klicks weiter selbst (deren Filter läuft zuerst).
 
+### Angepinnte Tabs laden erst beim Anklicken
+- **Commits:** `aa27ed42`
+- **Was:** Beim Wiederherstellen der Sitzung (Browserstart) laden angepinnte Tabs nicht mehr sofort, sondern wie alle anderen erst, wenn man sie auswählt. Bis dahin zeigen sie Titel und Icon aus dem Verlauf und haben keinen WebContent-Prozess. Nur der zuletzt aktive Tab lädt sofort.
+- **Dateien:** `UI/Qt/BrowserWindow.cpp` (`restore_tabs`).
+- **Grenzen:** Musik/Benachrichtigungen in angepinnten Tabs laufen erst, wenn man sie einmal angeklickt hat.
+
 ## Lokale Build-Fixes
 
 ### Rust-Deprecations nicht als Fehler
-- **Commits:** `2b98f825`
+- **Commits:** `31441438`
 - **Was:** `-Adeprecated` in `Meta/CMake/rust_crate.cmake`, weil das System-Rust (1.99) neuer ist als das in `rust-toolchain.toml` festgelegte (1.98).
 - **Entfernen,** sobald die Versionen wieder passen.
