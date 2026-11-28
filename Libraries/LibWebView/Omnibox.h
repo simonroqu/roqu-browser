@@ -87,6 +87,8 @@ public:
     void end_editing();
     void set_suspended(bool);
     void show_all_suggestions();
+    // personal: Lists the pages visited most, whatever the field holds, until the text is edited.
+    void show_top_sites();
     void text_edited(String text, bool cursor_at_end);
     void cursor_moved(bool cursor_at_end);
     bool accept_completion();
