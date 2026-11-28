@@ -67,6 +67,12 @@ Jedes Feature ist ein eigener Commit. Wird ein Feature später erweitert, kommen
 - **Dateien:** `UI/Qt/Menu.cpp` (`BookmarkMiddleClickFilter`, in `create_application_menu` an jedes Menü gehängt).
 - **Grenzen:** Ordner der Lesezeichenleiste behandeln ihre Klicks weiter selbst (deren Filter läuft zuerst).
 
+### Schmale, blasse Scrollbar
+- **Commits:** `2e5e2fc3`
+- **Was:** Die Scrollbar der Seiten ist 3 px breit (vorher 7), beim Drüberfahren 6 px (vorher 11). Der Bereich zum Greifen bleibt 15 px breit. Der Balken ist blasser: Deckkraft 80 statt 128 von 255.
+- **Dateien:** `Libraries/LibWeb/Painting/ChromeMetrics.h` (`ZOOM_INVARIANT_SCROLL_THUMB_THICKNESS_THIN`, `ZOOM_INVARIANT_SCROLL_THUMB_THICKNESS`), `Libraries/LibWeb/Rust/src/painting/chrome_geometry.rs` (`scrollbar_colors_for_paint`).
+- **Grenzen:** Seiten mit eigener Scrollbar-Farbe (`scrollbar-color`) behalten ihre Farbe. Layout-Tests von upstream, die die alte Breite erwarten, können lokal fehlschlagen.
+
 ### Angepinnte Tabs laden erst beim Anklicken
 - **Commits:** `aa27ed42`
 - **Was:** Beim Wiederherstellen der Sitzung (Browserstart) laden angepinnte Tabs nicht mehr sofort, sondern wie alle anderen erst, wenn man sie auswählt. Bis dahin zeigen sie Titel und Icon aus dem Verlauf und haben keinen WebContent-Prozess. Nur der zuletzt aktive Tab lädt sofort.
