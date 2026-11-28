@@ -47,9 +47,9 @@ Jedes Feature ist ein eigener Commit. Wird ein Feature später erweitert, kommen
 - **Grenzen:** Der Alle-Tabs-Knopf fehlt im Streifen (kein Platz). Ohne Leiste gleitet das Adressfeld nicht zurück, es verschwindet. Ist das Fenster beim Ctrl+L nicht aktiv, bleibt das Feld bis zum nächsten Bearbeitungsende in der Mitte.
 
 ### YouTube-Werbung überspringen
-- **Commits:** `f744579c`, `791c117b`, `69f403c8`
+- **Commits:** `f744579c`, `791c117b`, `69f403c8`, `de3fa854`
 - **Braucht:** Userscripts (mit echtem Klick).
-- **Was:** Userscript `Meta/personal/UserScripts/youtube-adskip.user.js`: prüft alle 250 ms, ob im Player Werbung läuft (`.ad-showing`), springt dann ans Ende der Werbung und drückt „Überspringen“ (`.ytp-skip-ad-button`, auch auf dem Abschluss-Screen nach der Werbung) per echtem Klick. Bleibt eine Werbung ohne Knopf am Ende stehen, drückt es höchstens alle 2 s „Abspielen“.
+- **Was:** Userscript `Meta/personal/UserScripts/youtube-adskip.user.js`: prüft alle 250 ms, ob im Player Werbung läuft (`.ad-showing`), springt dann ans Ende der Werbung und drückt „Überspringen“ (`.ytp-skip-ad-button`, auch auf dem Abschluss-Screen nach der Werbung) per echtem Klick. Bleibt eine Werbung ohne Knopf am Ende stehen, drückt es höchstens alle 2 s „Abspielen“. Das Popup „Werbeblocker sind auf YouTube nicht erlaubt“ (`ytd-enforcement-message-view-model`, X erst nach einer Weile klickbar) wird samt Abdunkelung entfernt und das Video läuft weiter.
 - **Installieren:** Datei nach `~/.config/Ladybird/Profiles/developer/UserScripts/` kopieren (kein Symlink, der Loader nimmt nur normale Dateien), Browser neu starten. Nach Änderungen erneut kopieren.
 - **Grenzen:** Hängt an YouTubes CSS-Klassen; ändern die sich, Selektoren anpassen. Banner und Overlay-Werbung bleiben.
 
