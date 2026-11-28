@@ -222,6 +222,22 @@ void Omnibox::show_all_suggestions()
     start_query();
 }
 
+void Omnibox::show_top_sites()
+{
+    if (!m_is_editing)
+        return;
+
+    // NB: The text is the page's address (or nothing), which these rows never complete.
+    m_completion_suppression = m_query;
+    m_popup_query_id = {};
+    m_popup_query = {};
+    ++m_next_query_id;
+    VERIFY(m_next_query_id != 0);
+    m_active_query_id = m_next_query_id;
+    m_delivery_held_while_suspended = {};
+    m_provider->query(*m_active_query_id, {}, default_autocomplete_suggestion_limit);
+}
+
 void Omnibox::text_edited(String text, bool cursor_at_end)
 {
     if (!m_is_editing)

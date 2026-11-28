@@ -318,6 +318,41 @@ Vector<AutocompleteSuggestion> rank_history_suggestions(StringView query, Vector
     return suggestions;
 }
 
+// personal: Ranked by the same frecency as typed matches. None of them is where Return goes.
+Vector<AutocompleteSuggestion> rank_top_sites(Vector<HistoryEntry> history_entries, size_t limit, UnixDateTime now)
+{
+    Vector<AutocompleteSuggestion> suggestions;
+    suggestions.ensure_capacity(history_entries.size());
+    for (auto& entry : history_entries) {
+        auto history_relevance = page_quality(entry, now);
+        suggestions.append({
+            .source = AutocompleteSuggestionSource::History,
+            .text = move(entry.url),
+            .title = move(entry.title),
+            .subtitle = {},
+            .favicon_png = move(entry.favicon_png),
+            .highlight_input = {},
+            .match_class = AutocompleteMatchClass::None,
+            .relevance = history_relevance,
+            .match_relevance = 0,
+            .history_relevance = history_relevance,
+            .bookmark_relevance = 0,
+            .adaptive_relevance = 0,
+            .is_verbatim = false,
+            .can_be_automatically_selected = false,
+            .can_be_inline_completed = false,
+        });
+    }
+    quick_sort(suggestions, [](auto const& left, auto const& right) {
+        if (left.relevance != right.relevance)
+            return left.relevance > right.relevance;
+        return left.text < right.text;
+    });
+    if (suggestions.size() > limit)
+        suggestions.resize(limit);
+    return suggestions;
+}
+
 Vector<AutocompleteSuggestion> rank_bookmark_suggestions(StringView query, Vector<AutocompleteBookmark> const& bookmarks, size_t limit)
 {
     if (query.is_empty())
