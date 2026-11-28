@@ -1012,10 +1012,10 @@ void LocationEdit::show_focus_ring()
     animate_focus_ring();
 }
 
-// While the field lists suggestions, it is part of their surface, and the ring goes around the whole surface instead.
+// personal: The field floats while it is edited, without a focus ring around it or its suggestions.
 qreal LocationEdit::focus_ring_opacity_while_editing() const
 {
-    return property("autocompleteOpen").toBool() ? 0 : 1;
+    return 0;
 }
 
 void LocationEdit::animate_focus_ring()
