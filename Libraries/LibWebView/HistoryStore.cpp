@@ -1109,7 +1109,8 @@ Vector<HistoryEntry> HistoryStore::PersistedStorage::list_entries(StringView tit
     auto title_query_string = MUST(String::from_utf8(title_query));
     auto url_query_string = MUST(String::from_utf8(url_query));
 
-    m_database->execute_statement(
+    // personal: The autocomplete service lists the top sites with this, and interrupts its query for a newer one.
+    auto outcome = m_database->execute_interruptible_statement(
         m_statements.list_entries,
         [&](auto statement_id) -> ErrorOr<void> {
             auto title = m_database->result_column<String>(statement_id, 1);
@@ -1138,6 +1139,9 @@ Vector<HistoryEntry> HistoryStore::PersistedStorage::list_entries(StringView tit
         url_query_string,
         static_cast<i64>(limit),
         static_cast<i64>(offset));
+
+    if (outcome == Database::Database::StatementExecutionOutcome::Interrupted)
+        entries.clear();
 
     return entries;
 }
