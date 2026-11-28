@@ -43,16 +43,16 @@ namespace Ladybird {
 // surface also draws the line between the field and the list, which is this tall.
 static constexpr int LIST_PADDING = 6;
 static constexpr int FIELD_DIVIDER_HEIGHT = 1;
-static constexpr int ROW_HEIGHT = 34;
+static constexpr int ROW_HEIGHT = 44;
 // NB: The radius nests in the corner of the surface the rows are listed in.
-static constexpr int ROW_CORNER_RADIUS = 4;
-// NB: With the list's 3 px inset, a row's icon and title start 10 px and 36 px in from the surface's edge, on the same
-//     columns as the address field's icon and text.
-static constexpr int CELL_LEADING_PADDING = 7;
-static constexpr int CELL_ICON_TITLE_SPACING = 10;
+static constexpr int ROW_CORNER_RADIUS = 8;
+// personal: Roomier rows for the floating field. With the list's 8 px inset, a row's icon starts 22 px in from the
+//           surface's edge, about where the floating field's icon is.
+static constexpr int CELL_LEADING_PADDING = 14;
+static constexpr int CELL_ICON_TITLE_SPACING = 14;
 static constexpr int CELL_TRAILING_PADDING = 12;
 static constexpr int CELL_ICON_SIZE = 16;
-static constexpr int CELL_SPACING = 12;
+static constexpr int CELL_SPACING = 0;
 // Search suggestions are set apart from pages by a line, with this much room above and below it.
 static constexpr int GROUP_SEPARATOR_MARGIN = 5;
 static constexpr int GROUP_SEPARATOR_INSET = 8;
@@ -74,7 +74,7 @@ enum AutocompleteRole {
 static QFont autocomplete_title_font()
 {
     QFont font = QApplication::font();
-    font.setPixelSize(13);
+    font.setPixelSize(14);
     font.setWeight(QFont::Normal);
     return font;
 }
@@ -82,7 +82,7 @@ static QFont autocomplete_title_font()
 static QFont autocomplete_detail_font()
 {
     QFont font = QApplication::font();
-    font.setPixelSize(12);
+    font.setPixelSize(14);
     return font;
 }
 
@@ -298,7 +298,8 @@ public:
             if (detail_width > 24) {
                 painter->setFont(detail_font);
                 painter->setPen(detail_color);
-                auto elided = QFontMetrics(detail_font).elidedText(detail_text, Qt::ElideRight, detail_width);
+                // personal: "Title — address", like Zen.
+                auto elided = QFontMetrics(detail_font).elidedText(QStringLiteral(" — %1").arg(detail_text), Qt::ElideRight, detail_width);
                 painter->drawText(QRect(detail_x, row_rect.top(), detail_width, row_rect.height()), Qt::AlignVCenter | Qt::AlignLeft, elided);
             }
         }
