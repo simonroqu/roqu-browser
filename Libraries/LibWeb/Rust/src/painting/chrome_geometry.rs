@@ -540,8 +540,9 @@ pub(crate) fn scrollbar_colors_for_paint(
     }
 
     let background_color = estimated_backdrop_color(arena, slot, root_background_source, canvas_background_color);
-    let black_thumb = Color::from_rgb(0, 0, 0).with_alpha(128);
-    let white_thumb = Color::from_rgb(255, 255, 255).with_alpha(128);
+    // personal: Fainter than upstream's 128, to stand out less.
+    let black_thumb = Color::from_rgb(0, 0, 0).with_alpha(80);
+    let white_thumb = Color::from_rgb(255, 255, 255).with_alpha(80);
     let black_contrast = background_color.contrast_ratio(background_color.blend(black_thumb));
     let white_contrast = background_color.contrast_ratio(background_color.blend(white_thumb));
     let (thumb, thumb_outline) = if black_contrast >= white_contrast {
