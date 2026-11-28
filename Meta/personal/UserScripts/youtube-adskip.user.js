@@ -11,6 +11,14 @@
     let lastPlayPress = 0;
     // ponytail: polling every 250 ms, MutationObserver if it ever costs anything noticeable
     setInterval(() => {
+        // Anti-adblock popup ("Werbeblocker sind auf YouTube nicht erlaubt"): its close button only works after a
+        // while and it pauses the video. Remove it with its backdrop and play on.
+        const enforcement = document.querySelector('ytd-enforcement-message-view-model');
+        if (enforcement) {
+            (enforcement.closest('tp-yt-paper-dialog') ?? enforcement).remove();
+            document.querySelector('tp-yt-iron-overlay-backdrop')?.remove();
+            document.querySelector('.html5-main-video')?.play();
+        }
         const player = document.querySelector('.html5-video-player.ad-showing');
         if (!player)
             return;
