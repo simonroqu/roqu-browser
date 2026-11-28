@@ -19,18 +19,18 @@ Jedes Feature ist ein eigener Commit. Wird ein Feature später erweitert, kommen
 - **Test:** `Build/release/bin/TestLibWeb match_patterns`
 
 ### Schwebendes Adressfeld (wie Zen)
-- **Commits:** `b1116a8e`, `1365398e`, `4e9c6f62`
-- **Was:** Sobald man in die Adressleiste klickt (oder Ctrl+L), gleitet das Feld animiert von seinem Platz in die Mitte des Fensters (720 px breit, ¼ der Fensterhöhe von oben), Vorschläge direkt darunter. Der Rest des Fensters wird weich abgedunkelt, die aktuelle Seite bleibt im Hintergrund sichtbar. Escape, Enter oder Klick daneben: Feld gleitet zurück. Wechselt man in ein anderes Fenster, bleibt das Feld samt Eingabe stehen und man macht beim Zurückkommen dort weiter. Aussehen wie Zen: 14 px Innenabstand, Ecken mit 12 px Radius, Vorschläge 44 px hoch als „Titel — Adresse“.
+- **Commits:** `b1116a8e`, `1365398e`, `4e9c6f62`, `43f77024`
+- **Was:** Sobald man in die Adressleiste klickt (oder Ctrl+L), gleitet das Feld animiert von seinem Platz in die Mitte des Fensters (720 px breit, ¼ der Fensterhöhe von oben), Vorschläge direkt darunter. Der Rest des Fensters wird weich abgedunkelt, die aktuelle Seite bleibt im Hintergrund sichtbar. Escape, Enter oder Klick daneben: Feld gleitet zurück. Wechselt man in ein anderes Fenster, bleibt das Feld samt Eingabe stehen und man macht beim Zurückkommen dort weiter. Aussehen wie Zen: 14 px Innenabstand, Ecken mit 12 px Radius, Vorschläge 44 px hoch als „Titel — Adresse“, kein blauer Fokusrand.
 - **Dateien:** `UI/Qt/WindowToolbar.{cpp,h}` (`FieldBackdrop`, `move_field_panel`, `update_field_panel`), `UI/Qt/LocationEdit.{cpp,h}` (`focusOutEvent`: Fensterwechsel parkt die Bearbeitung), `UI/Qt/Autocomplete.cpp` (Zeilen).
 - **Einstellbar:** `FLOATING_FIELD_WIDTH`, `FLOATING_FIELD_TOP_FRACTION`, `FLOATING_FIELD_BACKDROP_ALPHA`, `FLOATING_FIELD_ANIMATION_DURATION_MS`, `FLOATING_FIELD_PADDING`, `FLOATING_FIELD_CORNER_RADIUS` oben in `WindowToolbar.cpp`; `ROW_HEIGHT` usw. oben in `Autocomplete.cpp`.
 - **Hintergrund:** Unter Linux liegt die Seite in einem eigenen Vulkan-Fenster über der UI. Solange die Abdunkelung sichtbar ist, zeichnet Qt die Seite selbst (`add_floating_surface`), sonst wäre das Feld unsichtbar.
 - **Grenzen:** Während das Feld offen ist, kann ein Video im Hintergrund etwas ruckeln.
 
 ### Meistbesuchte Seiten im Adressfeld
-- **Commits:** `a3c027dd`
+- **Commits:** `a3c027dd`, `7cb96776`
 - **Braucht:** Schwebendes Adressfeld (ohne geht es auch, aber dann klappt die Liste unter der Leiste auf).
 - **Was:** Sobald man ins Adressfeld klickt (oder Ctrl+L, Neuer Tab), stehen darunter die 5 Seiten mit der besten Frecency (häufig + kürzlich besucht, dieselbe Bewertung wie bei getippten Vorschlägen) aus den letzten 200 besuchten. Dasselbe, wenn man das Feld leert. Sobald man tippt, kommen die normalen Vorschläge. Keiner davon wird automatisch ausgewählt, Enter ohne Auswahl geht also zur Adresse im Feld. Weil immer Vorschläge offen sind, schließt ein einziges Escape alles (vorher zweimal).
-- **Dateien:** `Libraries/LibWebView/AutocompleteRanker.{h,cpp}` (`rank_top_sites`), `Libraries/LibWebView/AutocompleteService.cpp` (leere Eingabe → Top-Seiten), `Libraries/LibWebView/Autocomplete.cpp` (leere Eingabe: nur Top-Seiten, max. 5), `Libraries/LibWebView/Omnibox.{h,cpp}` (`show_top_sites`), `UI/Qt/LocationEdit.cpp` (beim Fokussieren abfragen, Escape), `Tests/LibWebView/TestAutocompleteRanker.cpp` (Test).
+- **Dateien:** `Libraries/LibWebView/AutocompleteRanker.{h,cpp}` (`rank_top_sites`), `Libraries/LibWebView/AutocompleteService.cpp` (leere Eingabe → Top-Seiten), `Libraries/LibWebView/Autocomplete.cpp` (leere Eingabe: nur Top-Seiten, max. 5), `Libraries/LibWebView/Omnibox.{h,cpp}` (`show_top_sites`), `Libraries/LibWebView/HistoryStore.cpp` (`list_entries` abbrechbar, sonst Absturz, wenn eine neue Abfrage die laufende abbricht), `UI/Qt/LocationEdit.cpp` (beim Fokussieren abfragen, Escape), `Tests/LibWebView/TestAutocompleteRanker.cpp` (Test).
 - **Grenzen:** Nur die letzten 200 besuchten Seiten zählen; eine alte Lieblingsseite, die lange nicht besucht wurde, fehlt. Einzelne Unterseiten (z. B. ein Video) können auftauchen, Seiten werden nicht zu Domains zusammengefasst.
 - **Test:** `cd Tests/LibWebView && ../../Build/release/bin/TestLibWebView top_sites`
 
