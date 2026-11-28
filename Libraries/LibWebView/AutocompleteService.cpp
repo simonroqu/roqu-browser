@@ -158,6 +158,16 @@ intptr_t AutocompleteService::worker_main(Optional<ByteString> history_database_
         if (!query_is_current(*query))
             continue;
 
+        // personal: An empty field lists the pages visited most, out of the ones visited last.
+        // ponytail: frecency over the 200 latest pages, a query ordered by score if older favorites go missing
+        if (query->input.is_empty()) {
+            auto suggestions = rank_top_sites(history_store->list_entries({}, 0, 200), query->max_suggestions);
+            if (!query_is_current(*query))
+                continue;
+            deliver(*query, move(suggestions));
+            continue;
+        }
+
         auto preliminary_limit = autocomplete_preliminary_limit(query->max_suggestions);
         auto history_entries = history_store->autocomplete_entries(query->input, preliminary_limit);
         if (!query_is_current(*query))

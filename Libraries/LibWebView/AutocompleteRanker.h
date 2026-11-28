@@ -15,6 +15,8 @@
 namespace WebView {
 
 WEBVIEW_API Vector<AutocompleteSuggestion> rank_history_suggestions(StringView query, Vector<HistoryEntry>, size_t limit, UnixDateTime now = UnixDateTime::now());
+// personal: The pages visited most, and most recently, for an empty field.
+WEBVIEW_API Vector<AutocompleteSuggestion> rank_top_sites(Vector<HistoryEntry>, size_t limit, UnixDateTime now = UnixDateTime::now());
 WEBVIEW_API Vector<AutocompleteSuggestion> rank_bookmark_suggestions(StringView query, Vector<AutocompleteBookmark> const&, size_t limit);
 WEBVIEW_API Vector<AutocompleteSuggestion> rank_engagement_suggestions(StringView query, Vector<StoredOmniboxEngagement>, size_t limit, UnixDateTime now = UnixDateTime::now());
 

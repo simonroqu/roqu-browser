@@ -466,3 +466,19 @@ TEST_CASE(previous_searches_never_become_automatic_completions)
     EXPECT(!suggestions[0].can_be_automatically_selected);
     EXPECT(!suggestions[0].can_be_inline_completed);
 }
+
+// personal: An empty field lists the pages visited most and most recently, none of them where Return goes.
+TEST_CASE(top_sites_rank_by_frecency_and_never_become_default)
+{
+    auto suggestions = WebView::rank_top_sites({
+                                                   entry("https://rare.example/"sv, {}, 1, 20, 0),
+                                                   entry("https://daily.example/"sv, {}, 40, 0, 20),
+                                                   entry("https://weekly.example/"sv, {}, 5, 3, 2),
+                                               },
+        2, UnixDateTime::from_seconds_since_epoch(now_seconds));
+    EXPECT_EQ(suggestions.size(), 2u);
+    EXPECT_EQ(suggestions[0].text, "https://daily.example/"sv);
+    EXPECT_EQ(suggestions[1].text, "https://weekly.example/"sv);
+    for (auto const& suggestion : suggestions)
+        EXPECT(!suggestion.can_be_automatically_selected && !suggestion.can_be_inline_completed);
+}

@@ -733,7 +733,8 @@ void LocationEdit::show_autocomplete()
     if (!window() || !window()->isVisible())
         return;
 
-    m_omnibox.show_all_suggestions();
+    // personal: The floating field always lists suggestions, the pages visited most until something is typed.
+    m_omnibox.show_top_sites();
 }
 
 void LocationEdit::changeEvent(QEvent* event)
@@ -935,6 +936,8 @@ void LocationEdit::focusInEvent(QFocusEvent* event)
         setText(serialized_url());
 
     m_omnibox.begin_editing(ak_string_from_qstring(text()));
+    // personal: See show_autocomplete().
+    m_omnibox.show_top_sites();
 
     highlight_location();
     show_focus_ring();
@@ -1082,8 +1085,8 @@ void LocationEdit::keyPressEvent(QKeyEvent* event)
     if (handle_native_text_editing_key(*event))
         return;
     if (event->key() == Qt::Key_Escape) {
-        if (m_omnibox.escape_pressed() == WebView::Omnibox::EscapeAction::ClosedPopup)
-            return;
+        // personal: The floating field always lists suggestions, so one Escape closes them and ends the editing.
+        m_omnibox.escape_pressed();
         if (m_url.has_value())
             setText(serialized_url());
         clearFocus();
@@ -1568,6 +1571,8 @@ void LocationEdit::set_text_and_restart_editing(QString const& text)
     // the restarted session must stay suspended behind it.
     bool suspended = !hasFocus();
     m_omnibox.begin_editing(ak_string_from_qstring(text));
+    // personal: See show_autocomplete().
+    m_omnibox.show_top_sites();
     m_omnibox.set_suspended(suspended);
     // NB: Setting the text redrew the editing icon for the session that was just replaced.
     update_location_icon();

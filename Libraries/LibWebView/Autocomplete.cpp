@@ -593,6 +593,17 @@ void Autocomplete::deliver_current_result()
     if (!m_query_id.has_value())
         return;
 
+    // personal: An empty field lists the pages visited most (see AutocompleteService), and nothing else.
+    if (m_trimmed_query.is_empty()) {
+        static constexpr size_t top_sites_limit = 5;
+        auto top_sites = m_local_suggestions;
+        if (top_sites.size() > top_sites_limit)
+            top_sites.resize(top_sites_limit);
+        invoke_autocomplete_query_complete(*m_query_id, move(top_sites),
+            m_local_query_complete ? AutocompleteResultKind::Final : AutocompleteResultKind::Intermediate);
+        return;
+    }
+
     auto additional_suggestions = web_ui_autocomplete_suggestions(m_trimmed_query);
     Optional<AutocompleteSuggestion> verbatim_suggestion;
     if (additional_suggestions.is_empty() && m_external_url_handler_query_complete) {
