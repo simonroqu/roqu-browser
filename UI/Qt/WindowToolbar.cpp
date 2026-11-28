@@ -734,11 +734,14 @@ static constexpr int FLOATING_FIELD_WIDTH = 720;
 static constexpr qreal FLOATING_FIELD_TOP_FRACTION = 0.25;
 static constexpr int FLOATING_FIELD_BACKDROP_ALPHA = 100;
 static constexpr int FLOATING_FIELD_ANIMATION_DURATION_MS = 180;
+// personal: The floating field has this much room around it, and rounder corners than the field in the toolbar.
+static constexpr QMargins FLOATING_FIELD_PADDING { 14, 14, 14, 14 };
+static constexpr int FLOATING_FIELD_CORNER_RADIUS = 12;
 // A line inset this far from the surface's sides sets the suggestions apart from the field, and the list has this much
 // room around it.
-static constexpr int FIELD_PANEL_DIVIDER_INSET = 8;
-static constexpr int FIELD_PANEL_LIST_VERTICAL_PADDING = 6;
-static constexpr int FIELD_PANEL_LIST_HORIZONTAL_PADDING = 3;
+static constexpr int FIELD_PANEL_DIVIDER_INSET = 14;
+static constexpr int FIELD_PANEL_LIST_VERTICAL_PADDING = 8;
+static constexpr int FIELD_PANEL_LIST_HORIZONTAL_PADDING = 8;
 
 // The address field floats over its place in the toolbar, in a panel that stacks above the page and the sidebar, so that
 // it can grow over the page while the field keeps the keyboard focus. On macOS, the panel is a native child of the
@@ -815,7 +818,7 @@ public:
         m_expanded = expanded;
         // The surface casts the shadow of a popover, and the field's focus ring goes around all of it.
         if (expanded)
-            m_shadow = &cast_floating_shadow(*this, ChromeStyle::LOCATION_EDIT_CORNER_RADIUS, FloatingShadowTone::FollowTheme, FloatingShadowKind::FocusedField);
+            m_shadow = &cast_floating_shadow(*this, FLOATING_FIELD_CORNER_RADIUS, FloatingShadowTone::FollowTheme, FloatingShadowKind::FocusedField);
         else
             delete m_shadow.data();
 #if defined(USE_DIRECTX)
@@ -842,7 +845,7 @@ public:
         if (!internalWinId())
             return;
         if (m_expanded)
-            round_appkit_view_corners(*this, ChromeStyle::LOCATION_EDIT_CORNER_RADIUS, Qt::transparent);
+            round_appkit_view_corners(*this, FLOATING_FIELD_CORNER_RADIUS, Qt::transparent);
         else
             round_appkit_view_corners(*this, 0, Qt::transparent);
 #elif defined(USE_DIRECTX)
@@ -875,7 +878,7 @@ private:
         painter.setRenderHint(QPainter::Antialiasing);
         painter.setPen(Qt::NoPen);
         painter.setBrush(chrome.field_focused);
-        auto radius = static_cast<qreal>(ChromeStyle::LOCATION_EDIT_CORNER_RADIUS);
+        auto radius = static_cast<qreal>(FLOATING_FIELD_CORNER_RADIUS);
         painter.drawRoundedRect(QRectF(rect()), radius, radius);
 #endif
         if (m_suggestions_area)
@@ -1631,7 +1634,7 @@ void WindowToolbar::update_field_panel()
     if (expansion_changed) {
         m_field_panel->set_expanded(expanded);
         // NB: The grown panel is the field's surface, so the field fills its top row, where it was.
-        m_location_edit_layout->setContentsMargins(expanded ? QMargins() : field_margins_at_rest());
+        m_location_edit_layout->setContentsMargins(expanded ? FLOATING_FIELD_PADDING : field_margins_at_rest());
         // A click outside the grown panel shrinks it back.
         if (expanded)
             qApp->installEventFilter(this);
