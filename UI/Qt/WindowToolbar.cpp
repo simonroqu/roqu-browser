@@ -816,9 +816,9 @@ public:
         if (m_expanded == expanded)
             return;
         m_expanded = expanded;
-        // The surface casts the shadow of a popover, and the field's focus ring goes around all of it.
+        // personal: The surface casts the shadow of a popover, without a focus ring around it.
         if (expanded)
-            m_shadow = &cast_floating_shadow(*this, FLOATING_FIELD_CORNER_RADIUS, FloatingShadowTone::FollowTheme, FloatingShadowKind::FocusedField);
+            m_shadow = &cast_floating_shadow(*this, FLOATING_FIELD_CORNER_RADIUS, FloatingShadowTone::FollowTheme, FloatingShadowKind::Popover);
         else
             delete m_shadow.data();
 #if defined(USE_DIRECTX)
