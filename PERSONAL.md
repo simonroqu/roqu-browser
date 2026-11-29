@@ -85,3 +85,7 @@ Jedes Feature ist ein eigener Commit. Wird ein Feature später erweitert, kommen
 - **Commits:** `b29e4f55`
 - **Was:** `-Adeprecated` in `Meta/CMake/rust_crate.cmake`, weil das System-Rust (1.99) neuer ist als das in `rust-toolchain.toml` festgelegte (1.98).
 - **Entfernen,** sobald die Versionen wieder passen.
+### CameraServer mit GCC bauen
+- **Commits:** `83dab91d`
+- **Was:** Die zwei nur clang bekannten Pragmas oben in `Services/CameraServer/PipeWireCameraBackend.cpp` stehen in `#ifdef __clang__`, sonst bricht GCC mit `-Werror=pragmas` ab.
+- **Entfernen,** sobald upstream das selbst behoben hat.
