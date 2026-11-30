@@ -130,8 +130,8 @@ static constexpr int HORIZONTAL_PINNED_TAB_WIDTH = 44;
 // The line between the sidebar's pinned tiles and its other tabs, with the room around it.
 static constexpr int PINNED_TABS_SEPARATOR_HEIGHT = 16;
 // Rows in the sidebar are 30 px, a point apart.
-static constexpr int VERTICAL_TAB_HEIGHT = 31;
-static constexpr qreal VERTICAL_TAB_RADIUS = 6;
+static constexpr int VERTICAL_TAB_HEIGHT = 40;
+static constexpr qreal VERTICAL_TAB_RADIUS = 10;
 static constexpr qreal COLLAPSED_VERTICAL_TAB_RADIUS = 7;
 static constexpr int VERTICAL_TABS_COLLAPSED_WIDTH = browser_chrome_layout_policy().collapsed_sidebar_width;
 static constexpr int VERTICAL_TABS_DEFAULT_EXPANDED_WIDTH = browser_chrome_layout_policy().expanded_sidebar_width;
@@ -147,7 +147,7 @@ static constexpr int COLLAPSED_VERTICAL_TAB_CARD_INSET = 2;
 // sidebar, it is inset as far from the tabs' cards.
 static constexpr int COLLAPSED_VERTICAL_TAB_CARD_WIDTH = VERTICAL_TABS_COLLAPSED_WIDTH - (2 * VERTICAL_TABS_COLLAPSED_SIDE_MARGIN) - (2 * COLLAPSED_VERTICAL_TAB_CARD_INSET);
 static constexpr int PINNED_TABS_SEPARATOR_INSET = (COLLAPSED_VERTICAL_TAB_CARD_WIDTH - ChromeStyle::SEPARATOR_LENGTH) / 2;
-static constexpr int VERTICAL_TAB_CONTENT_LEADING_INSET = 10;
+static constexpr int VERTICAL_TAB_CONTENT_LEADING_INSET = 12;
 static constexpr int VERTICAL_TABS_TOP_MARGIN = 8;
 static constexpr int VERTICAL_TABS_TOGGLE_BUTTON_SIZE = 32;
 // Beside the collapsed sidebar, the toggle sits in the toolbar and is as large as the toolbar's buttons.
@@ -1320,6 +1320,9 @@ void TabBar::paintEvent(QPaintEvent*)
     // NB: QFont equality ignores the DPI, so the titles are also shaped again when the tab bar moves to a screen of
     //     another DPI.
     auto title_font = ChromeStyle::chrome_title_font();
+    // Expanded vertical tabs are taller, so their titles get the application's full font size.
+    if (auto point_size = QApplication::font().pointSizeF(); tab_layout() == TabLayout::VerticalExpanded && point_size > 0)
+        title_font.setPointSizeF(point_size);
     if (m_tab_title_texts_font != title_font || m_tab_title_texts_dpi != logicalDpiY()) {
         m_tab_title_texts.clear();
         m_tab_title_texts_font = title_font;
