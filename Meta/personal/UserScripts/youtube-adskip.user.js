@@ -5,31 +5,8 @@
 // @grant        none
 // ==/UserScript==
 (() => {
-    // Remove ads from the player data before the player sees it: no ad is scheduled, so there is nothing
-    // to skip (same idea as uBO's json-prune on youtube.com).
-    const AD_KEYS = ['adPlacements', 'playerAds', 'adSlots', 'adBreakHeartbeatParams'];
-    const pruneAds = value => {
-        if (value && typeof value === 'object')
-            for (const target of [value, value.playerResponse])
-                if (target && typeof target === 'object')
-                    for (const key of AD_KEYS)
-                        delete target[key];
-        return value;
-    };
-    // Proxies keep toString() native-looking, in case YouTube checks for patched functions.
-    JSON.parse = new Proxy(JSON.parse, { apply: (fn, self, args) => pruneAds(Reflect.apply(fn, self, args)) });
-    Response.prototype.json = new Proxy(Response.prototype.json, {
-        apply: (fn, self, args) => Reflect.apply(fn, self, args).then(pruneAds),
-    });
-    // First page load: the player data is an inline `var ytInitialPlayerResponse = {...}`, not JSON.parse.
-    let initialPlayerResponse;
-    Object.defineProperty(window, 'ytInitialPlayerResponse', {
-        configurable: true,
-        get: () => initialPlayerResponse,
-        set: value => { initialPlayerResponse = pruneAds(value); },
-    });
-
-    // Fallback for ads that still get through (e.g. stitched into the stream server-side).
+    // ponytail: no pruning of ad data (adPlacements etc.). YouTube notices the missing ads, then delays the video
+    // and stops autoplay. Ads are scheduled normally and skipped below.
     // Ladybird only offers this to user scripts while they start; kept in this scope so the page cannot reach it.
     // YouTube ignores clicks that are not trusted, so the skip button needs a real one.
     const trustedClick = window.ladybirdTrustedClick ?? (element => element.click());
