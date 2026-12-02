@@ -25,8 +25,14 @@
         if (!player)
             return;
         const video = player.querySelector('video');
-        if (video && isFinite(video.duration) && video.currentTime < video.duration)
-            video.currentTime = video.duration;
+        // Seek to just before the end and let it play out: a seek straight to the end can leave it paused at the
+        // last frame without "ended" (stuck at 0:06 / 0:06, play icon), so YouTube never moves on.
+        if (video && isFinite(video.duration)) {
+            if (video.currentTime < video.duration - 0.1)
+                video.currentTime = video.duration - 0.1;
+            if (video.paused)
+                video.play();
+        }
         // Also covers the end screen after an ad, which otherwise counts down for seconds.
         const skip = player.querySelector('.ytp-skip-ad-button');
         if (skip && skip.offsetParent)
