@@ -210,7 +210,7 @@ impl InstallError {
     /// What the user is told of the error, as LoadError::user_message() gives it.
     pub fn user_message(&self) -> &'static str {
         match self {
-            Self::NotOwner => "Another copy of Ladybird is using this profile.",
+            Self::NotOwner => "Another copy of Roqu Browser is using this profile.",
             Self::ReviewExisting => "Review or remove the existing copy in about:extensions first.",
             Self::MultipleCopies => "This package conflicts with an installed extension.",
             Self::NotAFile => "Choose a file, not a folder.",
@@ -1721,7 +1721,7 @@ impl ExtensionRegistry {
                 {
                     ("Review this extension to retry replacing the folder copy.", review)
                 } else {
-                    ("Turn this extension off and on, or restart Ladybird to load it.", false)
+                    ("Turn this extension off and on, or restart Roqu Browser to load it.", false)
                 }
             }
             LoadError::NeedsApproval { signer: Some(signer) }

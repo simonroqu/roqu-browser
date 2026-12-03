@@ -473,12 +473,12 @@ static bool parse_feature_list(StringView list, HashTable<PlatformFeatures::Feat
 
 void BrowserArguments::add_options(Core::ArgsParser& args_parser)
 {
-    args_parser.set_general_help("The Ladybird web browser :^)");
+    args_parser.set_general_help("Roqu Browser");
     args_parser.add_positional_argument(raw_urls, "URLs to open", "url", Core::ArgsParser::Required::No);
 
     args_parser.add_option(Core::ArgsParser::Option {
         .argument_mode = Core::ArgsParser::OptionArgumentMode::Optional,
-        .help_string = "Run Ladybird without a browser window. Mode may be 'screenshot' (default), 'layout-tree', 'text', 'manual', or 'terminal'.",
+        .help_string = "Run Roqu Browser without a browser window. Mode may be 'screenshot' (default), 'layout-tree', 'text', 'manual', or 'terminal'.",
         .long_name = "headless",
         .value_name = "mode",
         .accept_value = [&](StringView value) {
@@ -1431,7 +1431,7 @@ void Application::answer_extension_install(u64 request_id, bool accepted)
         show_extension_notice("Extension installed"_string, "The folder copy couldn’t be replaced. The extension may run after a restart. To retry now, open about:extensions."_string);
         return;
     case InstalledExtensionChange::AtNextStart:
-        show_extension_notice("Extension updated"_string, "The new version starts when Ladybird restarts."_string);
+        show_extension_notice("Extension updated"_string, "The new version starts when Roqu Browser restarts."_string);
         return;
     case InstalledExtensionChange::ReloadNow:
         (void)unload_extension(answer.value().id);

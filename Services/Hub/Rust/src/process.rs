@@ -62,7 +62,7 @@ pub unsafe extern "C" fn hub_run(process: &mut Process, ui_pid: i32, headless: b
             return 1;
         }
         if startup.browser_is_unresponsive {
-            ak::warnln!("Ladybird is already running with this profile, but it is not responding");
+            ak::warnln!("Roqu Browser is already running with this profile, but it is not responding");
             return startup.unresponsive_browser_exit_status;
         }
         if startup.should_exit_after_profile_coordination {

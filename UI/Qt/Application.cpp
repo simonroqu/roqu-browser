@@ -1452,7 +1452,7 @@ void Application::create_session_store(ByteString const& data_directory, bool pe
         // Fall back without modifying the existing Sessions database.
         auto session_database = TRY(Database::Database::create(data_directory, "Sessions"sv, { .foreign_keys = Database::Database::ForeignKeys::Yes }));
         if (TRY(SessionStore::migrate_schema(session_database)) != Database::MigrationOutcome::Success)
-            return Error::from_string_literal("Sessions database was created by a newer Ladybird version");
+            return Error::from_string_literal("Sessions database was created by a newer Roqu Browser version");
         return SessionStore::create(session_database, launch_restore_policy());
     }();
     if (session_store.is_error()) {
@@ -1519,7 +1519,7 @@ void Application::create_history_store(ByteString const& data_directory, bool us
     if (created.is_error())
         dbgln("Unable to open the History database: {}", created.error());
     else
-        dbgln("History database was created by a newer Ladybird version; favicons and history will not be persisted this session");
+        dbgln("History database was created by a newer Roqu Browser version; favicons and history will not be persisted this session");
     m_favicon_store = WebView::FaviconStore::create();
     m_history_store = WebView::HistoryStore::create(*m_favicon_store);
     create_autocomplete_service({});
@@ -2779,7 +2779,7 @@ void Application::display_update_check_result(WebView::UpdateCheckResult::Kind k
     };
     auto show_result_with_downloads = [&](QString const& title, QString const& text) {
         MessagePopover::Action downloads { "Go to downloads", [] {
-                                              if (auto url = URL::Parser::basic_parse("https://ladybird.org/download"sv); url.has_value())
+                                              if (auto url = URL::Parser::basic_parse("https://github.com/simonroqu/roqu-browser/releases"sv); url.has_value())
                                                   Application::the().open_url_in_new_tab(*url, Web::HTML::ActivateTab::Yes, {}, WebView::IsPrivate::No);
                                           } };
         window_for_result().toolbar().show_update_check_result_popover(title, text, MessagePopover::Action { "Close", {} }, move(downloads));

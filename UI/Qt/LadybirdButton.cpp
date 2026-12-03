@@ -15,7 +15,6 @@
 
 #include <QFocusEvent>
 #include <QKeyEvent>
-#include <QLinearGradient>
 #include <QMenu>
 #include <QMouseEvent>
 #include <QPainter>
@@ -28,7 +27,7 @@ namespace Ladybird {
 static constexpr QSize TILE_SIZE { 28, 26 };
 // NB: The button is as tall as the tab row it sits in on the strip.
 static constexpr int TILE_VERTICAL_MARGIN = 4;
-static constexpr QSizeF LOGOMARK_SIZE { 20, 15.3 };
+static constexpr QSizeF LOGOMARK_SIZE { 20, 20 };
 static constexpr qreal PRIVATE_GLYPH_SIZE = 20;
 
 // The private glyph is a domino mask with its eye holes cut out, drawn in a 16 px box scaled to its size.
@@ -121,14 +120,16 @@ void LadybirdButton::paintEvent(QPaintEvent*)
     if (is_private) {
         paint_private_glyph(painter, tile_rect.center(), QColor(0xd8c8ff));
     } else {
-        auto mark_colors = Theme::logomark();
+        // Roqu's frog keeps its own colors, whatever the theme's logomark colors.
         QRectF logomark_rect { QPointF(), LOGOMARK_SIZE };
         logomark_rect.moveCenter(tile_rect.center());
-        QLinearGradient gradient(0, 0, 1, 1);
-        gradient.setCoordinateMode(QGradient::ObjectMode);
-        gradient.setColorAt(0, mark_colors.start);
-        gradient.setColorAt(1, mark_colors.end);
-        paint_logomark(painter, logomark_rect, gradient);
+        auto device_pixel_ratio = devicePixelRatioF();
+        if (m_logo.isNull() || !qFuzzyCompare(m_logo.devicePixelRatio(), device_pixel_ratio)) {
+            auto device_size = (LOGOMARK_SIZE * device_pixel_ratio).toSize();
+            m_logo = QPixmap(":/Icons/ladybird.png").scaled(device_size, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+            m_logo.setDevicePixelRatio(device_pixel_ratio);
+        }
+        painter.drawPixmap(logomark_rect.topLeft(), m_logo);
     }
 
     // Focus is ringed only when it came from the keyboard.

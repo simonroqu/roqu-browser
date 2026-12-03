@@ -49,9 +49,9 @@ option(LADYBIRD_GENERATE_DSYM "Generate dSYM bundles for binaries and libraries 
 option(LADYBIRD_GENERATE_SYMBOL_FILES "Build with debug info and write the symbols of the installed executables to separate files" OFF)
 option(LADYBIRD_BASELINE_CPU_TARGET "Use a common CPU baseline for portable binaries and ccache sharing" OFF)
 
-set(LADYBIRD_BROWSER_NAME "Ladybird" CACHE STRING "Name of the browser built around the Ladybird engine")
+set(LADYBIRD_BROWSER_NAME "Roqu Browser" CACHE STRING "Name of the browser built around the Ladybird engine")
 if (LADYBIRD_BROWSER_NAME STREQUAL "")
-    set(LADYBIRD_BROWSER_NAME "Ladybird")
+    set(LADYBIRD_BROWSER_NAME "Roqu Browser")
 endif()
 
 set(LADYBIRD_VERSION "" CACHE STRING "Version of a release, such as 2026.46.0")

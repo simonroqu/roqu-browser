@@ -134,11 +134,11 @@
             // What the user changed that only takes effect once the browser starts again. A browser that owns the profile
             // applies changes at once, so this is for one that does not, or for a change that such a browser made.
             function describeState(extension) {
-                if (extension.fromFolder) return "Loaded from a folder until Ladybird closes.";
-                if (extension.removalPending) return "Removed when Ladybird restarts.";
+                if (extension.fromFolder) return "Loaded from a folder until Roqu Browser closes.";
+                if (extension.removalPending) return "Removed when Roqu Browser restarts.";
                 if (extension.removed) return "Couldn’t be removed. Try again.";
-                if (!extension.enabled && extension.loaded) return "Disabled when Ladybird restarts.";
-                if (extension.loaded && extension.updatePending) return "Updates when Ladybird restarts.";
+                if (!extension.enabled && extension.loaded) return "Disabled when Roqu Browser restarts.";
+                if (extension.loaded && extension.updatePending) return "Updates when Roqu Browser restarts.";
                 if (extension.blocked && !extension.loaded)
                     return "Unsigned extensions are blocked in Advanced settings.";
                 if (extension.enabled && !extension.loaded) {

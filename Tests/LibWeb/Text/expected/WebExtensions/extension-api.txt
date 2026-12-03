@@ -34,7 +34,7 @@ visible tabs: true, hidden tabs: 0
 unexpected callback: TypeError
 unexpected callback: TypeError
 runtime.nothing: undefined
-runtime.getBrowserInfo(): Ladybird, Ladybird, version: true
+runtime.getBrowserInfo(): Roqu Browser, Roqu Browser, version: true
 chrome.runtime.getBrowserInfo: function
 chrome callback: string, lastError: undefined
 chrome callback of a failed call: lastError: Too many arguments

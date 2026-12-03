@@ -254,7 +254,7 @@ impl InstallPrompt {
             intro: intro.to_owned(),
             kept_intro: (!self.kept_groups.is_empty()).then(|| "Already allowed".to_owned()),
             notice: if self.is_reapproval && !self.signed {
-                "This unsigned extension can access its saved data. Ladybird can’t verify who made it."
+                "This unsigned extension can access its saved data. Roqu Browser can’t verify who made it."
             } else if self.is_reapproval {
                 "Mozilla signed this extension. It can access its saved data."
             } else if self.verified_id.as_ref().is_some_and(|signer| signer != &self.id) {
@@ -264,7 +264,7 @@ impl InstallPrompt {
             } else if self.installed_version.is_some() {
                 "This unsigned update will inherit the extension’s permissions and can access its saved data."
             } else {
-                "Ladybird can’t verify who made this unsigned extension."
+                "Roqu Browser can’t verify who made this unsigned extension."
             },
         }
     }

@@ -9,6 +9,7 @@
 #include <AK/kmalloc.h>
 #include <LibWebView/BrowsingSession.h>
 
+#include <QPixmap>
 #include <QToolButton>
 
 namespace Ladybird {
@@ -36,6 +37,7 @@ private:
     void show_menu();
 
     WebView::IsPrivate m_is_private;
+    QPixmap m_logo;
     bool m_has_keyboard_focus { false };
     int m_tile_vertical_offset { 0 };
 };

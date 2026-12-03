@@ -118,7 +118,7 @@ def run_test(webdriver_binary):
             )
             assert row(settings_row) == {
                 "shown": True,
-                "text": "Ladybird cannot determine or set the default browser on this system.",
+                "text": "Roqu Browser cannot determine or set the default browser on this system.",
                 "offersToMakeDefault": False,
                 "labelNamesButton": False,
                 "actsAsOneControl": False,
