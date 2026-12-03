@@ -75,6 +75,8 @@ LadybirdButton::LadybirdButton(WebView::IsPrivate is_private, QWidget* parent)
     setAccessibleName(is_private == WebView::IsPrivate::Yes ? BROWSER_NAME " menu, private window" : BROWSER_NAME " menu");
     setToolTip(is_private == WebView::IsPrivate::Yes ? BROWSER_NAME " menu, private window" : BROWSER_NAME " menu");
     setFocusPolicy(Qt::TabFocus);
+    // With no frame or hover fill, the hand is what says the logo can be clicked.
+    setCursor(Qt::PointingHandCursor);
     setPopupMode(QToolButton::InstantPopup);
     setFixedSize(sizeHint());
 }
