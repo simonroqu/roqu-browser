@@ -27,6 +27,7 @@
 #include <UI/Qt/Icon.h>
 #include <UI/Qt/JavaScriptDialog.h>
 #include <UI/Qt/LadybirdButton.h>
+#include <UI/Qt/PasswordStore.h>
 #if defined(AK_OS_MACOS)
 #    include <UI/Qt/MacWindow.h>
 #endif
@@ -358,8 +359,9 @@ void Tab::initialize(Optional<u64> hub_view_id)
     };
     set_loading(view().is_loading());
 
-    view().on_load_finish = [this](auto const&) {
+    view().on_load_finish = [this](auto const& url) {
         m_suppress_javascript_dialogs_until_navigation = false;
+        PasswordStore::fill_logins(url, view().view_id());
     };
 
     view().on_top_level_navigation_commit = [this] {
