@@ -109,6 +109,9 @@ class WebContentView final
 {
     Q_OBJECT
 public:
+    // Called once, the next time the page has a new frame to show.
+    Function<void()> on_next_paint;
+
     AK_ALLOC_WITH_KMALLOC;
 
     WebContentView(QWidget* window, Optional<u64> hub_view_id = {}, WebContentViewInitialState initial_state = {});
