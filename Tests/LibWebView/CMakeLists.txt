@@ -111,6 +111,7 @@ set(TEST_SOURCES
     TestPlatformFeatures.cpp
     TestProfile.cpp
     TestRecentLossCounter.cpp
+    TestSavedLogins.cpp
     TestScrollbarSettings.cpp
     TestSessionHistory.cpp
     TestSessionHistoryTraversalQueue.cpp

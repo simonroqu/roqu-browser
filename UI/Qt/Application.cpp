@@ -68,6 +68,7 @@
 #include <UI/Qt/HistoryPage.h>
 #include <UI/Qt/Menu.h>
 #include <UI/Qt/PageCard.h>
+#include <UI/Qt/PasswordStore.h>
 #include <UI/Qt/PictureInPictureWindow.h>
 #include <UI/Qt/PlainText.h>
 #include <UI/Qt/ProcessManagerWindow.h>
@@ -1242,6 +1243,7 @@ void Application::did_create_event_loop(Core::EventLoop& event_loop)
     });
 #endif
     static_cast<EventLoopImplementationQt&>(event_loop.impl()).set_main_loop();
+    PasswordStore::load();
 }
 
 Optional<String> Application::ui_font_family() const

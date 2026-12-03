@@ -20,6 +20,7 @@ add_library(ladybird_impl STATIC
     BackgroundTabLoader.cpp
     BookmarkDialog.cpp
     BookmarkStore.cpp
+    PasswordStore.cpp
     BookmarkPopover.cpp
     Bookmarks.cpp
     BookmarksBar.cpp
