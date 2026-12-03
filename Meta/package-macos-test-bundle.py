@@ -4,7 +4,7 @@
 #
 # SPDX-License-Identifier: BSD-2-Clause
 
-"""Pack an installed Ladybird.app into a tarball such that it's runnable on a machine other than the one which built it.
+"""Pack an installed Roqu Browser.app into a tarball such that it's runnable on a machine other than the one which built it.
 
 Copy the Qt platform plugin the app loads at run time into the bundle; give every executable bundle-relative rpaths;
 drop absolute ones; copy in the libraries the bundle actually links, Qt included (resolving each @rpath reference the
@@ -305,10 +305,10 @@ def main() -> int:
     parser.add_argument(
         "--install-dir", required=True, type=Path, help="the prefix `cmake --install --strip` installed into"
     )
-    parser.add_argument("--output", required=True, type=Path, help="the .tar.gz to write, holding Ladybird.app")
+    parser.add_argument("--output", required=True, type=Path, help="the .tar.gz to write, holding Roqu Browser.app")
     args = parser.parse_args()
 
-    app = args.install_dir / "bundle" / "Ladybird.app"
+    app = args.install_dir / "bundle" / "Roqu Browser.app"
     built_app_binary = args.build_dir / "bin" / "Ladybird.app" / "Contents" / "MacOS" / "ladybird"
     if not (app / "Contents" / "MacOS" / "ladybird").is_file():
         sys.exit(f"error: no installed app bundle at {app}")

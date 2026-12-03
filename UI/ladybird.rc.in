@@ -13,12 +13,12 @@ BEGIN
     BEGIN
         BLOCK "040904b0"
         BEGIN
-            VALUE "CompanyName", "Ladybird Browser Initiative"
-            VALUE "FileDescription", "Ladybird"
+            VALUE "CompanyName", "Roqu Browser"
+            VALUE "FileDescription", "Roqu Browser"
             VALUE "FileVersion", "@LADYBIRD_BROWSER_VERSION@"
             VALUE "InternalName", "ladybird"
             VALUE "OriginalFilename", "ladybird.exe"
-            VALUE "ProductName", "Ladybird"
+            VALUE "ProductName", "Roqu Browser"
             VALUE "ProductVersion", "@LADYBIRD_BROWSER_VERSION@"
         END
     END
