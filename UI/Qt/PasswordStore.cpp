@@ -106,7 +106,7 @@ static ErrorOr<size_t> import_csv_file(QString const& path)
     WebView::merge_saved_logins(logins, move(new_logins));
 
     QProcess store;
-    store.start("secret-tool", QStringList { "store", "--label=Ladybird saved logins" } + keyring_attributes);
+    store.start("secret-tool", QStringList { "store", "--label=Roqu Browser saved logins" } + keyring_attributes);
     auto json = WebView::serialize_saved_logins(logins);
     store.write(json.bytes_as_string_view().characters_without_null_termination(), static_cast<qint64>(json.bytes().size()));
     store.closeWriteChannel();

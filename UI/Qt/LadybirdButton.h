@@ -9,6 +9,7 @@
 #include <AK/kmalloc.h>
 #include <LibWebView/BrowsingSession.h>
 
+#include <QPixmap>
 #include <QToolButton>
 
 class QVariantAnimation;
@@ -41,6 +42,7 @@ private:
     void animate_fill(qreal);
 
     WebView::IsPrivate m_is_private;
+    QPixmap m_logo;
     bool m_has_keyboard_focus { false };
     int m_tile_vertical_offset { 0 };
     // How deep the tile's fill is, from 0 at rest to 1 while pressed.
