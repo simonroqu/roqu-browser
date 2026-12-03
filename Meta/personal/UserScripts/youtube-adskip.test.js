@@ -10,14 +10,13 @@ const sessionStorage = { getItem: k => storage.has(k) ? storage.get(k) : null, s
 function page(href, { time = 0, blocked = false } = {}) {
     const replaced = [];
     const removed = [];
-    const main = { currentTime: time, paused: true, readyState: 4, play() {} };
+    const main = { currentTime: time, play() {} };
     const enforcement = { tagName: 'YTD-ENFORCEMENT-MESSAGE-VIEW-MODEL', closest: () => null, remove() { removed.push('enforcement'); state.blocked = false; } };
     const state = { blocked, ad: null };
     const player = { classList: { contains: () => false }, querySelector: selector => selector === 'video' ? state.ad : null };
     const document = {
         querySelector(selector) {
             if (selector === '.html5-main-video') return main;
-            if (selector === '.ytp-play-button') return 'play-button';
             if (selector.startsWith('ytd-enforcement-message-view-model')) return state.blocked ? enforcement : null;
             if (selector === '.html5-video-player.ad-showing') return state.ad ? player : null;
             return null;
@@ -25,16 +24,9 @@ function page(href, { time = 0, blocked = false } = {}) {
     };
     let tick;
     const location = { href, replace: url => replaced.push(url) };
-    // The page's own JSON and Response, which the script may hook.
-    const pageJSON = { parse: JSON.parse, stringify: JSON.stringify };
-    class Response { constructor(body) { this.body = body; } }
-    Response.prototype.json = function () { return Promise.resolve(JSON.parse(this.body)); };
-    const window = {};
-    const clicks = [];
-    window.ladybirdTrustedClick = element => clicks.push(element);
-    new Function('window', 'document', 'location', 'sessionStorage', 'setInterval', 'JSON', 'Response', source)(
-        window, document, location, sessionStorage, fn => { tick = fn; }, pageJSON, Response);
-    return { tick: () => tick(), replaced, removed, state, main, location, window, pageJSON, Response, clicks };
+    new Function('window', 'document', 'location', 'sessionStorage', 'setInterval', source)(
+        {}, document, location, sessionStorage, fn => { tick = fn; });
+    return { tick: () => tick(), replaced, removed, state, main, location };
 }
 
 // The video plays at 42 s, then YouTube blocks it: one reload, at 42 s.
@@ -84,38 +76,4 @@ p.tick();
 assert.strictEqual(p.state.ad.currentTime, 9.9);
 assert.strictEqual(p.state.ad.muted, false);
 
-(async () => {
-// A page in a tab without any block in the last 10 minutes doesn't touch YouTube's data at all.
-const saved = new Map(storage);
-storage.clear();
-const fresh = page('https://www.youtube.com/watch?v=fresh2');
-for (const [key, value] of saved)
-    storage.set(key, value);
-assert.strictEqual(fresh.pageJSON.parse, JSON.parse);
-assert.ok(!('ytInitialPlayerResponse' in fresh.window));
-
-// In a page opened after the block of "abc", abc's ads are removed from its player data, other videos keep theirs.
-const after = page('https://www.youtube.com/watch?v=abc&t=42s');
-const parsed = after.pageJSON.parse('{"videoDetails":{"videoId":"abc"},"adPlacements":[1],"playerAds":[2],"title":"x"}');
-assert.deepStrictEqual(parsed, { videoDetails: { videoId: 'abc' }, title: 'x' });
-const other = after.pageJSON.parse('{"playerResponse":{"videoDetails":{"videoId":"zzz"},"adPlacements":[1]}}');
-assert.deepStrictEqual(other.playerResponse.adPlacements, [1]);
-const fetched = await new after.Response('{"videoDetails":{"videoId":"abc"},"adSlots":[3]}').json();
-assert.ok(!('adSlots' in fetched));
-after.window.ytInitialPlayerResponse = { videoDetails: { videoId: 'abc' }, adPlacements: [1] };
-assert.ok(!('adPlacements' in after.window.ytInitialPlayerResponse));
-
-// It presses play once, as YouTube doesn't start a video without its ads, but not again after the video played.
-after.tick();
-assert.deepStrictEqual(after.clicks, ['play-button']);
-after.tick();
-assert.deepStrictEqual(after.clicks, ['play-button']);
-const played = page('https://www.youtube.com/watch?v=abc');
-played.main.paused = false;
-played.tick();
-played.main.paused = true;
-played.tick();
-assert.deepStrictEqual(played.clicks, []);
-
 console.log('all adskip reload checks passed');
-})();
