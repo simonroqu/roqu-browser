@@ -160,9 +160,16 @@ private:
     QPointer<FieldBackdrop> m_field_backdrop;
     QPointer<WebContentView> m_field_backdrop_view;
     QPointer<QVariantAnimation> m_field_panel_animation;
+    QPointer<QVariantAnimation> m_field_panel_fade;
     void set_field_backdrop_view(WebContentView*);
     void set_field_backdrop_visible(bool);
-    void move_field_panel(QRect, bool animated);
+    enum class FieldPanelMove : u8 {
+        AtOnce,
+        Glide,
+        FadeIn,
+    };
+    void move_field_panel(QRect, FieldPanelMove);
+    void set_field_panel_opacity(qreal);
     bool m_field_floats_without_slot { false };
     QWidget* m_field_slot { nullptr };
     QWidget* m_suggestions_area { nullptr };
