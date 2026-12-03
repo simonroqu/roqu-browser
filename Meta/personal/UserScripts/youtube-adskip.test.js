@@ -1,77 +1,139 @@
 // Run: node Meta/personal/UserScripts/youtube-adskip.test.js Meta/personal/UserScripts/youtube-adskip.user.js
-// Offline check of youtube-adskip.user.js with a stub page: the reload after a block, and that ads are left alone. No network.
+// Offline check of youtube-adskip.user.js with a stub page. No network.
+// SPDX-License-Identifier: GPL-3.0-or-later
 const fs = require('fs');
 const assert = require('assert');
 const source = fs.readFileSync(process.argv[2], 'utf8');
 
-const storage = new Map();
-const sessionStorage = { getItem: k => storage.has(k) ? storage.get(k) : null, setItem: (k, v) => storage.set(k, String(v)) };
-
-function page(href, { time = 0, blocked = false } = {}) {
-    const replaced = [];
-    const removed = [];
-    const main = { currentTime: time, play() {} };
-    const enforcement = { tagName: 'YTD-ENFORCEMENT-MESSAGE-VIEW-MODEL', closest: () => null, remove() { removed.push('enforcement'); state.blocked = false; } };
-    const state = { blocked, ad: null };
-    const player = {
+function page(href, { player = null } = {}) {
+    const state = { ad: null, skip: null, popup: null };
+    const adPlayer = {
         classList: { contains: () => false },
-        querySelector: selector => selector === 'video' ? state.ad : selector === '.ytp-skip-ad-button' ? state.skip : null,
+        querySelector: selector => selector === '.ytp-skip-ad-button' ? state.skip : null,
     };
+    const observers = [];
     const document = {
+        readyState: 'complete',
+        addEventListener() {},
+        getElementById: id => id === 'movie_player' ? player : null,
         querySelector(selector) {
-            if (selector === '.html5-main-video') return main;
-            if (selector.startsWith('ytd-enforcement-message-view-model')) return state.blocked ? enforcement : null;
-            if (selector === '.html5-video-player.ad-showing') return state.ad ? player : null;
+            if (selector === '.html5-video-player.ad-showing') return state.ad ? adPlayer : null;
             return null;
         },
     };
-    let tick;
-    const location = { href, replace: url => replaced.push(url) };
+    class MutationObserver {
+        constructor(callback) { observers.push(callback); }
+        observe() {}
+    }
+    const timeouts = [];
+    // The page's own globals, which the script hooks; copies, so the test's own stay untouched.
+    const window = {
+        JSON: { parse: JSON.parse, stringify: JSON.stringify },
+        fetch: async (url, init) => window.fetchAnswer(url, init),
+        fetchAnswer: () => new Response('{}'),
+        Request: class {},
+        Node: class { appendChild(child) { return child; } },
+        setTimeout: (fn, ms) => { timeouts.push([fn, ms]); return timeouts.length; },
+        Map: class extends Map {},
+        Array: class extends Array {},
+        Promise: class extends Promise {},
+        ladybirdTrustedClick: element => clicks.push(element),
+    };
     const clicks = [];
-    const window = { ladybirdTrustedClick: element => clicks.push(element) };
-    new Function('window', 'document', 'location', 'sessionStorage', 'setInterval', source)(
-        window, document, location, sessionStorage, fn => { tick = fn; });
-    return { tick: () => tick(), replaced, removed, state, main, location, clicks };
+    let tick;
+    const location = { href, search: new URL(href).search, startsWith: undefined };
+    new Function('window', 'document', 'location', 'setInterval', 'Response', 'MutationObserver', source)(
+        window, document, location, fn => { tick = fn; }, Response, MutationObserver);
+    const runTimeouts = () => { while (timeouts.length) timeouts.shift()[0](); };
+    return { window, state, clicks, tick: () => tick(), timeouts, runTimeouts, observers, location };
 }
 
-// The video plays at 42 s, then YouTube blocks it: one reload, at 42 s.
-let p = page('https://www.youtube.com/watch?v=abc', { time: 42.7 });
-p.tick();
-p.state.blocked = true;
-p.tick();
-assert.deepStrictEqual(p.replaced, ['https://www.youtube.com/watch?v=abc&t=42s']);
-assert.deepStrictEqual(p.removed, []);
+(async () => {
+    // The player's requests are edited by the token in the user agent, and only requests with one.
+    let p = page('https://www.youtube.com/watch?v=abc');
+    const request = token => ({
+        attestationRequest: {},
+        context: { client: { clientName: 'WEB', userAgent: `Mozilla/5.0 (X11; Linux x86_64${token ? '; ' + token : ''}) Ladybird` } },
+        playbackContext: { contentPlaybackContext: { referer: 'https://www.youtube.com/watch?v=abc' } },
+    });
+    const channel = JSON.parse(p.window.JSON.stringify(request('channel')));
+    assert.strictEqual(channel.context.client.clientScreen, 'CHANNEL');
+    assert.strictEqual(channel.playbackContext.contentPlaybackContext.referer, 'https://www.youtube.com/watch?v=abc#reloadxhr');
+    assert.strictEqual(JSON.parse(p.window.JSON.stringify(request('oaeb'))).params, 'oAEBogYBLg');
+    assert.strictEqual(JSON.parse(p.window.JSON.stringify(request('eafg'))).params, 'eAFgAQ');
+    assert.deepStrictEqual(JSON.parse(p.window.JSON.stringify(request(''))), request(''));
+    const comment = { createCommentParams: 'x', context: { client: { userAgent: 'Mozilla/5.0 (X11; Linux; oaeb) Ladybird' } } };
+    assert.strictEqual(JSON.parse(p.window.JSON.stringify(comment)).context.client.userAgent, 'Mozilla/5.0 (X11; Linux) Ladybird');
 
-// After that reload YouTube blocks again: no second reload, the popup is removed instead.
-p = page('https://www.youtube.com/watch?v=abc&t=42s', { blocked: true });
-p.tick();
-assert.deepStrictEqual(p.replaced, []);
-assert.deepStrictEqual(p.removed, ['enforcement']);
+    // The first page's player data has no ads, the rest of it stays.
+    p.window.ytInitialPlayerResponse = { videoDetails: { videoId: 'abc' }, adPlacements: [1], playerAds: [2], adSlots: [3] };
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(p.window.ytInitialPlayerResponse)), { videoDetails: { videoId: 'abc' } });
+    assert.strictEqual(p.window.ytInitialPlayerResponse.adPlacements, undefined);
 
-// Another video may still reload once, from its start (no time of its own yet).
-p = page('https://www.youtube.com/watch?v=xyz', { blocked: true });
-p.tick();
-assert.deepStrictEqual(p.replaced, ['https://www.youtube.com/watch?v=xyz']);
+    // Fetched player data names its ads "no_ads", other fetches stay as they are.
+    p.window.fetchAnswer = () => new Response('{"adPlacements":[1],"adSlots":[2]}', { status: 200 });
+    assert.strictEqual(await (await p.window.fetch('https://www.youtube.com/youtubei/v1/player?prettyPrint=false')).text(), '{"no_ads":[1],"no_ads":[2]}');
+    assert.strictEqual(await (await p.window.fetch('https://www.youtube.com/youtubei/v1/next?x')).text(), '{"adPlacements":[1],"adSlots":[2]}');
 
-// A time remembered for one video is not used for another one opened in the same page.
-p = page('https://www.youtube.com/watch?v=one', { time: 90 });
-p.tick();
-p.location.href = 'https://www.youtube.com/watch?v=two';
-p.main.currentTime = 0;
-p.state.blocked = true;
-p.tick();
-assert.deepStrictEqual(p.replaced, ['https://www.youtube.com/watch?v=two']);
+    // The block's 17 s wait with a native callback takes 17 ms; other timers keep their time.
+    const before = p.timeouts.length;
+    p.window.setTimeout(Math.max, 17000);
+    p.window.setTimeout(() => {}, 17000);
+    assert.deepStrictEqual(p.timeouts.slice(before).map(([, ms]) => ms), [17, 17000]);
 
-// An ad is never touched, as YouTube blocks the video for that; its skip button is clicked once it shows.
-for (const href of ['https://www.youtube.com/watch?v=abc&t=42s', 'https://www.youtube.com/watch?v=fresh']) {
-    p = page(href);
-    p.state.ad = { currentTime: 0.5, duration: 10, muted: false, paused: false, playbackRate: 1, play() { throw new Error('played'); } };
+    // Blocked for an ad blocker: the video is loaded again in the player, with the next token in the user agent.
+    const loads = [];
+    const player = {
+        getPlayerResponse: () => ({
+            videoDetails: { videoId: 'abc' },
+            playabilityStatus: {
+                status: 'UNPLAYABLE',
+                errorScreen: { playerErrorMessageRenderer: { subreason: { runs: [{ navigationEndpoint: { commandMetadata: { webCommandMetadata: { webPageType: 'WEB_PAGE_TYPE_UNKNOWN', url: 'https://support.google.com/youtube/answer/3037019' } } } }] } } },
+            },
+        }),
+        getStatsForNerds: () => ({ debug_info: '' }),
+        getProgressState: () => ({ duration: 100, loaded: 0, current: 0 }),
+        getPlayerStateObject: () => ({ isBuffering: false }),
+        loadVideoById: (id, start) => loads.push([id, start]),
+    };
+    p = page('https://www.youtube.com/watch?v=abc', { player });
+    p.window.ytcfg = { data_: { INNERTUBE_CONTEXT: { client: { userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Ladybird' } } } };
+    p.runTimeouts();
+    assert.deepStrictEqual(loads, [['abc', 0]]);
+    assert.strictEqual(p.window.ytcfg.data_.INNERTUBE_CONTEXT.client.userAgent, 'Mozilla/5.0 (X11; Linux x86_64; oaeb) Ladybird');
+    // Still blocked: the last token; then the user agent goes back to the browser's own.
+    p.observers[0]();
+    assert.strictEqual(p.window.ytcfg.data_.INNERTUBE_CONTEXT.client.userAgent, 'Mozilla/5.0 (X11; Linux x86_64; eafg) Ladybird');
+    p.observers[0]();
+    assert.strictEqual(p.window.ytcfg.data_.INNERTUBE_CONTEXT.client.userAgent, 'Mozilla/5.0 (X11; Linux x86_64) Ladybird');
+    assert.strictEqual(loads.length, 3);
+    // Every token tried: no more loads, however often the page changes.
+    p.observers[0]();
+    p.observers[0]();
+    assert.strictEqual(loads.length, 3);
+    // Another video in the same tab gets its own tries.
+    const blocked = player.getPlayerResponse();
+    player.getPlayerResponse = () => ({ ...blocked, videoDetails: { videoId: 'xyz' } });
+    p.observers[0]();
+    assert.deepStrictEqual(loads.at(-1), ['xyz', 0]);
+
+    // A premium account is left alone.
+    p = page('https://www.youtube.com/watch?v=abc', { player });
+    p.window.ytInitialData = { topbar: { desktopTopbarRenderer: { logo: { topbarLogoRenderer: { iconImage: { iconType: 'YOUTUBE_PREMIUM_LOGO' } } } } } };
+    p.window.ytcfg = { data_: { INNERTUBE_CONTEXT: { client: { userAgent: 'UA' } } } };
+    loads.length = 0;
+    p.runTimeouts();
+    assert.deepStrictEqual(loads, []);
+
+    // An ad that still comes is never touched; its skip button is clicked once it shows.
+    p = page('https://www.youtube.com/watch?v=abc');
+    p.state.ad = { currentTime: 0.5, muted: false, playbackRate: 1 };
     p.tick();
-    assert.deepStrictEqual([p.state.ad.currentTime, p.state.ad.muted, p.state.ad.playbackRate], [0.5, false, 1]);
     assert.deepStrictEqual(p.clicks, []);
     p.state.skip = { offsetParent: {} };
     p.tick();
     assert.deepStrictEqual(p.clicks, [p.state.skip]);
-}
+    assert.deepStrictEqual(p.state.ad, { currentTime: 0.5, muted: false, playbackRate: 1 });
 
-console.log('all adskip reload checks passed');
+    console.log('all adskip checks passed');
+})().catch(error => { console.error(error); process.exit(1); });
