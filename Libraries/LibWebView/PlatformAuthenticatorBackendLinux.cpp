@@ -929,7 +929,7 @@ private:
                 ffi_bytes(pin.bytes()), &new_vault,
                 [](void* context, FFI::FfiBytes record) { take_bytes(&static_cast<NewVault*>(context)->record, record); },
                 [](void* context, FFI::FfiBytes key) { take_bytes(&static_cast<NewVault*>(context)->key, key); });
-            if (!did_create || !service.create_item(pin_schema_name, {}, "Ladybird passkey PIN"sv, new_vault.record, pin_record_content_type)) {
+            if (!did_create || !service.create_item(pin_schema_name, {}, "Roqu Browser passkey PIN"sv, new_vault.record, pin_record_content_type)) {
                 finish_user_verification(verification->id, {});
                 return;
             }
@@ -955,8 +955,8 @@ private:
     static ByteString label_of(PublicKeyCredentialSource const& credential)
     {
         if (credential.user_name.has_value() && !credential.user_name->is_empty())
-            return ByteString::formatted("Ladybird passkey for {} ({})", credential.rp_id, credential.user_name->to_utf8());
-        return ByteString::formatted("Ladybird passkey for {}", credential.rp_id);
+            return ByteString::formatted("Roqu Browser passkey for {} ({})", credential.rp_id, credential.user_name->to_utf8());
+        return ByteString::formatted("Roqu Browser passkey for {}", credential.rp_id);
     }
 
     // Writes what changed in a passkey to the item that the keyring has of it.

@@ -16,15 +16,16 @@ if (CPACK_GENERATOR STREQUAL "INNOSETUP")
     set(CPACK_MONOLITHIC_INSTALL ON)
     set(CPACK_INSTALL_CMAKE_PROJECTS "${build_directory}" "${project_name}" "${only_component_that_the_installer_installs}" /)
 
-    set(CPACK_PACKAGE_NAME "Ladybird")
-    set(CPACK_PACKAGE_INSTALL_DIRECTORY "Ladybird")
-    set(CPACK_PACKAGE_EXECUTABLES "ladybird;Ladybird")
+    set(CPACK_PACKAGE_NAME "Roqu Browser")
+    set(CPACK_PACKAGE_INSTALL_DIRECTORY "Roqu Browser")
+    set(CPACK_PACKAGE_EXECUTABLES "ladybird;Roqu Browser")
     set(CPACK_CREATE_DESKTOP_LINKS ladybird)
 
     set(oldest_windows_that_qt_runs_on 10.0.17763)
     set(installed_browser "{app}\\${CPACK_LADYBIRD_EXECUTABLE_DIRECTORY}\\ladybird.exe")
 
-    set(CPACK_INNOSETUP_SETUP_AppId "org.ladybird.Ladybird")
+    # An id of its own, so that this installer never takes an installed Ladybird for an older version of itself.
+    set(CPACK_INNOSETUP_SETUP_AppId "org.roqu.RoquBrowser")
     set(CPACK_INNOSETUP_SETUP_AppMutex "${CPACK_LADYBIRD_MUTEX_HELD_WHILE_RUNNING}")
     set(CPACK_INNOSETUP_SETUP_ArchitecturesAllowed x64compatible)
     set(CPACK_INNOSETUP_SETUP_ArchitecturesInstallIn64BitMode x64compatible)
