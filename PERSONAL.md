@@ -41,11 +41,12 @@ Jedes Feature ist ein eigener Commit. Wird ein Feature später erweitert, kommen
 - **Test:** `cd Tests/LibWebView && ../../Build/release/bin/TestLibWebView top_sites`
 
 ### Neuer Tab erst bei Enter
-- **Commits:** `32b2bf47`
+- **Commits:** `32b2bf47`, `45da5a95`
 - **Braucht:** Schwebendes Adressfeld.
-- **Was:** Ctrl+T / „+“ öffnet keinen Tab sofort, sondern das leere schwebende Feld über der aktuellen Seite. Enter öffnet den neuen Tab mit der Eingabe, Escape oder Klick daneben öffnet keinen.
-- **Dateien:** `UI/Qt/Tab.{cpp,h}` (`start_new_tab_entry`, `end_new_tab_entry`), `UI/Qt/BrowserWindow.cpp` (`open_new_tab`).
-- **Grenzen:** Der neue Tab lädt kurz die Neuer-Tab-Seite, bevor er zum Ziel geht. Ist im Fenster noch keine Seite geladen, öffnet „Neuer Tab“ wie bisher sofort.
+- **Was:** Ctrl+T / „+“ öffnet keinen Tab sofort, sondern das leere schwebende Feld über der aktuellen Seite. Enter öffnet den neuen Tab direkt mit der Eingabe (ohne Neuer-Tab-Seite davor, die auch nicht mehr im Verlauf landet). Er lädt im Hintergrund, und das Fenster wechselt erst zu ihm, wenn er die Seite gezeichnet hat (spätestens nach 300 ms, wie Firefox/Zen beim Tab-Wechsel), so blitzt nichts Leeres auf. Escape oder Klick daneben öffnet keinen.
+- **Dateien:** `UI/Qt/Tab.{cpp,h}` (`start_new_tab_entry`, `end_new_tab_entry`, `activate_once_painted`), `UI/Qt/WebContentView.{cpp,h}` (`on_next_paint`), `UI/Qt/BrowserWindow.cpp` (`open_new_tab`).
+- **Grenzen:** Ist im Fenster noch keine Seite geladen, öffnet „Neuer Tab“ wie bisher sofort.
+- **Einstellbar:** `NEW_TAB_PAINT_TIMEOUT_MS` in `Tab.cpp`.
 
 ### Seitenleiste „Everything in sidebar“ auch rechts
 - **Commits:** `02276c85`
