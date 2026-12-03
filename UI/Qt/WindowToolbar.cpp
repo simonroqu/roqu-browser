@@ -734,6 +734,8 @@ static constexpr int FLOATING_FIELD_WIDTH = 720;
 static constexpr qreal FLOATING_FIELD_TOP_FRACTION = 0.25;
 static constexpr int FLOATING_FIELD_BACKDROP_ALPHA = 100;
 static constexpr int FLOATING_FIELD_ANIMATION_DURATION_MS = 180;
+// personal: The field appears in the middle, fading in as it rises this far into place.
+static constexpr int FLOATING_FIELD_RISE = 8;
 // personal: The floating field has this much room around it, and rounder corners than the field in the toolbar.
 static constexpr QMargins FLOATING_FIELD_PADDING { 14, 14, 14, 14 };
 static constexpr int FLOATING_FIELD_CORNER_RADIUS = 12;
@@ -892,6 +894,9 @@ private:
 #if defined(USE_DIRECTX)
     FloatingSurfaceLayer* m_layer { nullptr };
 #endif
+
+public:
+    QWidget* shadow() const { return m_shadow; }
 };
 
 // NB: Window controls run to the window's edge. Without them, the address field ends the toolbar, and the room for its
@@ -1677,7 +1682,14 @@ void WindowToolbar::update_field_panel()
         m_field_backdrop->setGeometry(window.rect());
         m_field_backdrop->raise();
     }
-    move_field_panel(QRect(position, size), expansion_changed && m_field_panel->isVisible());
+    // personal: Opening, the field appears in the middle, as Zen's does; closing, it is back in its place at once, while
+    //           the backdrop fades.
+    auto move = FieldPanelMove::AtOnce;
+    if (expansion_changed && expanded)
+        move = FieldPanelMove::FadeIn;
+    else if (!expansion_changed && m_field_panel_animation && m_field_panel_animation->state() == QAbstractAnimation::Running)
+        move = FieldPanelMove::Glide;
+    move_field_panel(QRect(position, size), move);
     m_field_panel->show();
     raise_field_panel();
 }
@@ -1840,21 +1852,25 @@ void WindowToolbar::field_editing_changed()
     update_field_panel();
 }
 
-// personal: The floating field glides between its place in the toolbar and the middle of the window.
-void WindowToolbar::move_field_panel(QRect target, bool animated)
+// personal: The floating field appears in the middle of the window by fading in as it rises into place.
+void WindowToolbar::move_field_panel(QRect target, FieldPanelMove move)
 {
-    if (m_field_panel_animation && m_field_panel_animation->state() == QAbstractAnimation::Running) {
-        if (!animated) {
-            // NB: The layout moving on while the field glides only changes where it is headed.
-            m_field_panel_animation->setEndValue(target);
-            return;
-        }
-        m_field_panel_animation->stop();
+    auto is_rising = m_field_panel_animation && m_field_panel_animation->state() == QAbstractAnimation::Running;
+    if (move == FieldPanelMove::Glide && is_rising) {
+        // NB: The layout moving on while the field rises only changes where it is headed.
+        m_field_panel_animation->setEndValue(target);
+        return;
     }
-    if (!animated) {
+    if (m_field_panel_animation)
+        m_field_panel_animation->stop();
+    if (m_field_panel_fade)
+        m_field_panel_fade->stop();
+    if (move != FieldPanelMove::FadeIn) {
+        set_field_panel_opacity(1);
         m_field_panel->setGeometry(target);
         return;
     }
+
     if (!m_field_panel_animation) {
         m_field_panel_animation = new QVariantAnimation(this);
         m_field_panel_animation->setDuration(FLOATING_FIELD_ANIMATION_DURATION_MS);
@@ -1864,9 +1880,37 @@ void WindowToolbar::move_field_panel(QRect target, bool animated)
                 m_field_panel->setGeometry(value.toRect());
         });
     }
-    m_field_panel_animation->setStartValue(m_field_panel->geometry());
+    m_field_panel_animation->setStartValue(target.translated(0, FLOATING_FIELD_RISE));
     m_field_panel_animation->setEndValue(target);
+    m_field_panel->setGeometry(target.translated(0, FLOATING_FIELD_RISE));
     m_field_panel_animation->start();
+
+#if !defined(LADYBIRD_QT_USE_RHI_WIDGET)
+    // NB: The field is a native window where the page is drawn by Qt's RHI (Windows), and such a window would fade from
+    //     black, so there it only rises.
+    if (!m_field_panel_fade) {
+        m_field_panel_fade = new QVariantAnimation(this);
+        m_field_panel_fade->setDuration(FLOATING_FIELD_ANIMATION_DURATION_MS);
+        m_field_panel_fade->setEasingCurve(QEasingCurve::OutCubic);
+        m_field_panel_fade->setStartValue(0.0);
+        m_field_panel_fade->setEndValue(1.0);
+        QObject::connect(m_field_panel_fade, &QVariantAnimation::valueChanged, this, [this](QVariant const& value) {
+            set_field_panel_opacity(value.toReal());
+        });
+    }
+    set_field_panel_opacity(0);
+    m_field_panel_fade->start();
+#endif
+}
+
+void WindowToolbar::set_field_panel_opacity(qreal opacity)
+{
+    if (!m_field_panel)
+        return;
+    auto& panel = static_cast<FieldPanel&>(*m_field_panel);
+    set_floating_window_opacity(panel, opacity);
+    if (auto* shadow = panel.shadow())
+        set_floating_window_opacity(*shadow, opacity);
 }
 
 void WindowToolbar::set_field_backdrop_visible(bool visible)
