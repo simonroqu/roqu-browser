@@ -27,7 +27,7 @@ namespace Ladybird {
 static constexpr QSize TILE_SIZE { 28, 26 };
 // NB: The button is as tall as the tab row it sits in on the strip.
 static constexpr int TILE_VERTICAL_MARGIN = 4;
-static constexpr QSizeF LOGOMARK_SIZE { 20, 20 };
+static constexpr QSizeF LOGOMARK_SIZE { 24, 24 };
 static constexpr qreal PRIVATE_GLYPH_SIZE = 20;
 
 // The private glyph is a domino mask with its eye holes cut out, drawn in a 16 px box scaled to its size.
@@ -120,16 +120,22 @@ void LadybirdButton::paintEvent(QPaintEvent*)
     if (is_private) {
         paint_private_glyph(painter, tile_rect.center(), QColor(0xd8c8ff));
     } else {
-        // Roqu's frog keeps its own colors, whatever the theme's logomark colors.
+        // Roqu's statue head keeps its own colors, whatever the theme's logomark colors. It stands by itself, without
+        // the app icon's tile, and opens its mouth while the menu is open.
         QRectF logomark_rect { QPointF(), LOGOMARK_SIZE };
         logomark_rect.moveCenter(tile_rect.center());
         auto device_pixel_ratio = devicePixelRatioF();
         if (m_logo.isNull() || !qFuzzyCompare(m_logo.devicePixelRatio(), device_pixel_ratio)) {
-            auto device_size = (LOGOMARK_SIZE * device_pixel_ratio).toSize();
-            m_logo = QPixmap(":/Icons/ladybird.png").scaled(device_size, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-            m_logo.setDevicePixelRatio(device_pixel_ratio);
+            auto load = [&](char const* path) {
+                auto device_size = (LOGOMARK_SIZE * device_pixel_ratio).toSize();
+                auto pixmap = QPixmap(path).scaled(device_size, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+                pixmap.setDevicePixelRatio(device_pixel_ratio);
+                return pixmap;
+            };
+            m_logo = load(":/Icons/roqu-head.png");
+            m_logo_open = load(":/Icons/roqu-head-open.png");
         }
-        painter.drawPixmap(logomark_rect.topLeft(), m_logo);
+        painter.drawPixmap(logomark_rect.topLeft(), isDown() ? m_logo_open : m_logo);
     }
 
     // Focus is ringed only when it came from the keyboard.

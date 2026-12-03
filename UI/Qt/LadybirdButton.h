@@ -38,6 +38,7 @@ private:
 
     WebView::IsPrivate m_is_private;
     QPixmap m_logo;
+    QPixmap m_logo_open;
     bool m_has_keyboard_focus { false };
     int m_tile_vertical_offset { 0 };
 };

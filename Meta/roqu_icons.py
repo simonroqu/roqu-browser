@@ -31,13 +31,15 @@ LOGO_IN_TILE = 0.8
 LOGO_IN_DEFAULT_MACOS_TILE = 0.62
 
 
-def load(source: Path) -> Image.Image:
+def load(source: Path, frame: int = 0) -> Image.Image | None:
+    # An .aseprite file's first frame is the logo; its second, if there is one, is the logo with an open mouth.
     if source.suffix == ".aseprite":
         with tempfile.TemporaryDirectory() as directory:
             png = Path(directory) / "logo.png"
-            subprocess.run(["aseprite", "-b", str(source), "--save-as", str(png)], check=True, capture_output=True)
-            return Image.open(png).convert("RGBA").copy()
-    return Image.open(source).convert("RGBA")
+            subprocess.run(["aseprite", "-b", "--frame-range", f"{frame},{frame}", str(source), "--save-as", str(png)],
+                           check=True, capture_output=True)
+            return Image.open(png).convert("RGBA").copy() if png.exists() else None
+    return Image.open(source).convert("RGBA") if frame == 0 else None
 
 
 def scaled(logo: Image.Image, size: int) -> Image.Image:
@@ -180,6 +182,9 @@ def main():
     for name in ("ladybird.png", "ladybird-private.png"):
         icon(256).save(icons / name)
     icon(48).save(ROOT / "Base" / "res" / "icons" / "48x48" / "app-browser.png")
+    # The menu button shows the logo by itself, with its mouth open while the menu is.
+    logo.save(icons / "roqu-head.png")
+    (load(args.logo, 1) or logo).save(icons / "roqu-head-open.png")
     (ROOT / "Meta" / "CMake" / "freedesktop" / "org.ladybird.Ladybird.svg").write_text(svg(logo, background=background) + "\n")
 
     # macOS: the logo on a tile, except in the smallest sizes, where Apple's margins would leave it too small to make out.
