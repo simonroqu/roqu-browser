@@ -1,59 +1,41 @@
-# Ladybird
+# Roqu Browser
 
-[Ladybird](https://ladybird.org) is a truly independent web browser, using a novel engine based on web standards.
+<p align="center">
+  <img src="UI/Icons/roqu-browser.png" alt="Roqu Browser logo: a pixel-art marble statue head on a pink tile" width="128">
+</p>
+
+Roqu Browser is a personal fork of [Ladybird](https://ladybird.org), the truly independent web browser with its own
+engine based on web standards. Everything under the hood is Ladybird: the engine, the processes, the libraries. Roqu
+Browser adds its own name, logo and a few features on top, and follows Ladybird's `master` branch.
 
 > [!IMPORTANT]
-> Ladybird is alpha software, so some websites won’t work, and it will crash sometimes.
-> When that happens, tell us! You can report a broken site from inside the browser.
-> After a crash, you can read the crash report and decide whether to send it.
-> Our [privacy policy](https://ladybird.org/privacy/) has the details.
+> Ladybird, and so Roqu Browser, is alpha software: some websites won't work, and it will crash sometimes.
+> Please don't report bugs in Roqu Browser to the Ladybird project; first check that they happen in Ladybird itself.
 
-## Features
+## What's different from Ladybird
 
-We aim to build a complete, usable browser for the modern web.
+- **Name and logo:** Roqu Browser, with a pixel-art marble statue head that looks surprised while its menu is open.
+- **Floating address field:** the address field opens in the middle of the window, as in Zen, with the most visited
+  sites right below it.
+- **Sidebar:** the vertical tab sidebar can sit on the right, collapses without a top bar, and has bigger tabs.
+- **Pinned tabs** load only when you click them.
+- **Bookmarks** in menus open in a new tab on middle click.
+- **User scripts** (`*.user.js`, run at document start) and **skipping YouTube ads**.
+- **Password manager** with import and autofill.
+- A thin, faint scrollbar.
 
-Ladybird uses a [multi-process architecture](Documentation/ProcessArchitecture.md) with a main UI process,
-WebContent renderer processes, and helper processes for tasks such as networking, image decoding, compositing and media.
-
-Documents from different sites run in separate renderer processes, each sandboxed from the rest of the system.
-Image decoding and network connections are done out of process, separately for each site, to be more robust against
-malicious content.
-
-At the moment, many core library support components are inherited from SerenityOS:
-
-- LibWeb: Web rendering engine
-- LibJS: JavaScript engine
-- LibWasm: WebAssembly implementation
-- LibCrypto/LibTLS: Cryptography primitives and Transport Layer Security
-- LibHTTP: HTTP/1.1 client
-- LibGfx: 2D Graphics Library, Image Decoding and Rendering
-- LibUnicode: Unicode and locale support
-- LibMedia: Audio and video playback
-- LibCore: Event loop, OS abstraction layer
-- LibIPC: Inter-process communication
+The full list, with every commit, is in [`PERSONAL.md`](PERSONAL.md) (in German).
 
 ## How do I run this?
 
-Download the alpha release for Linux or macOS from [ladybird.org](https://ladybird.org/download/).
+There are no releases; build it yourself with Ladybird's [build instructions](Documentation/BuildInstructionsLadybird.md):
 
-To build it yourself, see the [build instructions](Documentation/BuildInstructionsLadybird.md).
+```sh
+./Meta/ladybird.py run
+```
 
-Ladybird runs on Linux, macOS, Windows (with WSL2), and many other \*Nixes.
-
-## How do I read the documentation?
-
-Code-related documentation can be found in the [documentation](Documentation/) folder.
-
-## Get in touch and participate!
-
-Join [our Discord server](https://discord.gg/nvfjVJ4Svh) to participate in issue and development discussions.
-
-Please read [Getting involved with Ladybird](Documentation/GettingStartedContributing.md) if you're new to Ladybird and want to help.
-
-Before opening an issue, please see the [issue policy](CONTRIBUTING.md#issue-policy) and the [detailed issue-reporting guidelines](ISSUES.md).
-
-The project participation guidelines can be found in [`CONTRIBUTING.md`](CONTRIBUTING.md).
+Code documentation is in the [documentation](Documentation/) folder, written by the Ladybird project.
 
 ## License
 
-Ladybird is licensed under a 2-clause BSD license.
+Roqu Browser, like Ladybird, is licensed under a 2-clause BSD license. Ladybird is © the Ladybird developers.

@@ -123,8 +123,8 @@ void LadybirdButton::paintEvent(QPaintEvent*)
                 pixmap.setDevicePixelRatio(device_pixel_ratio);
                 return pixmap;
             };
-            m_logo = load(":/Icons/ladybird.png");
-            m_logo_open = load(":/Icons/roqu-head-open.png");
+            m_logo = load(":/Icons/roqu-browser.png");
+            m_logo_open = load(":/Icons/roqu-browser-surprised.png");
         }
         painter.drawPixmap(tile_rect.topLeft(), isDown() ? m_logo_open : m_logo);
     }
