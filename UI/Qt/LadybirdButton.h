@@ -43,6 +43,7 @@ private:
 
     WebView::IsPrivate m_is_private;
     QPixmap m_logo;
+    QPixmap m_logo_open;
     bool m_has_keyboard_focus { false };
     int m_tile_vertical_offset { 0 };
     // How deep the tile's fill is, from 0 at rest to 1 while pressed.
