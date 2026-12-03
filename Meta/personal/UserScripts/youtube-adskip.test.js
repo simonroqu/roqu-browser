@@ -60,20 +60,27 @@ assert.deepStrictEqual(p.replaced, ['https://www.youtube.com/watch?v=two']);
 // After a block and its reload, an ad is not seeked (that is what YouTube blocks for), only muted, and the video is
 // heard again once the ad is over.
 p = page('https://www.youtube.com/watch?v=abc&t=42s');
-p.state.ad = { currentTime: 0.5, duration: 10, muted: false, paused: false, play() {} };
+p.state.ad = { currentTime: 0.5, duration: 10, muted: false, paused: false, playbackRate: 1.25, play() {} };
 p.tick();
 assert.strictEqual(p.state.ad.currentTime, 0.5);
 assert.strictEqual(p.state.ad.muted, true);
+assert.strictEqual(p.state.ad.playbackRate, 16);
+// YouTube may set the rate back while the ad runs; it goes to 16 again, and what was before is still restored.
+p.state.ad.playbackRate = 1;
+p.tick();
+assert.strictEqual(p.state.ad.playbackRate, 16);
 const ad = p.state.ad;
 p.state.ad = null;
 p.tick();
 assert.strictEqual(ad.muted, false);
+assert.strictEqual(ad.playbackRate, 1.25);
 
 // Without a block before, an ad is seeked to its end as before.
 p = page('https://www.youtube.com/watch?v=fresh');
-p.state.ad = { currentTime: 0.5, duration: 10, muted: false, paused: false, play() {} };
+p.state.ad = { currentTime: 0.5, duration: 10, muted: false, paused: false, playbackRate: 1, play() {} };
 p.tick();
 assert.strictEqual(p.state.ad.currentTime, 9.9);
 assert.strictEqual(p.state.ad.muted, false);
+assert.strictEqual(p.state.ad.playbackRate, 1);
 
 console.log('all adskip reload checks passed');
