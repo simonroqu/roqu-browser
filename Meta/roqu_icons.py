@@ -27,6 +27,8 @@ TILE_RADIUS_FRACTION = 0.225
 DEFAULT_MACOS_TILE = (0xF5, 0xF2, 0xFB)
 # How much of a tile the logo takes, at most.
 LOGO_IN_TILE = 0.8
+# The menu button is small, so there the logo fills its tile.
+LOGO_IN_BUTTON_TILE = 1.0
 # Without a background, the logo is smaller on the macOS tile, which it would otherwise crowd.
 LOGO_IN_DEFAULT_MACOS_TILE = 0.62
 
@@ -182,8 +184,12 @@ def main():
     for name in ("ladybird.png", "ladybird-private.png"):
         icon(256).save(icons / name)
     icon(48).save(ROOT / "Base" / "res" / "icons" / "48x48" / "app-browser.png")
-    # The menu button shows the logo (ladybird.png), and this, the second frame, while the menu is open.
-    icon(256, load(args.logo, 1) or logo).save(icons / "roqu-head-open.png")
+    # The menu button shows the logo, and its second frame (surprised) while the menu is open.
+    for name, image in (("roqu-head.png", logo), ("roqu-head-open.png", load(args.logo, 1) or logo)):
+        if background:
+            logo_on_tile(image, 256, background, 1.0, LOGO_IN_BUTTON_TILE, shadow=False).save(icons / name)
+        else:
+            scaled(image, 256).save(icons / name)
     (ROOT / "Meta" / "CMake" / "freedesktop" / "org.ladybird.Ladybird.svg").write_text(svg(logo, background=background) + "\n")
 
     # macOS: the logo on a tile, except in the smallest sizes, where Apple's margins would leave it too small to make out.
