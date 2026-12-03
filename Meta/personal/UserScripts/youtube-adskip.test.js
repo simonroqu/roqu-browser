@@ -12,12 +12,13 @@ function page(href, { time = 0, blocked = false } = {}) {
     const removed = [];
     const main = { currentTime: time, play() {} };
     const enforcement = { tagName: 'YTD-ENFORCEMENT-MESSAGE-VIEW-MODEL', closest: () => null, remove() { removed.push('enforcement'); state.blocked = false; } };
-    const state = { blocked };
+    const state = { blocked, ad: null };
+    const player = { classList: { contains: () => false }, querySelector: selector => selector === 'video' ? state.ad : null };
     const document = {
         querySelector(selector) {
             if (selector === '.html5-main-video') return main;
             if (selector.startsWith('ytd-enforcement-message-view-model')) return state.blocked ? enforcement : null;
-            if (selector === '.html5-video-player.ad-showing') return null;
+            if (selector === '.html5-video-player.ad-showing') return state.ad ? player : null;
             return null;
         },
     };
@@ -55,5 +56,24 @@ p.main.currentTime = 0;
 p.state.blocked = true;
 p.tick();
 assert.deepStrictEqual(p.replaced, ['https://www.youtube.com/watch?v=two']);
+
+// After a block and its reload, an ad is not seeked (that is what YouTube blocks for), only muted, and the video is
+// heard again once the ad is over.
+p = page('https://www.youtube.com/watch?v=abc&t=42s');
+p.state.ad = { currentTime: 0.5, duration: 10, muted: false, paused: false, play() {} };
+p.tick();
+assert.strictEqual(p.state.ad.currentTime, 0.5);
+assert.strictEqual(p.state.ad.muted, true);
+const ad = p.state.ad;
+p.state.ad = null;
+p.tick();
+assert.strictEqual(ad.muted, false);
+
+// Without a block before, an ad is seeked to its end as before.
+p = page('https://www.youtube.com/watch?v=fresh');
+p.state.ad = { currentTime: 0.5, duration: 10, muted: false, paused: false, play() {} };
+p.tick();
+assert.strictEqual(p.state.ad.currentTime, 9.9);
+assert.strictEqual(p.state.ad.muted, false);
 
 console.log('all adskip reload checks passed');
