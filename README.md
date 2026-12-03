@@ -24,7 +24,7 @@ Browser adds its own name, logo and a few features on top, and follows Ladybird'
 - **Password manager** with import and autofill.
 - A thin, faint scrollbar.
 
-The full list, with every commit, is in [`PERSONAL.md`](PERSONAL.md) (in German).
+The full list, with every commit, is in [`PERSONAL.md`](PERSONAL.md).
 
 ## How do I run this?
 
