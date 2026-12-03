@@ -133,8 +133,8 @@ public:
         auto data = serialize_credential(credential);
         auto description = this->description(credential);
         auto label = credential.user_name.has_value() && !credential.user_name->is_empty()
-            ? MUST(String::formatted("Ladybird passkey for {} ({})", credential.rp_id, credential.user_name->to_utf8()))
-            : MUST(String::formatted("Ladybird passkey for {}", credential.rp_id));
+            ? MUST(String::formatted("Roqu Browser passkey for {} ({})", credential.rp_id, credential.user_name->to_utf8()))
+            : MUST(String::formatted("Roqu Browser passkey for {}", credential.rp_id));
 
         NSMutableDictionary* attributes = keychain_query(ns_string(account));
         attributes[(__bridge id)kSecAttrLabel] = ns_string(label);

@@ -4,9 +4,13 @@ include(GNUInstallDirs)
 
 set(package Ladybird)
 
+# The installed application bundle, which users copy to Applications. The one in the build stays Ladybird.app, which
+# the development scripts expect. Its name has a space, so every path made from it is quoted.
+set(ladybird_bundle "bundle/Roqu Browser.app")
+
 if (APPLE)
-    set(ladybird_executable_install_dir bundle/Ladybird.app/Contents/MacOS)
-    set(ladybird_helper_install_dir ${ladybird_executable_install_dir})
+    set(ladybird_executable_install_dir "${ladybird_bundle}/Contents/MacOS")
+    set(ladybird_helper_install_dir "${ladybird_executable_install_dir}")
 elseif (WIN32)
     set(ladybird_executable_install_dir ${CMAKE_INSTALL_BINDIR})
     set(ladybird_helper_install_dir ${ladybird_executable_install_dir})
@@ -41,7 +45,7 @@ install(TARGETS ladybird WebDriver
   ${vcpkg_runtime_dependencies}
   RUNTIME
     COMPONENT ladybird_Runtime
-    DESTINATION ${ladybird_executable_install_dir}
+    DESTINATION "${ladybird_executable_install_dir}"
   LIBRARY
     COMPONENT ladybird_Runtime
     NAMELINK_COMPONENT ladybird_Development
@@ -57,7 +61,7 @@ install(TARGETS ${ladybird_helper_processes}
   ${vcpkg_runtime_dependencies}
   RUNTIME
     COMPONENT ladybird_Runtime
-    DESTINATION ${ladybird_helper_install_dir}
+    DESTINATION "${ladybird_helper_install_dir}"
 )
 
 include("${LADYBIRD_SOURCE_DIR}/Meta/CMake/get_linked_lagom_libraries.cmake")
@@ -73,24 +77,24 @@ list(REMOVE_ITEM all_required_lagom_libraries ladybird)
 if (APPLE)
     # The build puts the application bundle together around the executables, and the install does the same with the
     # parts of it that the build made.
-    set(bundle_contents_dir bundle/Ladybird.app/Contents)
-    install(FILES "${LADYBIRD_BUNDLE_DIR}/Contents/Info.plist" DESTINATION ${bundle_contents_dir} COMPONENT ladybird_Runtime)
-    install(FILES "${LADYBIRD_BUNDLE_DIR}/Contents/Resources/app_icon.icns" DESTINATION ${bundle_contents_dir}/Resources
+    set(bundle_contents_dir "${ladybird_bundle}/Contents")
+    install(FILES "${LADYBIRD_BUNDLE_DIR}/Contents/Info.plist" DESTINATION "${bundle_contents_dir}" COMPONENT ladybird_Runtime)
+    install(FILES "${LADYBIRD_BUNDLE_DIR}/Contents/Resources/app_icon.icns" DESTINATION "${bundle_contents_dir}/Resources"
         COMPONENT ladybird_Runtime)
     if (LADYBIRD_COMPILE_ICON_COMPOSER_ICON)
-        install(FILES "${LADYBIRD_BUNDLE_DIR}/Contents/Resources/Assets.car" DESTINATION ${bundle_contents_dir}/Resources
+        install(FILES "${LADYBIRD_BUNDLE_DIR}/Contents/Resources/Assets.car" DESTINATION "${bundle_contents_dir}/Resources"
             COMPONENT ladybird_Runtime)
     endif()
     if (LADYBIRD_ENABLE_SPARKLE)
         install(DIRECTORY "${LADYBIRD_BUNDLE_DIR}/Contents/Frameworks/Sparkle.framework"
-            DESTINATION ${bundle_contents_dir}/Frameworks USE_SOURCE_PERMISSIONS COMPONENT ladybird_Runtime)
+            DESTINATION "${bundle_contents_dir}/Frameworks" USE_SOURCE_PERMISSIONS COMPONENT ladybird_Runtime)
     endif()
-    install_ladybird_resources(${bundle_contents_dir}/Resources ladybird_Runtime)
+    install_ladybird_resources("${bundle_contents_dir}/Resources" ladybird_Runtime)
 
-    # Copy the shared libraries from lib/ to Ladybird.app/Contents/lib. Static libraries are linked into the executables,
+    # Copy the shared libraries from lib/ to the bundle's Contents/lib. Static libraries are linked into the executables,
     # so nothing loads them from the bundle.
     install(CODE "
-    set(contents_dir \$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/bundle/Ladybird.app/Contents)
+    set(contents_dir \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${ladybird_bundle}/Contents\")
     set(lib_dir \$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_LIBDIR})
     if (IS_ABSOLUTE ${CMAKE_INSTALL_LIBDIR})
       set(lib_dir \$ENV{DESTDIR}${CMAKE_INSTALL_LIBDIR})
@@ -98,7 +102,7 @@ if (APPLE)
 
     file(GLOB shared_libraries \${lib_dir}/*.dylib)
     if (shared_libraries)
-      file(COPY \${shared_libraries} DESTINATION \${contents_dir}/lib)
+      file(COPY \${shared_libraries} DESTINATION \"\${contents_dir}/lib\")
     endif()
   "
             COMPONENT ladybird_Runtime)
@@ -127,9 +131,9 @@ if (vcpkg_runtime_dependencies)
     set(vcpkg_library_install_dir ${CMAKE_INSTALL_LIBDIR})
     set(qt_plugins "")
     if (APPLE)
-        set(vcpkg_library_install_dir bundle/Ladybird.app/Contents/lib)
-        set(qt_plugins_dir bundle/Ladybird.app/Contents/PlugIns)
-        set(qt_conf_dir bundle/Ladybird.app/Contents/Resources)
+        set(vcpkg_library_install_dir "${ladybird_bundle}/Contents/lib")
+        set(qt_plugins_dir "${ladybird_bundle}/Contents/PlugIns")
+        set(qt_conf_dir "${ladybird_bundle}/Contents/Resources")
         set(qt_conf_plugins PlugIns)
 
         get_target_property(qt_core_type Qt6::Core TYPE)
@@ -206,7 +210,7 @@ if (vcpkg_runtime_dependencies)
             set(plugin_install_dir "${qt_plugins_dir}/${plugin_type}")
             install(IMPORTED_RUNTIME_ARTIFACTS Qt6::${plugin_target}
                 RUNTIME_DEPENDENCY_SET ladybird_vcpkg_libraries
-                LIBRARY DESTINATION ${plugin_install_dir} COMPONENT ladybird_Runtime
+                LIBRARY DESTINATION "${plugin_install_dir}" COMPONENT ladybird_Runtime
             )
             if (LINUX AND NOT vcpkg_library_install_dir STREQUAL "lib")
                 # Make the imported plugin's runpath relative to the actual library destination.
@@ -225,7 +229,7 @@ if (vcpkg_runtime_dependencies)
 
         if (APPLE)
             file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/qt.conf" "[Paths]\nPlugins = ${qt_conf_plugins}\n")
-            install(FILES "${CMAKE_CURRENT_BINARY_DIR}/qt.conf" DESTINATION ${qt_conf_dir} COMPONENT ladybird_Runtime)
+            install(FILES "${CMAKE_CURRENT_BINARY_DIR}/qt.conf" DESTINATION "${qt_conf_dir}" COMPONENT ladybird_Runtime)
         endif()
     endif()
 
@@ -234,12 +238,12 @@ if (vcpkg_runtime_dependencies)
     if (TARGET BundledFFmpeg::AVCODEC)
         install(IMPORTED_RUNTIME_ARTIFACTS BundledFFmpeg::AVCODEC BundledFFmpeg::LIBSWRESAMPLE
             RUNTIME_DEPENDENCY_SET ladybird_vcpkg_libraries
-            LIBRARY DESTINATION ${vcpkg_library_install_dir} COMPONENT ladybird_Runtime
+            LIBRARY DESTINATION "${vcpkg_library_install_dir}" COMPONENT ladybird_Runtime
         )
     endif()
 
     ladybird_install_vcpkg_libraries(ladybird_vcpkg_libraries
-        DESTINATION ${vcpkg_library_install_dir} COMPONENT ladybird_Runtime)
+        DESTINATION "${vcpkg_library_install_dir}" COMPONENT ladybird_Runtime)
 endif()
 
 if (MSVC)
