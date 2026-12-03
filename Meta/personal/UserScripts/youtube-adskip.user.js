@@ -11,10 +11,35 @@
     // YouTube ignores clicks that are not trusted, so the skip button needs a real one.
     const trustedClick = window.ladybirdTrustedClick ?? (element => element.click());
     let lastPlayPress = 0;
+    // Where the video itself (not an ad) was last, so a reload can go on from there.
+    let lastVideo = { id: null, time: 0 };
+    const videoId = () => {
+        const url = new URL(location.href);
+        return url.searchParams.get('v') ?? url.pathname;
+    };
+    // YouTube's anti-adblock block ("Werbeblocker sind auf YouTube nicht erlaubt") stops the video for good: the
+    // player is left without a source, behind an error page. Loading the page again mostly plays it, without the ad.
+    // ponytail: at most once per video in 10 minutes (sessionStorage), so it can never turn into a loop of requests.
+    const RELOAD_KEY = 'adskip-reloaded';
+    const reloadAfterBlock = () => {
+        const url = new URL(location.href);
+        const id = videoId();
+        const reloads = JSON.parse(sessionStorage.getItem(RELOAD_KEY) ?? '{}');
+        if (Date.now() - (reloads[id] ?? 0) < 10 * 60 * 1000)
+            return false;
+        reloads[id] = Date.now();
+        sessionStorage.setItem(RELOAD_KEY, JSON.stringify(reloads));
+        if (lastVideo.id === id && lastVideo.time >= 1)
+            url.searchParams.set('t', `${Math.floor(lastVideo.time)}s`);
+        location.replace(url.href);
+        return true;
+    };
     // ponytail: polling every 250 ms, MutationObserver if it ever costs anything noticeable
     setInterval(() => {
-        // Anti-adblock popup ("Werbeblocker sind auf YouTube nicht erlaubt", close button only works after a while)
-        // and the "YouTube Premium" upsell popups: they pause the video. Remove them with their backdrop and play on.
+        if (document.querySelector('ytd-enforcement-message-view-model') && reloadAfterBlock())
+            return;
+        // The anti-adblock popup once it can't be reloaded away (close button only works after a while), and the
+        // "YouTube Premium" upsell popups: they pause the video. Remove them with their backdrop and play on.
         const popup = document.querySelector(
             'ytd-enforcement-message-view-model, yt-upsell-dialog-renderer, ytd-mealbar-promo-renderer, yt-mealbar-promo-renderer');
         if (popup) {
@@ -23,8 +48,12 @@
             document.querySelector('.html5-main-video')?.play();
         }
         const player = document.querySelector('.html5-video-player.ad-showing');
-        if (!player)
+        if (!player) {
+            const main = document.querySelector('.html5-main-video');
+            if (main && main.currentTime > 0)
+                lastVideo = { id: videoId(), time: main.currentTime };
             return;
+        }
         const video = player.querySelector('video');
         // Seek to just before the end and let it play out: a seek straight to the end can leave it paused at the
         // last frame without "ended" (stuck at 0:06 / 0:06, play icon), so YouTube never moves on.
