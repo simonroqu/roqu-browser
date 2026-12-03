@@ -1239,6 +1239,27 @@ void Tab::start_new_tab_entry()
     focus_location_editor();
 }
 
+// As Firefox switches tabs: the window keeps showing the current tab until this one has painted the page it goes to,
+// for at most this long, so that switching to it never shows an empty page.
+static constexpr int NEW_TAB_PAINT_TIMEOUT_MS = 300;
+
+void Tab::activate_once_painted()
+{
+    QTimer::singleShot(NEW_TAB_PAINT_TIMEOUT_MS, this, [this] { activate_if_in_background(); });
+    view().on_next_paint = [this] { activate_if_in_background(); };
+    // A page in the background doesn't paint, as nobody sees it.
+    view().set_system_visibility_state(Web::HTML::VisibilityState::Visible);
+}
+
+void Tab::activate_if_in_background()
+{
+    view().on_next_paint = nullptr;
+    if (m_window->current_tab() == this)
+        return;
+    m_window->activate_tab(m_window->tab_index(this));
+    view().setFocus();
+}
+
 // The field shows this tab's own address again.
 void Tab::end_new_tab_entry()
 {
@@ -1255,8 +1276,11 @@ void Tab::location_edit_return_pressed(String input, Optional<URL::URL> fallback
         end_new_tab_entry();
         if (input.is_empty())
             return;
-        auto& tab = m_window->new_tab_from_url(Application::settings().new_tab_page_url(), Web::HTML::ActivateTab::Yes, BrowserWindow::TabLocation::end());
+        // The new tab goes straight to what was entered, as Zen does it: loading the new tab page first would show it
+        // for a moment, and leave it in the tab's history to go back to.
+        auto& tab = m_window->create_new_tab(Web::HTML::ActivateTab::No, BrowserWindow::TabLocation::end());
         tab.location_edit_return_pressed(AK::move(input), AK::move(fallback_url), destination_kind);
+        tab.activate_once_painted();
         return;
     }
 

@@ -179,6 +179,8 @@ public:
     // personal: New Tab first asks for the address in this tab's (floating) field, over this tab's page, and opens the
     //           new tab only once the address is entered.
     void start_new_tab_entry();
+    // Switches the window to this tab, which was opened in the background, once it has painted.
+    void activate_once_painted();
 
     void show_private_session_popover();
     void show_bookmark_popover();
@@ -212,6 +214,7 @@ private:
 
     void location_edit_return_pressed(String, Optional<URL::URL>, WebView::OmniboxDestinationKind);
     void end_new_tab_entry();
+    void activate_if_in_background();
     bool m_is_new_tab_entry { false };
     virtual void resizeEvent(QResizeEvent*) override;
     virtual void hideEvent(QHideEvent*) override;
