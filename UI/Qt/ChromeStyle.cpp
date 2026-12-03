@@ -1451,6 +1451,42 @@ QPushButton#LadybirdMessagePopoverAcceptButton:pressed {{
         style_sheet_color(panel.information));
 }
 
+// A message popover with a grid of choices, which look like the choices of the welcome page, and a note below them.
+QString password_import_popover_style_sheet(QPalette const& palette)
+{
+    auto const& panel = Theme::panel();
+    auto primary = Theme::primary();
+    return message_popover_style_sheet(palette) + qformatted(R"(
+QPushButton#LadybirdPasswordImportChoice {{
+    color: {0};
+    background: transparent;
+    border: 1px solid {1};
+    border-radius: 8px;
+    min-height: 32px;
+    padding: 0 10px;
+}}
+
+QPushButton#LadybirdPasswordImportChoice:hover {{
+    background: {2};
+}}
+
+QPushButton#LadybirdPasswordImportChoice:checked {{
+    color: {0};
+    background: {3};
+    border: 1px solid {4};
+}}
+
+QLabel#LadybirdPasswordImportSteps {{
+    color: {5};
+    background: {2};
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 12px;
+}}
+)",
+               style_sheet_color(panel.text), style_sheet_color(over(panel.edge, panel.surface)), style_sheet_color(panel.control), style_sheet_color(mix(panel.surface, primary, 0.16)), style_sheet_color(primary), style_sheet_color(panel.body));
+}
+
 QString bookmark_popover_style_sheet(QPalette const&)
 {
     auto const& panel = Theme::panel();

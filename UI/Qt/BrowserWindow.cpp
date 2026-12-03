@@ -575,7 +575,7 @@ void BrowserWindow::initialize_ladybird_menu()
     });
     set_shortcut_hint(*downloads_action, *application.open_downloads_action());
     add_menu_action(*m_ladybird_menu, "Import Passwords…"sv, [this] {
-        PasswordStore::import_csv(this);
+        PasswordStore::import_csv(*this);
     });
     m_ladybird_menu->addSeparator();
 
