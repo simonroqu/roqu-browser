@@ -111,6 +111,11 @@ Jedes Feature ist ein eigener Commit. Wird ein Feature später erweitert, kommen
 - **Logo ändern:** `python3 Meta/roqu_icons.py ~/Pictures/cute-frog-head.aseprite` erzeugt alle Icons für Linux, macOS, Windows und das Logo auf Willkommens-/About-Seite neu (braucht `python-pillow` und `aseprite`). Lokal danach `Meta/CMake/freedesktop/org.ladybird.Ladybird.svg` nach `~/.local/share/icons/hicolor/scalable/apps/` kopieren.
 - **Grenzen:** Nach jedem Rebase können neue upstream-Texte wieder „Ladybird“ sagen; neue Stellen mitziehen. macOS- und Windows-Teil sind nur unter Linux geprüft (Build, Test-Installation, Info.plist gültig, ICO mit allen 7 Größen); auf einem Mac/Windows-Rechner noch nicht gebaut.
 
+### „+“ mittig in der ausgeklappten Seitenleiste
+- **Commits:** `c87fb082`
+- **Was:** Der Neuer-Tab-Knopf („+“) unter den senkrechten Tabs zeigt sein Plus in der Mitte der Zeile statt links an der Stelle, wo bei Tabs das Icon sitzt. Eingeklappt war es schon mittig.
+- **Dateien:** `UI/Qt/TabBar.cpp` (`NewTabButton::paintEvent`, `icon_rect`).
+
 ## Lokale Build-Fixes
 
 ### Rust-Deprecations nicht als Fehler
