@@ -25,10 +25,8 @@ ROOT = Path(__file__).resolve().parent.parent
 MACOS_TILE_FRACTION = 824 / 1024
 TILE_RADIUS_FRACTION = 0.225
 DEFAULT_MACOS_TILE = (0xF5, 0xF2, 0xFB)
-# How much of a tile the logo takes, at most.
-LOGO_IN_TILE = 0.8
-# The menu button is small, so there the logo fills its tile.
-LOGO_IN_BUTTON_TILE = 1.0
+# How much of a tile the logo takes, at most. The head has its own margin inside the logo, so it can fill the tile.
+LOGO_IN_TILE = 1.0
 # Without a background, the logo is smaller on the macOS tile, which it would otherwise crowd.
 LOGO_IN_DEFAULT_MACOS_TILE = 0.62
 
@@ -55,8 +53,10 @@ def scaled(logo: Image.Image, size: int) -> Image.Image:
 
 
 def logo_size_in(logo: Image.Image, room: float) -> int:
-    # The biggest whole multiple of the logo that fits, so its pixels stay square.
-    return int(room // logo.width) * logo.width if room >= logo.width else round(room)
+    # The biggest whole multiple of the logo that fits, so its pixels stay square, unless that leaves much of the room
+    # empty (48 px holds only one 32 px logo); then it fills the room, a little soft.
+    whole = int(room // logo.width) * logo.width
+    return whole if whole >= room * 0.9 else round(room)
 
 
 def shade(color, amount):
@@ -185,11 +185,7 @@ def main():
         icon(256).save(icons / name)
     icon(48).save(ROOT / "Base" / "res" / "icons" / "48x48" / "app-browser.png")
     # The menu button shows the logo, and its second frame (surprised) while the menu is open.
-    for name, image in (("roqu-head.png", logo), ("roqu-head-open.png", load(args.logo, 1) or logo)):
-        if background:
-            logo_on_tile(image, 256, background, 1.0, LOGO_IN_BUTTON_TILE, shadow=False).save(icons / name)
-        else:
-            scaled(image, 256).save(icons / name)
+    icon(256, load(args.logo, 1) or logo).save(icons / "roqu-head-open.png")
     (ROOT / "Meta" / "CMake" / "freedesktop" / "org.ladybird.Ladybird.svg").write_text(svg(logo, background=background) + "\n")
 
     # macOS: the logo on a tile, except in the smallest sizes, where Apple's margins would leave it too small to make out.
