@@ -658,7 +658,8 @@ private:
         // NB: The buttons on the strip draw their icons at their own sizes.
         auto icon_size = is_horizontal_new_tab_button ? iconSize() : QSize(TAB_ICON_SIZE, TAB_ICON_SIZE);
         QRect icon_rect {
-            expanded ? contents_rect.left() - ((icon_size.width() - TAB_ICON_SIZE) / 2) : (is_horizontal_new_tab_button ? (width() - icon_size.width()) / 2 : rect().center().x() - (icon_size.width() / 2)),
+            // personal: In the expanded sidebar the plus sits in the middle of its row, not where a tab's icon is.
+            expanded ? qRound(shape_rect.center().x() - (icon_size.width() / 2.0)) : (is_horizontal_new_tab_button ? (width() - icon_size.width()) / 2 : rect().center().x() - (icon_size.width() / 2)),
             contents_rect.top() + ((contents_rect.height() - icon_size.height()) / 2),
             icon_size.width(),
             icon_size.height(),
