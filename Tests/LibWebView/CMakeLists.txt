@@ -121,6 +121,7 @@ set(TEST_SOURCES
     TestPlatformFeatures.cpp
     TestProfile.cpp
     TestRecentLossCounter.cpp
+    TestSavedLogins.cpp
     TestScrollbarSettings.cpp
     TestServiceWorkerCacheStorage.cpp
     TestServiceWorkerStore.cpp

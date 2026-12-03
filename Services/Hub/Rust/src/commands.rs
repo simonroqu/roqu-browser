@@ -609,6 +609,7 @@ impl Handler for Rc<Service> {
         view_set_current_tab_of_window => ViewSetCurrentTabOfWindow,
         view_get_source => ViewGetSource,
         view_debug_request => ViewDebugRequest,
+        view_run_javascript => ViewRunJavascript,
         view_dump_gc_graph => ViewDumpGcGraph,
         view_deny_fullscreen_window => ViewDenyFullscreenWindow,
         view_exit_pointer_lock => ViewExitPointerLock,

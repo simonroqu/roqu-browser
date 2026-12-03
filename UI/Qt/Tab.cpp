@@ -26,6 +26,7 @@
 #include <UI/Qt/HubConnection.h>
 #include <UI/Qt/Icon.h>
 #include <UI/Qt/LadybirdButton.h>
+#include <UI/Qt/PasswordStore.h>
 #if defined(AK_OS_MACOS)
 #    include <UI/Qt/MacWindow.h>
 #endif
@@ -354,6 +355,10 @@ void Tab::initialize(Optional<u64> hub_view_id)
         did_start_user_navigation();
     };
     set_loading(view().is_loading());
+
+    view().on_load_finish = [this](auto const& url) {
+        PasswordStore::fill_logins(url, view().view_id());
+    };
 
     view().on_top_level_navigation_commit = [this](bool commits_load) {
         m_is_waiting_for_response = false;

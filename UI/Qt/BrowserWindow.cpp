@@ -34,6 +34,7 @@
 #include <UI/Qt/LadybirdButton.h>
 #include <UI/Qt/Menu.h>
 #include <UI/Qt/Motion.h>
+#include <UI/Qt/PasswordStore.h>
 #include <UI/Qt/Popover.h>
 #include <UI/Qt/RemoteDownloads.h>
 #include <UI/Qt/SessionStore.h>
@@ -717,6 +718,9 @@ void BrowserWindow::initialize_ladybird_menu()
     });
     set_shortcut_hint(*downloads_action, *application.open_downloads_action());
     m_ladybird_menu->addAction(application.open_extensions_action());
+    add_menu_action(*m_ladybird_menu, "Import Passwords…"sv, [this] {
+        PasswordStore::import_csv(this);
+    });
     m_ladybird_menu->addSeparator();
 
     m_ladybird_menu_zoom_row = new MenuZoomRow(*m_ladybird_menu, *application.zoom_out_action(), *application.reset_zoom_action(), *application.zoom_in_action(), toolbar().zoom_level_action());
