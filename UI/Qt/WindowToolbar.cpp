@@ -738,8 +738,8 @@ static constexpr int UPDATE_POPOVER_LADYBIRD_TILE_OVERLAP = 4;
 static QIcon update_popover_icon(WebView::IsPrivate is_private)
 {
     if (is_private == WebView::IsPrivate::Yes)
-        return QIcon(":/Icons/ladybird-private.png");
-    return QIcon(Theme::is_dark() ? ":/Icons/ladybird-dark.png" : ":/Icons/ladybird.png");
+        return QIcon(":/Icons/roqu-browser-private.png");
+    return QIcon(":/Icons/roqu-browser.png");
 }
 // In the open sidebar, the navigation buttons have a row of their own, above the address field, and the toolbar's other
 // buttons sit in a footer at its bottom.

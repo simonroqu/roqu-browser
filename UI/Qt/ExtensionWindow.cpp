@@ -32,7 +32,7 @@ ExtensionWindow::ExtensionWindow(QString extension_name, URL::URL const& url)
     , m_extension_name(AK::move(extension_name))
     , m_initial_url(url)
 {
-    setWindowIcon(QIcon(":/Icons/ladybird.png"));
+    setWindowIcon(QIcon(":/Icons/roqu-browser.png"));
 
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);

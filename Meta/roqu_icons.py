@@ -181,11 +181,11 @@ def main():
 
     icons = ROOT / "UI" / "Icons"
     # Linux and the window icon.
-    for name in ("ladybird.png", "ladybird-private.png"):
+    for name in ("roqu-browser.png", "roqu-browser-private.png"):
         icon(256).save(icons / name)
     icon(48).save(ROOT / "Base" / "res" / "icons" / "48x48" / "app-browser.png")
     # The menu button shows the logo, and its second frame (surprised) while the menu is open.
-    icon(256, load(args.logo, 1) or logo).save(icons / "roqu-head-open.png")
+    icon(256, load(args.logo, 1) or logo).save(icons / "roqu-browser-surprised.png")
     (ROOT / "Meta" / "CMake" / "freedesktop" / "org.ladybird.Ladybird.svg").write_text(svg(logo, background=background) + "\n")
 
     # macOS: the logo on a tile, except in the smallest sizes, where Apple's margins would leave it too small to make out.
