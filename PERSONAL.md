@@ -1,133 +1,133 @@
-# Eigene Änderungen (Branch `personal`)
+# Personal changes (branch `personal`)
 
-Jedes Feature ist ein eigener Commit. Wird ein Feature später erweitert, kommen die weiteren Commit-IDs zum selben Eintrag dazu.
-Änderungen an dieser Liste sind eigene Commits und stehen nicht in der Liste.
+Each feature is its own commit. When a feature is extended later, the new commit IDs are added to the same entry.
+Changes to this list are their own commits and are not listed here.
 
-## Stand
-- **Basis (upstream master):** `9c45187b` vom 2026-12-03
-- **Zuletzt geprüftes Release:** `2026.48.2`
+## Status
+- **Base (upstream master):** `9c45187b` from 2026-12-03
+- **Last checked release:** `2026.48.2`
 
-## Eigenes Repo
-- **GitHub:** https://github.com/simonroqu/roqu-browser (öffentlich), Branch `personal` → dort `main`.
-- **Remotes:** `origin` = eigenes Repo, `upstream` = LadybirdBrowser/ladybird (volle Historie, nicht mehr shallow).
-- **Neueste upstream-Änderungen holen:** `git fetch upstream master && git rebase upstream/master`, dann `git push --force-with-lease origin personal:main` (der Rebase schreibt die Historie um).
-- **Commit-Adresse:** In diesem Repo committet git mit der GitHub-noreply-Adresse, damit die private E-Mail nicht öffentlich wird.
+## Own repo
+- **GitHub:** https://github.com/simonroqu/roqu-browser (public), branch `personal` → `main` there.
+- **Remotes:** `origin` = own repo, `upstream` = LadybirdBrowser/ladybird (full history, no longer shallow).
+- **Pulling in the newest upstream changes:** `git fetch upstream master && git rebase upstream/master`, then `git push --force-with-lease origin personal:main` (the rebase rewrites history).
+- **Commit address:** In this repo, git commits with the GitHub noreply address, so the private email doesn't become public.
 
 ## Features
 
-### Userscripts (document-start)
+### User scripts (document-start)
 - **Commits:** `6bf2ba2a`, `ed1e4dcc`, `73008c70`
-- **Was:** Lädt `*.user.js` aus `~/.config/Ladybird/Profiles/<Profil>/UserScripts/` (eigener Build: Profil `developer`) und führt jedes Script, dessen `@match`/`@include` zur URL passt, im Realm der Seite aus, bevor die Scripts der Seite starten (wie Tampermonkey mit `@run-at document-start`, `@grant none`).
-- **Echter Klick:** Während die Userscripts starten, gibt es `window.ladybirdTrustedClick(element)`: klickt die Mitte des Elements über die normale Eingabe der Seite, die Ereignisse sind also `isTrusted` (YouTube ignoriert andere Klicks). Danach wird es wieder gelöscht; Scripts müssen es in einer Funktion festhalten (ein `const` auf oberster Ebene wäre global und für die Seite sichtbar). Nur im obersten Dokument, nicht in iframes.
-- **Wofür:** Twitch-Adblock mit `vaft.user.js` aus `pixeltris/TwitchAdSolutions`.
-- **Dateien:** `Libraries/LibWeb/Page/UserScripts.{h,cpp}` (neu), `Libraries/LibWeb/DOM/Document.cpp` (Hook), `Services/WebContent/WebContentServer.ipc` + `ConnectionFromClient.{h,cpp}` (IPC `set_user_scripts`), `Libraries/LibWebView/Application.cpp` (Dateien lesen), `Tests/LibWeb/TestUserScripts.cpp` (Test).
-- **Grenzen:** Neue oder geänderte Scripts erst nach Browser-Neustart aktiv. `@match` ist ein einfaches Glob über die ganze URL. Keine `GM_*`-APIs, keine isolierte Welt.
+- **What:** Loads `*.user.js` from `~/.config/Ladybird/Profiles/<profile>/UserScripts/` (own build: profile `developer`) and runs every script whose `@match`/`@include` matches the URL in the page's realm, before the page's scripts start (like Tampermonkey with `@run-at document-start`, `@grant none`).
+- **Real click:** While the user scripts start, there is `window.ladybirdTrustedClick(element)`: it clicks the middle of the element through the page's normal input, so the events are `isTrusted` (YouTube ignores other clicks). Afterwards it is deleted again; scripts have to keep hold of it in a function (a top-level `const` would be global and visible to the page). Only in the top-level document, not in iframes.
+- **For:** Twitch ad blocking with `vaft.user.js` from `pixeltris/TwitchAdSolutions`.
+- **Files:** `Libraries/LibWeb/Page/UserScripts.{h,cpp}` (new), `Libraries/LibWeb/DOM/Document.cpp` (hook), `Services/WebContent/WebContentServer.ipc` + `ConnectionFromClient.{h,cpp}` (IPC `set_user_scripts`), `Libraries/LibWebView/Application.cpp` (reading the files), `Tests/LibWeb/TestUserScripts.cpp` (test).
+- **Limits:** New or changed scripts only take effect after a browser restart. `@match` is a simple glob over the whole URL. No `GM_*` APIs, no isolated world.
 - **Test:** `Build/release/bin/TestLibWeb match_patterns`
 
-### Schwebendes Adressfeld (wie Zen)
+### Floating address field (like Zen)
 - **Commits:** `88b2b24e`, `13e90901`, `c6ee2253`, `76f1f924`, `f4a46094`, `47543c30`
-- **Was:** Sobald man in die Adressleiste klickt (oder Ctrl+L), erscheint das Feld direkt in der Mitte des Fensters (720 px breit, ¼ der Fensterhöhe von oben): es blendet ein und steigt dabei 8 px an seinen Platz (180 ms), Vorschläge direkt darunter. Man kann sofort tippen. Der Rest des Fensters wird weich abgedunkelt, die aktuelle Seite bleibt im Hintergrund sichtbar. Escape, Enter oder Klick daneben: Feld ist sofort wieder an seinem Platz, nur die Abdunkelung blendet aus. Unter Windows blendet das Feld nicht ein (natives Fenster würde aus Schwarz einblenden), es steigt nur. Wechselt man in ein anderes Fenster, bleibt das Feld samt Eingabe stehen und man macht beim Zurückkommen dort weiter. Aussehen wie Zen: 14 px Innenabstand, Ecken mit 12 px Radius, Vorschläge 44 px hoch als „Titel — Adresse“, kein blauer Fokusrand.
-- **Dateien:** `UI/Qt/WindowToolbar.{cpp,h}` (`FieldBackdrop`, `move_field_panel`, `update_field_panel`), `UI/Qt/LocationEdit.{cpp,h}` (`focusOutEvent`: Fensterwechsel parkt die Bearbeitung), `UI/Qt/Autocomplete.cpp` (Zeilen).
-- **Einstellbar:** `FLOATING_FIELD_WIDTH`, `FLOATING_FIELD_TOP_FRACTION`, `FLOATING_FIELD_BACKDROP_ALPHA`, `FLOATING_FIELD_ANIMATION_DURATION_MS`, `FLOATING_FIELD_RISE`, `FLOATING_FIELD_PADDING`, `FLOATING_FIELD_CORNER_RADIUS` oben in `WindowToolbar.cpp`; `ROW_HEIGHT` usw. oben in `Autocomplete.cpp`.
-- **Hintergrund:** Unter Linux liegt die Seite in einem eigenen Vulkan-Fenster über der UI. Solange die Abdunkelung sichtbar ist, zeichnet Qt die Seite selbst (`add_floating_surface`), sonst wäre das Feld unsichtbar. Beim Umschalten malt Qt die Seite sofort (`hide_page_surface` in `UI/Qt/WebContentViewLinux.cpp`), sonst blitzte sie beim Klick auf „+“ manchmal ein Bild lang weiß auf.
-- **Grenzen:** Während das Feld offen ist, kann ein Video im Hintergrund etwas ruckeln.
+- **What:** As soon as you click into the address bar (or press Ctrl+L), the field appears right in the middle of the window (720 px wide, ¼ of the window height from the top): it fades in while rising 8 px into place (180 ms), with suggestions right below. You can type right away. The rest of the window is softly dimmed, the current page stays visible in the background. Escape, Enter or a click outside: the field is back in its place at once, only the dimming fades out. On Windows the field doesn't fade in (the native window would fade in from black), it only rises. If you switch to another window, the field stays where it is with its input, and you continue there when you come back. Looks like Zen: 14 px padding, corners with a 12 px radius, suggestions 44 px tall as "Title — Address", no blue focus ring.
+- **Files:** `UI/Qt/WindowToolbar.{cpp,h}` (`FieldBackdrop`, `move_field_panel`, `update_field_panel`), `UI/Qt/LocationEdit.{cpp,h}` (`focusOutEvent`: switching windows parks the edit), `UI/Qt/Autocomplete.cpp` (rows).
+- **Tunable:** `FLOATING_FIELD_WIDTH`, `FLOATING_FIELD_TOP_FRACTION`, `FLOATING_FIELD_BACKDROP_ALPHA`, `FLOATING_FIELD_ANIMATION_DURATION_MS`, `FLOATING_FIELD_RISE`, `FLOATING_FIELD_PADDING`, `FLOATING_FIELD_CORNER_RADIUS` at the top of `WindowToolbar.cpp`; `ROW_HEIGHT` etc. at the top of `Autocomplete.cpp`.
+- **Background:** On Linux, the page sits in its own Vulkan window above the UI. While the dimming is visible, Qt draws the page itself (`add_floating_surface`), otherwise the field would be invisible. When switching, Qt paints the page at once (`hide_page_surface` in `UI/Qt/WebContentViewLinux.cpp`), otherwise it sometimes flashed white for one frame when clicking "+".
+- **Limits:** While the field is open, a video in the background can stutter a little.
 
-### Meistbesuchte Seiten im Adressfeld
+### Most visited sites in the address field
 - **Commits:** `65fea3ef`, `1f11785b`
-- **Braucht:** Schwebendes Adressfeld (ohne geht es auch, aber dann klappt die Liste unter der Leiste auf).
-- **Was:** Sobald man ins Adressfeld klickt (oder Ctrl+L, Neuer Tab), stehen darunter die 5 Seiten mit der besten Frecency (häufig + kürzlich besucht, dieselbe Bewertung wie bei getippten Vorschlägen) aus den letzten 200 besuchten. Dasselbe, wenn man das Feld leert. Sobald man tippt, kommen die normalen Vorschläge. Keiner davon wird automatisch ausgewählt, Enter ohne Auswahl geht also zur Adresse im Feld. Weil immer Vorschläge offen sind, schließt ein einziges Escape alles (vorher zweimal).
-- **Dateien:** `Libraries/LibWebView/AutocompleteRanker.{h,cpp}` (`rank_top_sites`), `Libraries/LibWebView/AutocompleteService.cpp` (leere Eingabe → Top-Seiten), `Libraries/LibWebView/Autocomplete.cpp` (leere Eingabe: nur Top-Seiten, max. 5), `Libraries/LibWebView/Omnibox.{h,cpp}` (`show_top_sites`), `Libraries/LibWebView/HistoryStore.cpp` (`list_entries` abbrechbar, sonst Absturz, wenn eine neue Abfrage die laufende abbricht), `UI/Qt/LocationEdit.cpp` (beim Fokussieren abfragen, Escape), `Tests/LibWebView/TestAutocompleteRanker.cpp` (Test).
-- **Grenzen:** Nur die letzten 200 besuchten Seiten zählen; eine alte Lieblingsseite, die lange nicht besucht wurde, fehlt. Einzelne Unterseiten (z. B. ein Video) können auftauchen, Seiten werden nicht zu Domains zusammengefasst.
+- **Needs:** Floating address field (works without it too, but then the list drops down below the bar).
+- **What:** As soon as you click into the address field (or Ctrl+L, New Tab), the 5 sites with the best frecency (frequently + recently visited, the same scoring as for typed suggestions) out of the last 200 visited are listed below it. The same when you clear the field. As soon as you type, the normal suggestions appear. None of them is selected automatically, so Enter without a selection goes to the address in the field. Since suggestions are always open, a single Escape closes everything (it used to take two).
+- **Files:** `Libraries/LibWebView/AutocompleteRanker.{h,cpp}` (`rank_top_sites`), `Libraries/LibWebView/AutocompleteService.cpp` (empty input → top sites), `Libraries/LibWebView/Autocomplete.cpp` (empty input: only top sites, max. 5), `Libraries/LibWebView/Omnibox.{h,cpp}` (`show_top_sites`), `Libraries/LibWebView/HistoryStore.cpp` (`list_entries` cancellable, otherwise a crash when a new query cancels the running one), `UI/Qt/LocationEdit.cpp` (query on focus, Escape), `Tests/LibWebView/TestAutocompleteRanker.cpp` (test).
+- **Limits:** Only the last 200 visited sites count; an old favorite that hasn't been visited in a long time is missing. Single subpages (e.g. a video) can show up; pages aren't grouped into domains.
 - **Test:** `cd Tests/LibWebView && ../../Build/release/bin/TestLibWebView top_sites`
 
-### Neuer Tab erst bei Enter
+### New tab only on Enter
 - **Commits:** `32b2bf47`, `45da5a95`
-- **Braucht:** Schwebendes Adressfeld.
-- **Was:** Ctrl+T / „+“ öffnet keinen Tab sofort, sondern das leere schwebende Feld über der aktuellen Seite. Enter öffnet den neuen Tab direkt mit der Eingabe (ohne Neuer-Tab-Seite davor, die auch nicht mehr im Verlauf landet). Er lädt im Hintergrund, und das Fenster wechselt erst zu ihm, wenn er die Seite gezeichnet hat (spätestens nach 300 ms, wie Firefox/Zen beim Tab-Wechsel), so blitzt nichts Leeres auf. Escape oder Klick daneben öffnet keinen.
-- **Dateien:** `UI/Qt/Tab.{cpp,h}` (`start_new_tab_entry`, `end_new_tab_entry`, `activate_once_painted`), `UI/Qt/WebContentView.{cpp,h}` (`on_next_paint`), `UI/Qt/BrowserWindow.cpp` (`open_new_tab`).
-- **Grenzen:** Ist im Fenster noch keine Seite geladen, öffnet „Neuer Tab“ wie bisher sofort.
-- **Einstellbar:** `NEW_TAB_PAINT_TIMEOUT_MS` in `Tab.cpp`.
+- **Needs:** Floating address field.
+- **What:** Ctrl+T / "+" doesn't open a tab right away, but the empty floating field over the current page. Enter opens the new tab directly with the input (without a New Tab page first, which no longer ends up in the history either). It loads in the background, and the window only switches to it once it has painted the page (after 300 ms at the latest, like Firefox/Zen when switching tabs), so nothing blank flashes. Escape or a click outside opens none.
+- **Files:** `UI/Qt/Tab.{cpp,h}` (`start_new_tab_entry`, `end_new_tab_entry`, `activate_once_painted`), `UI/Qt/WebContentView.{cpp,h}` (`on_next_paint`), `UI/Qt/BrowserWindow.cpp` (`open_new_tab`).
+- **Limits:** If no page is loaded in the window yet, "New Tab" opens right away as before.
+- **Tunable:** `NEW_TAB_PAINT_TIMEOUT_MS` in `Tab.cpp`.
 
-### Seitenleiste „Everything in sidebar“ auch rechts
+### "Everything in sidebar" sidebar on the right too
 - **Commits:** `02276c85`
-- **Was:** Die Einstellung „Sidebar position“ gilt auch im Modus „Everything in sidebar“ (vorher immer links). Die Leiste sitzt dann rechts, innen bleibt der Aufbau wie links (oben Ladybird-Knopf + Zurück/Vor/Neu laden, unten Umschalter in der Ecke).
-- **Dateien:** `UI/Qt/BrowserWindow.cpp` (Position nicht mehr erzwungen), `UI/Qt/TabBar.{cpp,h}` (`has_right_sidebar_layout()`: innerer Aufbau vs. Geometrie), `Base/res/ladybird/about-pages/settings/tabs.js` (Auswahl sichtbar), `Libraries/LibWebView/Settings.h` (Kommentar).
-- **Grenzen:** Auf der rechten Seite gleitet die Leiste beim Auf-/Zuklappen nicht, sie springt.
+- **What:** The "Sidebar position" setting also applies in "Everything in sidebar" mode (it used to be always on the left). The sidebar then sits on the right, with the same layout inside as on the left (at the top the Roqu button + Back/Forward/Reload, at the bottom the toggle in the corner).
+- **Files:** `UI/Qt/BrowserWindow.cpp` (position no longer forced), `UI/Qt/TabBar.{cpp,h}` (`has_right_sidebar_layout()`: inner layout vs. geometry), `Base/res/ladybird/about-pages/settings/tabs.js` (choice visible), `Libraries/LibWebView/Settings.h` (comment).
+- **Limits:** On the right side, the sidebar doesn't slide when expanding/collapsing, it jumps.
 
-### Eingeklappte Seitenleiste ohne obere Leiste
+### Collapsed sidebar without a top bar
 - **Commits:** `9d37b436`, `5607bb15`
-- **Braucht:** Schwebendes Adressfeld (für Ctrl+L / Neuer Tab ohne Leiste).
-- **Was:** Im Modus „Everything in sidebar“ und eingeklappt gibt es keine obere Leiste über die ganze Breite mehr, nur den schmalen Streifen: oben der Ladybird-Knopf (Dropdown), dann die Tabs und „+“, unten der Lesezeichen-Stern und der Umschalter. Ctrl+L, Alt+D und Neuer Tab öffnen das schwebende Adressfeld direkt in der Mitte.
-- **Dateien:** `UI/Qt/TabBar.{cpp,h}` (`hides_toolbar_with_collapsed_sidebar()`, `update_all_tabs_button_for_rail()`, keine Trennlinie der Leiste über der Seite (`update_vertical_tabs_content_separator`), Streifen beginnt oben, Ladybird-Knopf zentriert über dem ganzen Streifen, Stern bekommt seine Größe zurück), `UI/Qt/WindowToolbar.{cpp,h}` (`float_field_for_editing()`), `UI/Qt/Tab.cpp` (`focus_location_editor`).
-- **Grenzen:** Der Alle-Tabs-Knopf fehlt im Streifen (kein Platz). Ohne Leiste gleitet das Adressfeld nicht zurück, es verschwindet. Ist das Fenster beim Ctrl+L nicht aktiv, bleibt das Feld bis zum nächsten Bearbeitungsende in der Mitte.
+- **Needs:** Floating address field (for Ctrl+L / New Tab without the bar).
+- **What:** In "Everything in sidebar" mode, when collapsed, there is no full-width top bar anymore, only the narrow strip: at the top the Roqu button (dropdown), then the tabs and "+", at the bottom the bookmark star and the toggle. Ctrl+L, Alt+D and New Tab open the floating address field directly in the middle.
+- **Files:** `UI/Qt/TabBar.{cpp,h}` (`hides_toolbar_with_collapsed_sidebar()`, `update_all_tabs_button_for_rail()`, no separator line of the bar above the page (`update_vertical_tabs_content_separator`), the strip starts at the top, the Roqu button is centered over the whole strip, the star gets its size back), `UI/Qt/WindowToolbar.{cpp,h}` (`float_field_for_editing()`), `UI/Qt/Tab.cpp` (`focus_location_editor`).
+- **Limits:** The All Tabs button is missing from the strip (no room). Without the bar, the address field doesn't slide back, it disappears. If the window isn't active on Ctrl+L, the field stays in the middle until the next edit ends.
 
-### YouTube-Werbung überspringen
+### Skipping YouTube ads
 - **Commits:** `f4182c22`, `c4ba380c`, `bc0a6ebc`, `0894d8b4`, `d08455b7`, `d75f9f5a`, `265178cf`, `5d08f3c4`, `4bae49de`, `698274e9`, `2c886178`, `df1c941a`, `8f0f739e`, `517f924e`, `0ac08672`
-- **Braucht:** Userscripts (mit echtem Klick).
-- **Was:** Userscript `Meta/personal/UserScripts/youtube-adskip.user.js` mit den aktuellen YouTube-Regeln von uBlock Origin (uAssets `quick-fixes.txt`/`filters.txt`, Stand 2026-12-03), übertragen als Code, weil Ladybird keine uBO-Scriptlets kann:
-  - Werbung raus: Startdaten (`ytInitialPlayerResponse.adPlacements` usw. → `undefined`), per `fetch` geladene Player-Daten (`"adPlacements"`/`"adSlots"` → `"no_ads"`); Frames bekommen das veränderte `fetch`.
-  - Sperrt YouTube trotzdem (`UNPLAYABLE`, Werbeblocker-Hinweis) oder hängt der Player: Video **im Player** neu laden (`loadVideoById`), mit einem Kennzeichen im User-Agent (`oaeb`, `eafg`, beim Hängen `channel`), nach dem die Anfrage an YouTubes Player-API beim Serialisieren angepasst wird (`clientScreen: CHANNEL` bzw. `params`, Referer `#reloadxhr`). Klappt es nicht, nächstes Kennzeichen. YouTubes `onAbnormalityDetected`-Rückrufe laufen nicht, die 17-s-Wartezeit der Sperre dauert 17 ms, Werbung im Videostrom (SSAP) wird übersprungen. Premium-Accounts bleiben unberührt.
-  - Eigene Abweichungen: nach dem letzten Kennzeichen ist Schluss (uBO lädt dann bei jeder Seitenänderung neu, das wären endlos Anfragen), und jedes Video bekommt eigene Versuche.
-  - Rest von uns: Werbung, die trotzdem kommt, wird nur per echtem Klick auf „Überspringen“ übersprungen (YouTube sperrt, wenn das Werbevideo vorgespult, beschleunigt oder stummgeschaltet wird); „Abspielen“ bei hängender Werbung; Premium-/Sperr-Popups werden entfernt.
-- **Lizenz:** uAssets ist GPL-3.0, deshalb stehen Script und Test unter GPL-3.0-or-later (SPDX-Kopf in der Datei); der Rest des Repos bleibt BSD-2.
-- **Was nicht geht (Stand 2026-12-03):** Das Werbevideo anfassen (Vorspulen `265178cf`, 16-fach `8f0f739e`, Stummschalten `698274e9`) sperrt sofort. Die Seite nach einer Sperre neu laden (`4bae49de`) half nicht, weil die Anfrage dieselbe blieb; ausgebaut, uBOs Neuladen im Player ersetzt es.
-- **Aktualisieren:** Wenn YouTube wieder sperrt, die YouTube-Zeilen in uAssets (`filters/quick-fixes.txt`, Abschnitte zu Issue 30157/27415/20586) mit dem Stand im Script vergleichen und Änderungen übertragen.
-- **Installieren:** Datei nach `~/.config/Ladybird/Profiles/developer/UserScripts/` kopieren (kein Symlink, der Loader nimmt nur normale Dateien), Browser neu starten. Nach Änderungen erneut kopieren.
-- **Grenzen:** Hängt an YouTubes internen Namen und an uBOs Stand vom 2026-12-03; YouTube ändert das laufend. XHR-Antworten und Shorts-Werbung (uBO hat Regeln dafür) sind nicht übertragen. Banner und Overlay-Werbung bleiben.
-- **Test:** `node Meta/personal/UserScripts/youtube-adskip.test.js Meta/personal/UserScripts/youtube-adskip.user.js` (offline, nachgebaute Seite: Anfragen-Änderung, Startdaten, `fetch`, 17-s-Wartezeit, Neuladen im Player mit Grenze, Premium, Werbevideo unberührt).
-- **Debug:** Installiert ist eine Fassung mit Protokoll: Alt+Shift+D im YouTube-Tab kopiert Player-Zustand und die letzten Aktionen in die Zwischenablage. Nicht im Repo.
+- **Needs:** User scripts (with real click).
+- **What:** User script `Meta/personal/UserScripts/youtube-adskip.user.js` with uBlock Origin's current YouTube rules (uAssets `quick-fixes.txt`/`filters.txt`, as of 2026-12-03), ported as code, because Ladybird can't run uBO scriptlets:
+  - Ads out: initial data (`ytInitialPlayerResponse.adPlacements` etc. → `undefined`), player data loaded via `fetch` (`"adPlacements"`/`"adSlots"` → `"no_ads"`); frames get the modified `fetch`.
+  - If YouTube blocks anyway (`UNPLAYABLE`, ad blocker notice) or the player hangs: reload the video **in the player** (`loadVideoById`), with a marker in the user agent (`oaeb`, `eafg`, on a hang `channel`) by which the request to YouTube's player API is adjusted when serialized (`clientScreen: CHANNEL` or `params`, referer `#reloadxhr`). If that doesn't work, the next marker. YouTube's `onAbnormalityDetected` callbacks don't run, the block's 17 s wait takes 17 ms, ads in the video stream (SSAP) are skipped. Premium accounts are left alone.
+  - Own deviations: after the last marker it stops (uBO then reloads on every page change, which would mean endless requests), and each video gets its own attempts.
+  - Our own part: ads that come anyway are only skipped by a real click on "Skip" (YouTube blocks when the ad video is seeked, sped up or muted); "Play" when an ad hangs; Premium/block popups are removed.
+- **License:** uAssets is GPL-3.0, so the script and its test are under GPL-3.0-or-later (SPDX header in the file); the rest of the repo stays BSD-2.
+- **What doesn't work (as of 2026-12-03):** Touching the ad video (seeking `265178cf`, 16× speed `8f0f739e`, muting `698274e9`) blocks at once. Reloading the page after a block (`4bae49de`) didn't help, because the request stayed the same; removed, uBO's reload in the player replaces it.
+- **Updating:** When YouTube blocks again, compare the YouTube lines in uAssets (`filters/quick-fixes.txt`, sections on issues 30157/27415/20586) with the state in the script and port the changes.
+- **Installing:** Copy the file to `~/.config/Ladybird/Profiles/developer/UserScripts/` (no symlink, the loader only takes regular files), restart the browser. Copy again after changes.
+- **Limits:** Depends on YouTube's internal names and on uBO's state from 2026-12-03; YouTube changes these all the time. XHR responses and Shorts ads (uBO has rules for them) are not ported. Banners and overlay ads stay.
+- **Test:** `node Meta/personal/UserScripts/youtube-adskip.test.js Meta/personal/UserScripts/youtube-adskip.user.js` (offline, mocked page: request change, initial data, `fetch`, 17 s wait, reload in the player with a limit, Premium, ad video untouched).
+- **Debug:** The installed version logs: Alt+Shift+D in the YouTube tab copies the player state and the last actions to the clipboard. Not in the repo.
 
-### Lesezeichen in Menüs per Mittelklick im neuen Tab
+### Middle-click bookmarks in menus to open them in a new tab
 - **Commits:** `d4cbab3b`
-- **Was:** Mittelklick auf ein Lesezeichen im Lesezeichen-Menü (Stern im Seitenleisten-Streifen, Ladybird-Menü → Bookmarks, Unterordner) öffnet es in einem neuen Tab, mit Shift im Hintergrund, wie schon in der Lesezeichenleiste. Vorher wählte QMenu den Eintrag beim Loslassen jeder Taste und öffnete ihn im aktuellen Tab.
-- **Dateien:** `UI/Qt/Menu.cpp` (`BookmarkMiddleClickFilter`, in `create_application_menu` an jedes Menü gehängt).
-- **Grenzen:** Ordner der Lesezeichenleiste behandeln ihre Klicks weiter selbst (deren Filter läuft zuerst).
+- **What:** Middle-clicking a bookmark in the bookmarks menu (star in the sidebar strip, Roqu menu → Bookmarks, subfolders) opens it in a new tab, in the background with Shift, as in the bookmarks bar already. Before, QMenu chose the item on the release of any button and opened it in the current tab.
+- **Files:** `UI/Qt/Menu.cpp` (`BookmarkMiddleClickFilter`, attached to every menu in `create_application_menu`).
+- **Limits:** Bookmarks bar folders keep handling their clicks themselves (their filter runs first).
 
-### Schmale, blasse Scrollbar
+### Thin, faint scrollbar
 - **Commits:** `535f034e`
-- **Was:** Die Scrollbar der Seiten ist 3 px breit (vorher 7), beim Drüberfahren 6 px (vorher 11). Der Bereich zum Greifen bleibt 15 px breit. Der Balken ist blasser: Deckkraft 80 statt 128 von 255.
-- **Dateien:** `Libraries/LibWeb/Painting/ChromeMetrics.h` (`ZOOM_INVARIANT_SCROLL_THUMB_THICKNESS_THIN`, `ZOOM_INVARIANT_SCROLL_THUMB_THICKNESS`), `Libraries/LibWeb/Rust/src/painting/chrome_geometry.rs` (`scrollbar_colors_for_paint`).
-- **Grenzen:** Seiten mit eigener Scrollbar-Farbe (`scrollbar-color`) behalten ihre Farbe. Layout-Tests von upstream, die die alte Breite erwarten, können lokal fehlschlagen.
+- **What:** The pages' scrollbar is 3 px wide (was 7), 6 px on hover (was 11). The area to grab stays 15 px wide. The thumb is fainter: opacity 80 instead of 128 out of 255.
+- **Files:** `Libraries/LibWeb/Painting/ChromeMetrics.h` (`ZOOM_INVARIANT_SCROLL_THUMB_THICKNESS_THIN`, `ZOOM_INVARIANT_SCROLL_THUMB_THICKNESS`), `Libraries/LibWeb/Rust/src/painting/chrome_geometry.rs` (`scrollbar_colors_for_paint`).
+- **Limits:** Pages with their own scrollbar color (`scrollbar-color`) keep their color. Upstream layout tests that expect the old width can fail locally.
 
-### Angepinnte Tabs laden erst beim Anklicken
+### Pinned tabs load only when clicked
 - **Commits:** `13dc6b4c`
-- **Was:** Beim Wiederherstellen der Sitzung (Browserstart) laden angepinnte Tabs nicht mehr sofort, sondern wie alle anderen erst, wenn man sie auswählt. Bis dahin zeigen sie Titel und Icon aus dem Verlauf und haben keinen WebContent-Prozess. Nur der zuletzt aktive Tab lädt sofort.
-- **Dateien:** `UI/Qt/BrowserWindow.cpp` (`restore_tabs`).
-- **Grenzen:** Musik/Benachrichtigungen in angepinnten Tabs laufen erst, wenn man sie einmal angeklickt hat.
+- **What:** When restoring the session (browser start), pinned tabs no longer load right away, but, like all others, only once you select them. Until then they show title and icon from the history and have no WebContent process. Only the last active tab loads right away.
+- **Files:** `UI/Qt/BrowserWindow.cpp` (`restore_tabs`).
+- **Limits:** Music/notifications in pinned tabs only run once you've clicked them once.
 
-### Größere senkrechte Tabs
+### Bigger vertical tabs
 - **Commits:** `057ce2db`
-- **Was:** Tabs in der Seitenleiste sind 40 px hoch (vorher 31), Ecken mit 10 px Radius (vorher 6), Inhalt 12 px vom Rand (vorher 10). Ausgeklappt sind die Titel 1 pt größer (volle Schriftgröße der App statt 1 pt kleiner). Gilt auch für angepinnte Tabs und „+“.
-- **Dateien:** `UI/Qt/TabBar.cpp` (`VERTICAL_TAB_HEIGHT`, `VERTICAL_TAB_RADIUS`, `VERTICAL_TAB_CONTENT_LEADING_INSET`, `title_font` in `paintEvent`).
-- **Einstellbar:** die drei Konstanten oben in `TabBar.cpp`.
+- **What:** Tabs in the sidebar are 40 px tall (was 31), corners with a 10 px radius (was 6), content 12 px from the edge (was 10). Expanded, the titles are 1 pt bigger (the app's full font size instead of 1 pt smaller). Also applies to pinned tabs and "+".
+- **Files:** `UI/Qt/TabBar.cpp` (`VERTICAL_TAB_HEIGHT`, `VERTICAL_TAB_RADIUS`, `VERTICAL_TAB_CONTENT_LEADING_INSET`, `title_font` in `paintEvent`).
+- **Tunable:** the three constants at the top of `TabBar.cpp`.
 
-### Passwortmanager (Import + automatisch ausfüllen)
+### Password manager (import + autofill)
 - **Commits:** `8502cac0`, `5bcdd407`
-- **Was:** Ladybird-Menü → „Import Passwords…“ öffnet ein Popover im Stil des Browsers (abgerundete Karte am Ladybird-Knopf, Browser als Kacheln, keine Icons). Man wählt den Browser, aus dem importiert wird (Zen, Firefox, LibreWolf, Chrome, Chromium, Brave, Vivaldi, Edge, Safari, Bitwarden oder eine andere CSV mit `url`, `username`, `password`). Ladybird erklärt, wie man dort die Passwörter als CSV exportiert, liest die Datei ein und bietet danach an, die Klartext-CSV zu löschen. Gleiche Seite + gleicher Benutzername ersetzt den alten Eintrag.
-- **Speicher:** Ein Eintrag im System-Schlüsselbund (Secret Service, hier GNOME Keyring, verschlüsselt), angelegt mit `secret-tool` (Paket `libsecret`), Attribute `application=org.ladybird.Ladybird type=saved-logins`. Ansehen/Löschen: `secret-tool lookup …` / `secret-tool clear …` bzw. Seahorse. Im Browser liegen die Logins nur im Speicher.
-- **Ausfüllen:** Nach jedem Seitenladen bekommt die Seite nur den Login ihrer exakten Origin (ein für `http://` gespeicherter auch auf `https://` desselben Hosts, nie umgekehrt, keine Subdomains). Gefüllt werden leere Passwortfelder, das Textfeld davor mit dem Benutzernamen und Felder mit `autocomplete="username"` (zweistufige Logins); Formulare, die bis 60 s nach dem Laden erscheinen, auch. Das Skript prüft die Origin in der Seite noch einmal. Seiten, die vor dem Schlüsselbund fertig sind, werden nachgeholt.
-- **Dateien:** `Libraries/LibWebView/SavedLogins.{h,cpp}` (neu: CSV lesen, JSON, Ausfüllskript), `UI/Qt/PasswordStore.{h,cpp}` (neu: Schlüsselbund, Import-Popover `PasswordImportPopover`), `UI/Qt/ChromeStyle.cpp` (`password_import_popover_style_sheet`), `UI/Qt/Tab.cpp` (`on_load_finish`), `UI/Qt/BrowserWindow.cpp` (Menüpunkt), `UI/Qt/Application.cpp` (Laden beim Start), `Services/Hub/HubServer.ipc` + `ConnectionFromUI.{h,cpp}` (IPC `view_run_javascript`), `Tests/LibWebView/TestSavedLogins.cpp` (Test).
-- **Grenzen:** Neue oder geänderte Passwörter werden nicht gespeichert (nur Import). Bei mehreren Konten für eine Seite wird das zuletzt benutzte gefüllt, keine Auswahl. Keine Logins in iframes, keine HTTP-Auth-Dialoge. Keine Passwortliste in der Oberfläche.
+- **What:** Roqu menu → "Import Passwords…" opens a popover in the browser's style (rounded card at the Roqu button, browsers as tiles, no icons). You pick the browser to import from (Zen, Firefox, LibreWolf, Chrome, Chromium, Brave, Vivaldi, Edge, Safari, Bitwarden, or another CSV with `url`, `username`, `password`). The browser explains how to export the passwords as CSV there, reads the file, and then offers to delete the plain-text CSV. Same site + same username replaces the old entry.
+- **Storage:** One entry in the system keyring (Secret Service, here GNOME Keyring, encrypted), created with `secret-tool` (package `libsecret`), attributes `application=org.ladybird.Ladybird type=saved-logins`. View/delete: `secret-tool lookup …` / `secret-tool clear …` or Seahorse. In the browser, the logins live only in memory.
+- **Filling:** After each page load, the page only gets the login of its exact origin (one saved for `http://` also on `https://` of the same host, never the other way around, no subdomains). Filled are empty password fields, the text field before them with the username, and fields with `autocomplete="username"` (two-step logins); forms that appear up to 60 s after loading too. The script checks the origin in the page once more. Pages that finish before the keyring are filled afterwards.
+- **Files:** `Libraries/LibWebView/SavedLogins.{h,cpp}` (new: reading CSV, JSON, fill script), `UI/Qt/PasswordStore.{h,cpp}` (new: keyring, import popover `PasswordImportPopover`), `UI/Qt/ChromeStyle.cpp` (`password_import_popover_style_sheet`), `UI/Qt/Tab.cpp` (`on_load_finish`), `UI/Qt/BrowserWindow.cpp` (menu item), `UI/Qt/Application.cpp` (loading at start), `Services/Hub/HubServer.ipc` + `ConnectionFromUI.{h,cpp}` (IPC `view_run_javascript`), `Tests/LibWebView/TestSavedLogins.cpp` (test).
+- **Limits:** New or changed passwords aren't saved (import only). With several accounts for one site, the last used one is filled, no choice. No logins in iframes, no HTTP auth dialogs. No password list in the UI.
 - **Test:** `cd Tests/LibWebView && for t in firefox_csv other_browsers_csv round_trip_and_merge fill_script; do ../../Build/release/bin/TestLibWebView $t; done`
 
-### Roqu Browser (Name + Logo)
-- **Commits:** `18f929d9`, `a342c69c`, `0b30e6e4`, `a63a390a`, `385af4f0`, `b413120d`, `ec061a85`, `faad4b04`, `f6b1aaf3`
-- **Was:** Der Browser heißt überall, wo man es liest, „Roqu Browser“: Fenstertitel, Menüs, Dialoge, Popover, interne Seiten (Willkommen, About, Einstellungen …), Benachrichtigungen, Mediensteuerung, Starter. Das Logo, ein Pixel-Art-Kopf einer altgriechischen Marmorstatue (`~/Pictures/ancient-greek-marble-statue-head.aseprite`, 32×32) auf einer abgerundeten rosa Kachel (`#f5b8cf`), ersetzt die Ladybird-Schleife (vorher: Frosch `cute-frog-head.aseprite`) im Menüknopf, als Fenster-/App-Icon, als Favicon der internen Seiten und auf Willkommens- und About-Seite. Die About-Seite sagt „built on Ladybird“.
-- **Bleibt „Ladybird“:** User-Agent und Client Hints (Webkompatibilität), App-ID `org.ladybird.Ladybird`, Profil- und Datenpfade (`~/.config/Ladybird/…`, bestehende Profile laufen weiter), Absturz- und Webcompat-Berichte (gehen ans Ladybird-Projekt), Copyright- und Lizenzhinweise, Code-Bezeichner, Ladybirds eigene Dateien und Ordner (`Base/res/ladybird/`, `LadybirdButton`, `ladybird.qrc`, `Meta/ladybird.py` …), damit upstream-Änderungen sauber durchgehen. Umbenannt sind nur Dateien, die es nur bei Roqu gibt oder deren Inhalt ganz Roqu ist (Logo-Bilder, README).
-- **Dateien:** `README.md` (Roqu Browser mit Logo, „basiert auf Ladybird“, Liste der Features), `UI/Icons/roqu-browser{,-private}.png` (256 px, Nearest-Neighbor), `Base/res/icons/48x48/app-browser.png`, `Meta/CMake/freedesktop/org.ladybird.Ladybird.{svg,desktop}`, `Base/res/ladybird/about-pages/{welcome,version}.html` + `welcome.css` (Logo als Inline-SVG, ein Rechteck pro Pixel-Lauf), `UI/Qt/LadybirdButton.{h,cpp}` (Logo statt `paint_logomark`; der Menüknopf ist nur das Logo auf der rosa Kachel, 26 px, der Kopf füllt die Kachel fast ganz aus (wie bei allen Icons: `LOGO_IN_TILE` in `Meta/roqu_icons.py`), ohne Rahmen und Pfeil, mit Hand-Mauszeiger; solange das Menü offen ist, schaut der Kopf überrascht mit großen Comedy-Augen und offenem Mund: geschlossen = `UI/Icons/roqu-browser.png`, offen = `UI/Icons/roqu-browser-surprised.png` = 2. Frame der .aseprite-Datei), `Libraries/LibCore/CMakeLists.txt` (`browser_product_name`), Texte in `UI/Qt/*.cpp`, `Base/res/ladybird/about-pages/**`, `Libraries/LibWebView/{MediaSessionCoordinator,NotificationFreedesktopArguments}.cpp`.
-- **macOS:** App-Icon = Logo auf der rosa Kachel nach Apples Raster (Iconset), Farbe der Kachel für macOS 26 in `icon.json`, dazu die Ebenen für macOS 26 (`UI/Icons/macos/AppIcon.icon/Assets/mark*.svg`, Kachel kommt dort aus `icon.json`). `UI/Info.plist`: Name, Menüname und Berechtigungstexte „Roqu Browser“. Installiertes Bundle heißt „Roqu Browser.app“ (`UI/cmake/InstallRules.cmake`, `ladybird_bundle`; alle Pfade daraus in Anführungszeichen wegen des Leerzeichens), im Build-Ordner bleibt `Ladybird.app` (Entwickler-Skripte). Downloads: Gatekeeper sagt „Roqu Browser“; Passkeys im Schlüsselbund heißen „Roqu Browser passkey for …“.
-- **Windows:** .exe-Icon = Logo auf der rosa Kachel aus `UI/Icons/windows/icon_{16…256}.png` (`UI/CMakeLists.txt`). `UI/ladybird.rc.in`: Programmname/Beschreibung „Roqu Browser“ (Taskleiste). Installer (`Meta/CMake/cpack_project_config.cmake`): Name, Ordner, Startmenü „Roqu Browser“, eigene AppId `org.roqu.RoquBrowser` (überschreibt nie ein echtes Ladybird).
-- **Logo ändern:** `python3 Meta/roqu_icons.py ~/Pictures/ancient-greek-marble-statue-head.aseprite --background '#f5b8cf'` (`--background` = Farbe der Kachel, ohne steht das Logo frei) erzeugt alle Icons für Linux, macOS, Windows und das Logo auf Willkommens-/About-Seite neu (braucht `python-pillow` und `aseprite`). Lokal danach `Meta/CMake/freedesktop/org.ladybird.Ladybird.svg` nach `~/.local/share/icons/hicolor/scalable/apps/` kopieren.
-- **Grenzen:** Nach jedem Rebase können neue upstream-Texte wieder „Ladybird“ sagen; neue Stellen mitziehen. macOS- und Windows-Teil sind nur unter Linux geprüft (Build, Test-Installation, Info.plist gültig, ICO mit allen 7 Größen); auf einem Mac/Windows-Rechner noch nicht gebaut.
+### Roqu Browser (name + logo)
+- **Commits:** `18f929d9`, `a342c69c`, `0b30e6e4`, `a63a390a`, `385af4f0`, `b413120d`, `ec061a85`, `faad4b04`, `f6b1aaf3`, `5601530e`
+- **What:** Everywhere you read it, the browser is called "Roqu Browser": window titles, menus, dialogs, popovers, internal pages (Welcome, About, Settings …), notifications, media controls, launcher. The logo, a pixel-art head of an ancient Greek marble statue (`~/Pictures/ancient-greek-marble-statue-head.aseprite`, 32×32) on a rounded pink tile (`#f5b8cf`), replaces the Ladybird loop (before: frog `cute-frog-head.aseprite`) in the menu button, as window/app icon, as the internal pages' favicon and on the Welcome and About pages. The About page says "built on Ladybird".
+- **Stays "Ladybird":** user agent and client hints (web compatibility), app ID `org.ladybird.Ladybird`, profile and data paths (`~/.config/Ladybird/…`, existing profiles keep working), crash and webcompat reports (they go to the Ladybird project), copyright and license notices, code identifiers, Ladybird's own files and folders (`Base/res/ladybird/`, `LadybirdButton`, `ladybird.qrc`, `Meta/ladybird.py` …), so upstream changes still apply cleanly. Only files that exist only in Roqu, or whose content is entirely Roqu's, are renamed (logo images, README).
+- **Files:** `README.md` (Roqu Browser with logo, "based on Ladybird", list of features), `UI/Icons/roqu-browser{,-private}.png` (256 px, nearest neighbor), `Base/res/icons/48x48/app-browser.png`, `Meta/CMake/freedesktop/org.ladybird.Ladybird.{svg,desktop}`, `Base/res/ladybird/about-pages/{welcome,version}.html` + `welcome.css` (logo as inline SVG, one rect per pixel run), `UI/Qt/LadybirdButton.{h,cpp}` (logo instead of `paint_logomark`; the menu button is only the logo on the pink tile, 26 px, the head almost fills the tile (as in all icons: `LOGO_IN_TILE` in `Meta/roqu_icons.py`), without frame and chevron, with a hand cursor; while the menu is open, the head looks surprised with big comedy eyes and an open mouth: closed = `UI/Icons/roqu-browser.png`, open = `UI/Icons/roqu-browser-surprised.png` = frame 2 of the .aseprite file), `Libraries/LibCore/CMakeLists.txt` (`browser_product_name`), texts in `UI/Qt/*.cpp`, `Base/res/ladybird/about-pages/**`, `Libraries/LibWebView/{MediaSessionCoordinator,NotificationFreedesktopArguments}.cpp`.
+- **macOS:** App icon = logo on the pink tile on Apple's grid (iconset), the tile's color for macOS 26 in `icon.json`, plus the layers for macOS 26 (`UI/Icons/macos/AppIcon.icon/Assets/mark*.svg`, the tile there comes from `icon.json`). `UI/Info.plist`: name, menu name and permission texts "Roqu Browser". The installed bundle is called "Roqu Browser.app" (`UI/cmake/InstallRules.cmake`, `ladybird_bundle`; all paths from it quoted because of the space); in the build folder it stays `Ladybird.app` (developer scripts). Downloads: Gatekeeper says "Roqu Browser"; passkeys in the keychain are called "Roqu Browser passkey for …".
+- **Windows:** .exe icon = logo on the pink tile from `UI/Icons/windows/icon_{16…256}.png` (`UI/CMakeLists.txt`). `UI/ladybird.rc.in`: program name/description "Roqu Browser" (taskbar). Installer (`Meta/CMake/cpack_project_config.cmake`): name, folder, Start menu "Roqu Browser", own AppId `org.roqu.RoquBrowser` (never overwrites a real Ladybird).
+- **Changing the logo:** `python3 Meta/roqu_icons.py ~/Pictures/ancient-greek-marble-statue-head.aseprite --background '#f5b8cf'` (`--background` = the tile's color; without it, the logo stands alone) rebuilds all icons for Linux, macOS, Windows and the logo on the Welcome/About pages (needs `python-pillow` and `aseprite`). Locally, then copy `Meta/CMake/freedesktop/org.ladybird.Ladybird.svg` to `~/.local/share/icons/hicolor/scalable/apps/`.
+- **Limits:** After each rebase, new upstream texts can say "Ladybird" again; rename the new places too. The macOS and Windows parts are only checked on Linux (build, test install, valid Info.plist, ICO with all 7 sizes); not yet built on a Mac/Windows machine.
 
-### „+“ mittig in der ausgeklappten Seitenleiste
+### "+" centered in the expanded sidebar
 - **Commits:** `c87fb082`
-- **Was:** Der Neuer-Tab-Knopf („+“) unter den senkrechten Tabs zeigt sein Plus in der Mitte der Zeile statt links an der Stelle, wo bei Tabs das Icon sitzt. Eingeklappt war es schon mittig.
-- **Dateien:** `UI/Qt/TabBar.cpp` (`NewTabButton::paintEvent`, `icon_rect`).
+- **What:** The New Tab button ("+") below the vertical tabs shows its plus in the middle of the row instead of on the left, where tabs have their icon. Collapsed, it was already centered.
+- **Files:** `UI/Qt/TabBar.cpp` (`NewTabButton::paintEvent`, `icon_rect`).
 
-## Lokale Build-Fixes
+## Local build fixes
 
-### Rust-Deprecations nicht als Fehler
+### Rust deprecations not as errors
 - **Commits:** `5176408c`
-- **Was:** `-Adeprecated` in `Meta/CMake/rust_crate.cmake`, weil das System-Rust (1.99) neuer ist als das in `rust-toolchain.toml` festgelegte (1.98).
-- **Entfernen,** sobald die Versionen wieder passen.
+- **What:** `-Adeprecated` in `Meta/CMake/rust_crate.cmake`, because the system Rust (1.99) is newer than the one pinned in `rust-toolchain.toml` (1.98).
+- **Remove** as soon as the versions match again.
