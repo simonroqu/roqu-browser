@@ -10,7 +10,11 @@
 #include <AK/String.h>
 #include <LibURL/Forward.h>
 
-class QWidget;
+namespace Ladybird {
+
+class BrowserWindow;
+
+}
 
 // Saved logins live as one item in the system keyring (Secret Service, e.g. GNOME Keyring), which keeps them
 // encrypted. The browser only holds them in memory.
@@ -20,7 +24,7 @@ namespace Ladybird::PasswordStore {
 void load();
 
 // Asks which browser to import from, explains how to export its passwords as CSV, and adds them to the keyring.
-void import_csv(QWidget* parent);
+void import_csv(BrowserWindow&);
 
 // Fills the login forms of the page that view_id just loaded from url, once the keyring has answered.
 void fill_logins(URL::URL const&, u64 view_id);

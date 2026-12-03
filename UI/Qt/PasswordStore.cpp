@@ -6,16 +6,25 @@
 
 #include <LibCore/File.h>
 #include <LibWebView/SavedLogins.h>
+#include <UI/Qt/BrowserWindow.h>
+#include <UI/Qt/ChromeStyle.h>
 #include <UI/Qt/HubConnection.h>
+#include <UI/Qt/LadybirdButton.h>
 #include <UI/Qt/PasswordStore.h>
+#include <UI/Qt/Popover.h>
 #include <UI/Qt/StringUtils.h>
 
+#include <QButtonGroup>
 #include <QFile>
 #include <QFileDialog>
-#include <QInputDialog>
-#include <QMessageBox>
+#include <QGridLayout>
+#include <QLabel>
+#include <QPointer>
 #include <QProcess>
+#include <QPushButton>
 #include <QStandardPaths>
+#include <QTimer>
+#include <QVBoxLayout>
 
 namespace Ladybird::PasswordStore {
 
@@ -115,52 +124,168 @@ struct ImportSource {
     char const* export_steps;
 };
 static constexpr ImportSource import_sources[] = {
-    { "Zen", "Open about:logins in Zen, click ⋯ at the top right and choose “Export Passwords…”." },
-    { "Firefox", "Open about:logins in Firefox, click ⋯ at the top right and choose “Export Passwords…”." },
-    { "LibreWolf", "Open about:logins in LibreWolf, click ⋯ at the top right and choose “Export Passwords…”." },
-    { "Chrome", "Open chrome://password-manager/settings in Chrome and click “Download file” under “Export passwords”." },
-    { "Chromium", "Open chrome://password-manager/settings in Chromium and click “Download file” under “Export passwords”." },
-    { "Brave", "Open brave://password-manager/settings in Brave and click “Download file” under “Export passwords”." },
-    { "Vivaldi", "Open vivaldi://password-manager/settings in Vivaldi and click “Download file” under “Export passwords”." },
-    { "Microsoft Edge", "Open edge://wallet/passwords in Edge, click ⋯ next to “Passwords” and choose “Export passwords”." },
-    { "Safari", "In Safari, choose File → Export → Passwords…, then copy the file to this computer." },
-    { "Bitwarden", "In the Bitwarden web vault, open Tools → Export vault and choose the .csv format." },
-    { "Other (CSV)", "Export a CSV with the columns url, username and password." },
+    { "Zen", "Open about:logins in Zen, click ⋯ at the top right and choose Export Passwords." },
+    { "Firefox", "Open about:logins in Firefox, click ⋯ at the top right and choose Export Passwords." },
+    { "LibreWolf", "Open about:logins in LibreWolf, click ⋯ at the top right and choose Export Passwords." },
+    { "Chrome", "Open chrome://password-manager/settings in Chrome and click Download file under Export passwords." },
+    { "Chromium", "Open chrome://password-manager/settings in Chromium and click Download file under Export passwords." },
+    { "Brave", "Open brave://password-manager/settings in Brave and click Download file under Export passwords." },
+    { "Vivaldi", "Open vivaldi://password-manager/settings in Vivaldi and click Download file under Export passwords." },
+    { "Edge", "Open edge://wallet/passwords in Edge, click ⋯ next to Passwords and choose Export passwords." },
+    { "Safari", "In Safari, choose File → Export → Passwords, then copy the file to this computer." },
+    { "Bitwarden", "In the Bitwarden web vault, open Tools → Export vault and pick the .csv format." },
+    { "Other", "Any CSV with url, username and password columns works." },
 };
 
-void import_csv(QWidget* parent)
+static constexpr int IMPORT_POPOVER_WIDTH = 380;
+
+// Picks the browser to import from and tells how to export its passwords, like the browser's other popovers.
+class PasswordImportPopover final : public Popover {
+public:
+    AK_ALLOC_WITH_KMALLOC;
+
+    Function<void(size_t source_index)> on_choose_file;
+
+    explicit PasswordImportPopover(QWidget* parent)
+        : Popover(parent)
+    {
+        card().setObjectName("LadybirdMessagePopover");
+        card().setFixedWidth(IMPORT_POPOVER_WIDTH);
+
+        auto* layout = new QVBoxLayout(&card());
+        layout->setContentsMargins(16, 16, 16, 16);
+        layout->setSpacing(6);
+
+        auto* title = new QLabel("Import passwords", &card());
+        title->setObjectName("LadybirdMessagePopoverTitle");
+        layout->addWidget(title);
+
+        auto* body = new QLabel("Which browser are your passwords in?", &card());
+        body->setObjectName("LadybirdMessagePopoverBody");
+        layout->addWidget(body);
+        layout->addSpacing(6);
+
+        auto* choices = new QGridLayout;
+        choices->setSpacing(6);
+        auto* group = new QButtonGroup(this);
+        group->setExclusive(true);
+        for (size_t i = 0; i < array_size(import_sources); ++i) {
+            auto* choice = new QPushButton(QString::fromUtf8(import_sources[i].name), &card());
+            choice->setObjectName("LadybirdPasswordImportChoice");
+            choice->setCheckable(true);
+            choice->setFocusPolicy(Qt::NoFocus);
+            choice->setAttribute(Qt::WA_LayoutUsesWidgetRect);
+            group->addButton(choice, static_cast<int>(i));
+            choices->addWidget(choice, static_cast<int>(i / 3), static_cast<int>(i % 3));
+        }
+        layout->addLayout(choices);
+        layout->addSpacing(6);
+
+        m_steps = new QLabel(&card());
+        m_steps->setObjectName("LadybirdPasswordImportSteps");
+        m_steps->setWordWrap(true);
+        m_steps->setTextInteractionFlags(Qt::TextSelectableByMouse);
+        layout->addWidget(m_steps);
+
+        layout->addSpacing(8);
+        auto* buttons = new QHBoxLayout;
+        buttons->setSpacing(8);
+        buttons->addStretch();
+        layout->addLayout(buttons);
+
+        auto* cancel = new QPushButton("Cancel", &card());
+        cancel->setObjectName("LadybirdMessagePopoverDismissButton");
+        cancel->setAttribute(Qt::WA_LayoutUsesWidgetRect);
+        cancel->setFocusPolicy(Qt::NoFocus);
+        QObject::connect(cancel, &QPushButton::clicked, this, [this] { close(); });
+        buttons->addWidget(cancel);
+
+        auto* choose = new QPushButton("Choose File…", &card());
+        choose->setObjectName("LadybirdMessagePopoverAcceptButton");
+        choose->setAttribute(Qt::WA_LayoutUsesWidgetRect);
+        choose->setDefault(true);
+        QObject::connect(choose, &QPushButton::clicked, this, [this, group] {
+            auto index = static_cast<size_t>(group->checkedId());
+            close();
+            if (on_choose_file)
+                on_choose_file(index);
+        });
+        buttons->addWidget(choose);
+
+        QObject::connect(group, &QButtonGroup::idClicked, this, [this](int id) {
+            m_steps->setText(QString::fromUtf8(import_sources[id].export_steps));
+        });
+        group->button(0)->click();
+    }
+
+private:
+    QLabel* m_steps { nullptr };
+};
+
+// Shows popover below the Ladybird button of the window, and deletes it once it closes.
+static void show_below_ladybird_button(BrowserWindow& window, Popover* popover)
 {
-    QStringList names;
-    for (auto const& source : import_sources)
-        names.append(QString::fromUtf8(source.name));
+    popover->setPalette(window.palette());
+    popover->setStyleSheet(ChromeStyle::password_import_popover_style_sheet(window.palette()));
+    popover->on_visibility_change = [popover](bool visible) {
+        if (!visible)
+            popover->deleteLater();
+    };
+    auto place = [&] {
+        popover->adjustSize();
+        move_popover_below(*popover, window.ladybird_button(), PopoverAlignment::Leading, window.ladybird_button().tile_rect());
+    };
+    place();
+    popover->show();
+    place();
+    popover->raise();
+}
 
-    bool ok = false;
-    auto name = QInputDialog::getItem(parent, "Import Passwords", "Import passwords from:", names, 0, false, &ok);
-    if (!ok)
-        return;
-    auto const& source = import_sources[names.indexOf(name)];
+static void show_message(BrowserWindow& window, QString const& title, QString const& body, QString const& dismiss, QString const& accept, Function<void()> on_accept)
+{
+    auto* popover = new MessagePopover(&window, IMPORT_POPOVER_WIDTH, title, body, dismiss, accept);
+    popover->on_accept = move(on_accept);
+    show_below_ladybird_button(window, popover);
+}
 
-    auto steps = QMessageBox::information(parent, "Import Passwords",
-        QString::fromUtf8(source.export_steps) + "\n\nThen choose the exported file.",
-        QMessageBox::Ok | QMessageBox::Cancel, QMessageBox::Ok);
-    if (steps != QMessageBox::Ok)
-        return;
-
-    auto path = QFileDialog::getOpenFileName(parent, QString("Import Passwords from %1").arg(name), QStandardPaths::writableLocation(QStandardPaths::DownloadLocation), "CSV (*.csv)");
+static void import_from_file(BrowserWindow& window, size_t source_index)
+{
+    auto name = QString::fromUtf8(import_sources[source_index].name);
+    auto path = QFileDialog::getOpenFileName(&window, QString("Import Passwords from %1").arg(name), QStandardPaths::writableLocation(QStandardPaths::DownloadLocation), "CSV (*.csv)");
     if (path.isEmpty())
         return;
 
+    QPointer<BrowserWindow> window_pointer = &window;
     auto count = import_csv_file(path);
+    if (!window_pointer)
+        return;
+
     if (count.is_error()) {
-        QMessageBox::warning(parent, "Import Passwords", qstring_from_ak_string(MUST(String::formatted("Could not import the passwords: {}", count.error()))));
+        show_message(window, "Couldn’t import passwords", qstring_from_ak_string(MUST(String::formatted("{}", count.error()))),
+            "Close", "Choose Another File", [window_pointer, source_index] {
+                if (window_pointer)
+                    import_from_file(*window_pointer, source_index);
+            });
         return;
     }
 
-    auto answer = QMessageBox::question(parent, "Import Passwords",
-        QString("Imported %1 logins into the keyring.\n\nThe CSV file still holds every password in plain text. Delete it now?").arg(count.value()),
-        QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes);
-    if (answer == QMessageBox::Yes)
-        QFile::remove(path);
+    auto title = count.value() == 1 ? QString("Imported 1 password") : QString("Imported %1 passwords").arg(count.value());
+    show_message(window, title, "They’re saved in your system keyring now. The exported file still holds every password in plain text.",
+        "Keep File", "Delete File", [path] { QFile::remove(path); });
+}
+
+void import_csv(BrowserWindow& window)
+{
+    auto* popover = new PasswordImportPopover(&window);
+    QPointer<BrowserWindow> window_pointer = &window;
+    popover->on_choose_file = [window_pointer](size_t source_index) {
+        // The file dialog opens after the popover is gone, as a popup closes when another window takes focus.
+        QTimer::singleShot(0, [window_pointer, source_index] {
+            if (window_pointer)
+                import_from_file(*window_pointer, source_index);
+        });
+    };
+    show_below_ladybird_button(window, popover);
 }
 
 void fill_logins(URL::URL const& url, u64 view_id)
