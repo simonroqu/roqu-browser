@@ -32,7 +32,7 @@ static constexpr int TILE_VERTICAL_MARGIN = 4;
 static constexpr qreal TILE_LEADING_PADDING = 7;
 static constexpr qreal TILE_TRAILING_PADDING = 6;
 static constexpr qreal MARK_CHEVRON_GAP = 3;
-static constexpr QSizeF LOGOMARK_SIZE { 20, 20 };
+static constexpr QSizeF LOGOMARK_SIZE { 24, 24 };
 static constexpr qreal PRIVATE_GLYPH_SIZE = 20;
 static constexpr qreal CHEVRON_SIZE = 10;
 // How deep the tile's fill is under the pointer, and while pressed or while the menu is open. At rest it has none, only
@@ -185,16 +185,22 @@ void LadybirdButton::paintEvent(QPaintEvent*)
     if (is_private) {
         paint_private_glyph(painter, mark_center, mark_color);
     } else {
-        // Roqu's frog keeps its own colors, so the theme's logomark color only tints the chevron.
+        // Roqu's statue head keeps its own colors, so the theme's logomark color only tints the chevron. It stands by
+        // itself, without the app icon's tile, and opens its mouth while the menu is open.
         QRectF logomark_rect { QPointF(), LOGOMARK_SIZE };
         logomark_rect.moveCenter(mark_center);
         auto device_pixel_ratio = devicePixelRatioF();
         if (m_logo.isNull() || !qFuzzyCompare(m_logo.devicePixelRatio(), device_pixel_ratio)) {
-            auto device_size = (LOGOMARK_SIZE * device_pixel_ratio).toSize();
-            m_logo = QPixmap(":/Icons/ladybird.png").scaled(device_size, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-            m_logo.setDevicePixelRatio(device_pixel_ratio);
+            auto load = [&](char const* path) {
+                auto device_size = (LOGOMARK_SIZE * device_pixel_ratio).toSize();
+                auto pixmap = QPixmap(path).scaled(device_size, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+                pixmap.setDevicePixelRatio(device_pixel_ratio);
+                return pixmap;
+            };
+            m_logo = load(":/Icons/roqu-head.png");
+            m_logo_open = load(":/Icons/roqu-head-open.png");
         }
-        painter.drawPixmap(logomark_rect.topLeft(), m_logo);
+        painter.drawPixmap(logomark_rect.topLeft(), isDown() ? m_logo_open : m_logo);
     }
     auto chevron_center = QPointF(tile_rect.right() - TILE_TRAILING_PADDING - (CHEVRON_SIZE / 2), tile_rect.center().y());
     paint_chevron(painter, chevron_center, mark_color);
