@@ -21,11 +21,18 @@
     // player is left without a source, behind an error page. Loading the page again mostly plays it, without the ad.
     // ponytail: at most once per video in 10 minutes (sessionStorage), so it can never turn into a loop of requests.
     const RELOAD_KEY = 'adskip-reloaded';
+    const RELOAD_WINDOW_MS = 10 * 60 * 1000;
+    const wasReloadedAfterBlock = () => {
+        const reloads = JSON.parse(sessionStorage.getItem(RELOAD_KEY) ?? '{}');
+        return Date.now() - (reloads[videoId()] ?? 0) < RELOAD_WINDOW_MS;
+    };
+    // An ad the script muted, to hear the video again once it is over.
+    let mutedAd = null;
     const reloadAfterBlock = () => {
         const url = new URL(location.href);
         const id = videoId();
         const reloads = JSON.parse(sessionStorage.getItem(RELOAD_KEY) ?? '{}');
-        if (Date.now() - (reloads[id] ?? 0) < 10 * 60 * 1000)
+        if (Date.now() - (reloads[id] ?? 0) < RELOAD_WINDOW_MS)
             return false;
         reloads[id] = Date.now();
         sessionStorage.setItem(RELOAD_KEY, JSON.stringify(reloads));
@@ -49,15 +56,27 @@
         }
         const player = document.querySelector('.html5-video-player.ad-showing');
         if (!player) {
+            if (mutedAd) {
+                mutedAd.muted = false;
+                mutedAd = null;
+            }
             const main = document.querySelector('.html5-main-video');
             if (main && main.currentTime > 0)
                 lastVideo = { id: videoId(), time: main.currentTime };
             return;
         }
         const video = player.querySelector('video');
+        // YouTube can take the seek below for an ad blocker and block the video. After it did that once, the ads of
+        // the reloaded video play out muted, skipped as soon as they let.
+        if (video && wasReloadedAfterBlock()) {
+            if (!video.muted) {
+                video.muted = true;
+                mutedAd = video;
+            }
+        }
         // Seek to just before the end and let it play out: a seek straight to the end can leave it paused at the
         // last frame without "ended" (stuck at 0:06 / 0:06, play icon), so YouTube never moves on.
-        if (video && isFinite(video.duration)) {
+        else if (video && isFinite(video.duration)) {
             if (video.currentTime < video.duration - 0.1)
                 video.currentTime = video.duration - 0.1;
             if (video.paused)
