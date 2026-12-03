@@ -172,19 +172,18 @@ def main():
         sys.exit(f"The logo is {logo.width}x{logo.height}, but it has to be square")
     background = ImageColor.getrgb(args.background)[:3] if args.background else None
 
-    def icon(size: int) -> Image.Image:
+    def icon(size: int, image: Image.Image = logo) -> Image.Image:
         if background:
-            return logo_on_tile(logo, size, background, 1.0, LOGO_IN_TILE, shadow=False)
-        return scaled(logo, size)
+            return logo_on_tile(image, size, background, 1.0, LOGO_IN_TILE, shadow=False)
+        return scaled(image, size)
 
     icons = ROOT / "UI" / "Icons"
     # Linux and the window icon.
     for name in ("ladybird.png", "ladybird-private.png"):
         icon(256).save(icons / name)
     icon(48).save(ROOT / "Base" / "res" / "icons" / "48x48" / "app-browser.png")
-    # The menu button shows the logo by itself, with its mouth open while the menu is.
-    logo.save(icons / "roqu-head.png")
-    (load(args.logo, 1) or logo).save(icons / "roqu-head-open.png")
+    # The menu button shows the logo (ladybird.png), and this, the second frame, while the menu is open.
+    icon(256, load(args.logo, 1) or logo).save(icons / "roqu-head-open.png")
     (ROOT / "Meta" / "CMake" / "freedesktop" / "org.ladybird.Ladybird.svg").write_text(svg(logo, background=background) + "\n")
 
     # macOS: the logo on a tile, except in the smallest sizes, where Apple's margins would leave it too small to make out.

@@ -11,7 +11,6 @@
 #include <UI/Qt/ChromeStyle.h>
 #include <UI/Qt/Icon.h>
 #include <UI/Qt/LadybirdButton.h>
-#include <UI/Qt/Theme.h>
 
 #include <QFocusEvent>
 #include <QKeyEvent>
@@ -23,12 +22,17 @@
 
 namespace Ladybird {
 
-// The tile is as large as the all-tabs button beside it.
-static constexpr QSize TILE_SIZE { 28, 26 };
+static constexpr int TILE_HEIGHT = 26;
 // NB: The button is as tall as the tab row it sits in on the strip.
 static constexpr int TILE_VERTICAL_MARGIN = 4;
-static constexpr QSizeF LOGOMARK_SIZE { 24, 24 };
+// The button is only the logo, the statue head on its pink tile, with no frame or chevron around it.
+static constexpr QSizeF LOGOMARK_SIZE { TILE_HEIGHT, TILE_HEIGHT };
 static constexpr qreal PRIVATE_GLYPH_SIZE = 20;
+
+static QSize tile_size()
+{
+    return LOGOMARK_SIZE.toSize();
+}
 
 // The private glyph is a domino mask with its eye holes cut out, drawn in a 16 px box scaled to its size.
 static void paint_private_glyph(QPainter& painter, QPointF center, QColor const& color)
@@ -73,19 +77,18 @@ LadybirdButton::LadybirdButton(WebView::IsPrivate is_private, QWidget* parent)
     setFocusPolicy(Qt::TabFocus);
     setPopupMode(QToolButton::InstantPopup);
     setFixedSize(sizeHint());
-
-    setAttribute(Qt::WA_Hover);
 }
 
 QSize LadybirdButton::sizeHint() const
 {
-    return TILE_SIZE + QSize(2 * LADYBIRD_BUTTON_FOCUS_RING_ROOM, 2 * TILE_VERTICAL_MARGIN);
+    auto tile = tile_size();
+    return { tile.width() + (2 * LADYBIRD_BUTTON_FOCUS_RING_ROOM), tile.height() + (2 * TILE_VERTICAL_MARGIN) };
 }
 
 QRect LadybirdButton::tile_rect() const
 {
-    auto top_left = QPoint((width() - TILE_SIZE.width()) / 2, (height() - TILE_SIZE.height()) / 2);
-    return { top_left + QPoint(0, m_tile_vertical_offset), TILE_SIZE };
+    auto tile = tile_size();
+    return { QPoint((width() - tile.width()) / 2, ((height() - tile.height()) / 2) + m_tile_vertical_offset), tile };
 }
 
 // NB: On the tab strip, the button sits on the same line as the tabs, a little below the middle of its own height.
@@ -104,26 +107,13 @@ void LadybirdButton::paintEvent(QPaintEvent*)
     // The button fades back in an inactive window.
     painter.setOpacity(ChromeStyle::window_activity(*this) == ChromeStyle::WindowActivity::Inactive ? 0.55 : 1.0);
 
-    // The tile fills in under the pointer and while the menu is open, as the buttons beside it do. A private window's
-    // chrome is dark in either appearance, so its fills are light, and it shows its glyph in place of the logomark.
-    auto is_private = m_is_private == WebView::IsPrivate::Yes;
+    // A private window shows its glyph in place of the logo.
     QRectF tile_rect { this->tile_rect() };
-    if (auto colors = ChromeStyle::control_frame_colors(*this); colors.has_value()) {
-        auto fill = colors->background;
-        if (is_private)
-            fill = QColor::fromRgbF(1, 1, 1, isDown() ? 0.16 : 0.12);
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(fill);
-        painter.drawRoundedRect(tile_rect, ChromeStyle::CONTROL_FRAME_RADIUS, ChromeStyle::CONTROL_FRAME_RADIUS);
-    }
-
-    if (is_private) {
-        paint_private_glyph(painter, tile_rect.center(), QColor(0xd8c8ff));
+    auto mark_center = tile_rect.center();
+    if (m_is_private == WebView::IsPrivate::Yes) {
+        paint_private_glyph(painter, mark_center, QColor(0xd8c8ff));
     } else {
-        // Roqu's statue head keeps its own colors, whatever the theme's logomark colors. It stands by itself, without
-        // the app icon's tile, and opens its mouth while the menu is open.
-        QRectF logomark_rect { QPointF(), LOGOMARK_SIZE };
-        logomark_rect.moveCenter(tile_rect.center());
+        // While the menu is open, the head looks surprised: big eyes and an open mouth.
         auto device_pixel_ratio = devicePixelRatioF();
         if (m_logo.isNull() || !qFuzzyCompare(m_logo.devicePixelRatio(), device_pixel_ratio)) {
             auto load = [&](char const* path) {
@@ -132,10 +122,10 @@ void LadybirdButton::paintEvent(QPaintEvent*)
                 pixmap.setDevicePixelRatio(device_pixel_ratio);
                 return pixmap;
             };
-            m_logo = load(":/Icons/roqu-head.png");
+            m_logo = load(":/Icons/ladybird.png");
             m_logo_open = load(":/Icons/roqu-head-open.png");
         }
-        painter.drawPixmap(logomark_rect.topLeft(), isDown() ? m_logo_open : m_logo);
+        painter.drawPixmap(tile_rect.topLeft(), isDown() ? m_logo_open : m_logo);
     }
 
     // Focus is ringed only when it came from the keyboard.
@@ -178,7 +168,8 @@ void LadybirdButton::show_menu()
 
     setDown(true);
     // The menu hangs from the tile's bottom left corner, a few points below it.
-    auto tile_bottom_left = QPoint((width() - TILE_SIZE.width()) / 2, (height() + TILE_SIZE.height()) / 2 + 4);
+    auto tile = tile_size();
+    auto tile_bottom_left = QPoint((width() - tile.width()) / 2, (height() + tile.height()) / 2 + 4);
     QPointer<LadybirdButton> button = this;
     menu->exec(mapToGlobal(tile_bottom_left));
     if (!button)

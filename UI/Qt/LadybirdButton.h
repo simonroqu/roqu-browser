@@ -14,8 +14,7 @@
 
 namespace Ladybird {
 
-// The Ladybird button opens the browser's menu. It shows the logomark in the theme's colors, on a fill that appears
-// under the pointer and while the menu is open.
+// The Ladybird button opens the browser's menu. It is only Roqu's logo, which looks surprised while the menu is open.
 class LadybirdButton final : public QToolButton {
 public:
     AK_ALLOC_WITH_KMALLOC;
