@@ -74,6 +74,8 @@ LadybirdButton::LadybirdButton(WebView::IsPrivate is_private, QWidget* parent)
     setAccessibleName(is_private == WebView::IsPrivate::Yes ? "Roqu Browser menu, private window" : "Roqu Browser menu");
     setToolTip(is_private == WebView::IsPrivate::Yes ? "Roqu Browser menu, private window" : "Roqu Browser menu");
     setFocusPolicy(Qt::TabFocus);
+    // With no frame or hover fill, the hand is what says the logo can be clicked.
+    setCursor(Qt::PointingHandCursor);
     setPopupMode(QToolButton::InstantPopup);
     setFixedSize(sizeHint());
 }
