@@ -1,5 +1,5 @@
 // Run: node Meta/personal/UserScripts/youtube-adskip.test.js Meta/personal/UserScripts/youtube-adskip.user.js
-// Offline check of the reload-after-block logic of youtube-adskip.user.js, with a stub page. No network.
+// Offline check of youtube-adskip.user.js with a stub page: the reload after a block, and that ads are left alone. No network.
 const fs = require('fs');
 const assert = require('assert');
 const source = fs.readFileSync(process.argv[2], 'utf8');
@@ -13,7 +13,10 @@ function page(href, { time = 0, blocked = false } = {}) {
     const main = { currentTime: time, play() {} };
     const enforcement = { tagName: 'YTD-ENFORCEMENT-MESSAGE-VIEW-MODEL', closest: () => null, remove() { removed.push('enforcement'); state.blocked = false; } };
     const state = { blocked, ad: null };
-    const player = { classList: { contains: () => false }, querySelector: selector => selector === 'video' ? state.ad : null };
+    const player = {
+        classList: { contains: () => false },
+        querySelector: selector => selector === 'video' ? state.ad : selector === '.ytp-skip-ad-button' ? state.skip : null,
+    };
     const document = {
         querySelector(selector) {
             if (selector === '.html5-main-video') return main;
@@ -24,9 +27,11 @@ function page(href, { time = 0, blocked = false } = {}) {
     };
     let tick;
     const location = { href, replace: url => replaced.push(url) };
+    const clicks = [];
+    const window = { ladybirdTrustedClick: element => clicks.push(element) };
     new Function('window', 'document', 'location', 'sessionStorage', 'setInterval', source)(
-        {}, document, location, sessionStorage, fn => { tick = fn; });
-    return { tick: () => tick(), replaced, removed, state, main, location };
+        window, document, location, sessionStorage, fn => { tick = fn; });
+    return { tick: () => tick(), replaced, removed, state, main, location, clicks };
 }
 
 // The video plays at 42 s, then YouTube blocks it: one reload, at 42 s.
@@ -57,30 +62,16 @@ p.state.blocked = true;
 p.tick();
 assert.deepStrictEqual(p.replaced, ['https://www.youtube.com/watch?v=two']);
 
-// After a block and its reload, an ad is not seeked (that is what YouTube blocks for), only muted, and the video is
-// heard again once the ad is over.
-p = page('https://www.youtube.com/watch?v=abc&t=42s');
-p.state.ad = { currentTime: 0.5, duration: 10, muted: false, paused: false, playbackRate: 1.25, play() {} };
-p.tick();
-assert.strictEqual(p.state.ad.currentTime, 0.5);
-assert.strictEqual(p.state.ad.muted, true);
-assert.strictEqual(p.state.ad.playbackRate, 16);
-// YouTube may set the rate back while the ad runs; it goes to 16 again, and what was before is still restored.
-p.state.ad.playbackRate = 1;
-p.tick();
-assert.strictEqual(p.state.ad.playbackRate, 16);
-const ad = p.state.ad;
-p.state.ad = null;
-p.tick();
-assert.strictEqual(ad.muted, false);
-assert.strictEqual(ad.playbackRate, 1.25);
-
-// Without a block before, an ad is seeked to its end as before.
-p = page('https://www.youtube.com/watch?v=fresh');
-p.state.ad = { currentTime: 0.5, duration: 10, muted: false, paused: false, playbackRate: 1, play() {} };
-p.tick();
-assert.strictEqual(p.state.ad.currentTime, 9.9);
-assert.strictEqual(p.state.ad.muted, false);
-assert.strictEqual(p.state.ad.playbackRate, 1);
+// An ad is never touched, as YouTube blocks the video for that; its skip button is clicked once it shows.
+for (const href of ['https://www.youtube.com/watch?v=abc&t=42s', 'https://www.youtube.com/watch?v=fresh']) {
+    p = page(href);
+    p.state.ad = { currentTime: 0.5, duration: 10, muted: false, paused: false, playbackRate: 1, play() { throw new Error('played'); } };
+    p.tick();
+    assert.deepStrictEqual([p.state.ad.currentTime, p.state.ad.muted, p.state.ad.playbackRate], [0.5, false, 1]);
+    assert.deepStrictEqual(p.clicks, []);
+    p.state.skip = { offsetParent: {} };
+    p.tick();
+    assert.deepStrictEqual(p.clicks, [p.state.skip]);
+}
 
 console.log('all adskip reload checks passed');
