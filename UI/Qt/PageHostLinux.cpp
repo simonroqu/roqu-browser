@@ -1576,7 +1576,13 @@ void PageHost::hide_page_surface()
     m_page_surface->hide();
     if (!m_page_surface_rect.isEmpty()) {
         m_page_surface_rect = {};
-        have_qt_paint_page();
+        // personal: Under the page surface Qt paints no page, so a window frame that Qt sends before the view repaints,
+        //     for a button or a field that changed at the same time, would show that empty area as the surface goes. So
+        //     the page is painted at once, and goes out with the frame that hides the surface.
+        if (m_shown_view && !m_shown_view->testAttribute(Qt::WA_WState_InPaintEvent))
+            m_shown_view->repaint();
+        else
+            have_qt_paint_page();
     }
 }
 
