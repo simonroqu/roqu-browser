@@ -26,8 +26,10 @@
         const reloads = JSON.parse(sessionStorage.getItem(RELOAD_KEY) ?? '{}');
         return Date.now() - (reloads[videoId()] ?? 0) < RELOAD_WINDOW_MS;
     };
-    // An ad the script muted, to hear the video again once it is over.
+    // An ad the script muted and sped up, to hear the video again at its own speed once the ad is over.
     let mutedAd = null;
+    // ponytail: as fast as Chrome plays at most. Ladybird would go up to 64, which no usual browser does.
+    const AD_PLAYBACK_RATE = 16;
     const reloadAfterBlock = () => {
         const url = new URL(location.href);
         const id = videoId();
@@ -57,7 +59,8 @@
         const player = document.querySelector('.html5-video-player.ad-showing');
         if (!player) {
             if (mutedAd) {
-                mutedAd.muted = false;
+                mutedAd.video.muted = mutedAd.muted;
+                mutedAd.video.playbackRate = mutedAd.playbackRate;
                 mutedAd = null;
             }
             const main = document.querySelector('.html5-main-video');
@@ -67,12 +70,13 @@
         }
         const video = player.querySelector('video');
         // YouTube can take the seek below for an ad blocker and block the video. After it did that once, the ads of
-        // the reloaded video play out muted, skipped as soon as they let.
+        // the reloaded video play out muted and 16 times as fast, skipped as soon as they let.
         if (video && wasReloadedAfterBlock()) {
-            if (!video.muted) {
-                video.muted = true;
-                mutedAd = video;
-            }
+            if (!mutedAd)
+                mutedAd = { video, muted: video.muted, playbackRate: video.playbackRate };
+            video.muted = true;
+            if (video.playbackRate !== AD_PLAYBACK_RATE)
+                video.playbackRate = AD_PLAYBACK_RATE;
         }
         // Seek to just before the end and let it play out: a seek straight to the end can leave it paused at the
         // last frame without "ended" (stuck at 0:06 / 0:06, play icon), so YouTube never moves on.
