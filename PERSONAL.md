@@ -25,11 +25,11 @@ Jedes Feature ist ein eigener Commit. Wird ein Feature später erweitert, kommen
 - **Test:** `Build/release/bin/TestLibWeb match_patterns`
 
 ### Schwebendes Adressfeld (wie Zen)
-- **Commits:** `88b2b24e`, `13e90901`, `c6ee2253`, `76f1f924`
+- **Commits:** `88b2b24e`, `13e90901`, `c6ee2253`, `76f1f924`, `f4a46094`
 - **Was:** Sobald man in die Adressleiste klickt (oder Ctrl+L), gleitet das Feld animiert von seinem Platz in die Mitte des Fensters (720 px breit, ¼ der Fensterhöhe von oben), Vorschläge direkt darunter. Der Rest des Fensters wird weich abgedunkelt, die aktuelle Seite bleibt im Hintergrund sichtbar. Escape, Enter oder Klick daneben: Feld gleitet zurück. Wechselt man in ein anderes Fenster, bleibt das Feld samt Eingabe stehen und man macht beim Zurückkommen dort weiter. Aussehen wie Zen: 14 px Innenabstand, Ecken mit 12 px Radius, Vorschläge 44 px hoch als „Titel — Adresse“, kein blauer Fokusrand.
 - **Dateien:** `UI/Qt/WindowToolbar.{cpp,h}` (`FieldBackdrop`, `move_field_panel`, `update_field_panel`), `UI/Qt/LocationEdit.{cpp,h}` (`focusOutEvent`: Fensterwechsel parkt die Bearbeitung), `UI/Qt/Autocomplete.cpp` (Zeilen).
 - **Einstellbar:** `FLOATING_FIELD_WIDTH`, `FLOATING_FIELD_TOP_FRACTION`, `FLOATING_FIELD_BACKDROP_ALPHA`, `FLOATING_FIELD_ANIMATION_DURATION_MS`, `FLOATING_FIELD_PADDING`, `FLOATING_FIELD_CORNER_RADIUS` oben in `WindowToolbar.cpp`; `ROW_HEIGHT` usw. oben in `Autocomplete.cpp`.
-- **Hintergrund:** Unter Linux liegt die Seite in einem eigenen Vulkan-Fenster über der UI. Solange die Abdunkelung sichtbar ist, zeichnet Qt die Seite selbst (`add_floating_surface`), sonst wäre das Feld unsichtbar.
+- **Hintergrund:** Unter Linux liegt die Seite in einem eigenen Vulkan-Fenster über der UI. Solange die Abdunkelung sichtbar ist, zeichnet Qt die Seite selbst (`add_floating_surface`), sonst wäre das Feld unsichtbar. Beim Umschalten malt Qt die Seite sofort (`hide_page_surface` in `UI/Qt/WebContentViewLinux.cpp`), sonst blitzte sie beim Klick auf „+“ manchmal ein Bild lang weiß auf.
 - **Grenzen:** Während das Feld offen ist, kann ein Video im Hintergrund etwas ruckeln.
 
 ### Meistbesuchte Seiten im Adressfeld
