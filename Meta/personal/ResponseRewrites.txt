@@ -1,0 +1,16 @@
+# Response rewrites for Roqu Browser: copy to ~/.config/Ladybird/Profiles/<profile>/ResponseRewrites.txt, restart.
+# One rule per line: <URL prefix> <from> <to>. "from" and "to" must be just as long.
+#
+# YouTube: the ads in the watch page's ytInitialPlayerResponse and in the player's data get names the player doesn't
+# know, as uBlock Origin does with "no_ads" (uAssets filters/quick-fixes.txt), but keeping each name's length.
+https://www.youtube.com/watch? "adPlacements" "noPlacements"
+https://www.youtube.com/watch? "playerAds" "noPlayAds"
+https://www.youtube.com/watch? "adSlots" "noSlots"
+https://www.youtube.com/youtubei/v1/player "adPlacements" "noPlacements"
+https://www.youtube.com/youtubei/v1/player "playerAds" "noPlayAds"
+https://www.youtube.com/youtubei/v1/player "adSlots" "noSlots"
+https://www.youtube.com/youtubei/v1/get_watch "adPlacements" "noPlacements"
+https://www.youtube.com/youtubei/v1/get_watch "playerAds" "noPlayAds"
+https://www.youtube.com/youtubei/v1/get_watch "adSlots" "noSlots"
+https://www.youtube.com/playlist?list= "adPlacements" "noPlacements"
+https://www.youtube.com/playlist?list= "adSlots" "noSlots"

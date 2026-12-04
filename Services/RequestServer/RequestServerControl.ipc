@@ -35,6 +35,9 @@ endpoint RequestServerControl
 
     set_proxy_configuration(HTTP::ProxyConfiguration proxy_configuration) =|
 
+    // personal: the profile's ResponseRewrites.txt, as text.
+    set_response_rewrites(ByteString rules) =|
+
     // Synchronous so the exception applies before the UI process reloads.
     trust_certificate(ByteString host, u16 port, ByteString fingerprint, Requests::CertificateError errors, ByteString error_details) => ()
 
