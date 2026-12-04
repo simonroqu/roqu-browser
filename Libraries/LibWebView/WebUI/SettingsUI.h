@@ -115,6 +115,8 @@ private:
     void update_content_blocker_lists(JsonValue const&);
     void set_content_blocker_enabled(JsonValue const&);
     void set_content_blocker_enabled_for_site(JsonValue const&);
+    void set_user_script_enabled(JsonValue const&);
+    void set_response_rewrites_enabled(JsonValue const&);
     void set_content_blocker_list_enabled(JsonValue const&);
     void add_custom_content_blocker_subscription(JsonValue const&);
     void remove_content_blocker_list(JsonValue const&);

@@ -15,11 +15,13 @@ const customFilters = document.querySelector("#custom-content-blocker-filters");
 const saveCustomFilters = document.querySelector("#save-custom-content-blocker-filters");
 const customFiltersStatus = document.querySelector("#custom-content-blocker-filters-status");
 const enableContentBlocking = document.querySelector("#enable-content-blocking");
+const roquBlocking = document.querySelector("#roqu-blocking");
 
 const maximumCustomFilterSize = 4 * 1024 * 1024;
 
 let updateTimer;
 let savedCustomFilters = "";
+let lastRoquSettings = {};
 
 function createListRow(list, removable = false) {
     const row = document.querySelector("#filter-list-row").content.firstElementChild.cloneNode(true);
@@ -54,6 +56,40 @@ function createListRow(list, removable = false) {
     return row;
 }
 
+// personal: a switch of Roqu's own blocking, in the look of a filter list's row.
+function createRoquRow(id, name, description, enabled, onChange) {
+    const row = document.querySelector("#filter-list-row").content.firstElementChild.cloneNode(true);
+    const toggle = row.querySelector("input");
+    toggle.id = id;
+    row.querySelector("label").htmlFor = id;
+    row.querySelector(".label").textContent = name;
+    row.querySelector(".description").textContent = description;
+    row.querySelector("button").remove();
+    toggle.checked = enabled;
+    toggle.addEventListener("change", () => onChange(toggle.checked));
+    return row;
+}
+
+function loadRoquBlocking(settings) {
+    const rows = [
+        createRoquRow(
+            "roqu-response-rewrites",
+            "Rewrite responses",
+            "Takes ads out of pages before they load, by the rules in ResponseRewrites.txt",
+            settings.contentBlockers.responseRewrites,
+            enabled => ladybird.sendMessage("setResponseRewritesEnabled", enabled)
+        ),
+    ];
+    for (const script of settings.userScripts ?? []) {
+        rows.push(
+            createRoquRow(`roqu-user-script-${script.fileName}`, script.name, `User script ${script.fileName}`, script.enabled, enabled =>
+                ladybird.sendMessage("setUserScriptEnabled", { fileName: script.fileName, enabled })
+            )
+        );
+    }
+    roquBlocking.replaceChildren(...rows);
+}
+
 function createDisabledSiteRow(site) {
     const row = document.createElement("div");
 
@@ -79,6 +115,12 @@ function createDisabledSiteRow(site) {
 }
 
 function loadSettings(settings) {
+    if (Object.hasOwn(settings, "contentBlockers") || Object.hasOwn(settings, "userScripts")) {
+        // A partial update may bring only one of the two; keep the other from before.
+        lastRoquSettings = { ...lastRoquSettings, ...settings };
+        if (lastRoquSettings.contentBlockers) loadRoquBlocking(lastRoquSettings);
+    }
+
     if (Object.hasOwn(settings, "contentBlockers")) {
         const contentBlockers = settings.contentBlockers;
         enableContentBlocking.checked = contentBlockers.enabled;

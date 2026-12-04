@@ -140,6 +140,8 @@ public:
     void trust_certificate(BrowsingSession&, BrowsingSession::CertificateException const&);
 
     void disk_cache_settings_changed();
+    // personal: switched on or off in the settings.
+    void response_rewrites_changed();
     void dns_settings_changed();
     // Tells each RequestServer whether to ask the Hub about requests that extensions may see.
     void web_request_interception_changed();
