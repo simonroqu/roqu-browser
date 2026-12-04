@@ -15,71 +15,8 @@
     // answers without one: a token in the client's user agent picks how (CHANNEL screen, or one of two "params"), and
     // the request is edited accordingly as it is serialized. Each try that fails moves on to the next.
 
-    // set: ytInitialPlayerResponse.{playerAds,adPlacements,adSlots} and playerResponse.adPlacements read as undefined.
-    const setUndefined = (root, path) => {
-        const [first, ...rest] = path;
-        let value = root[first];
-        Object.defineProperty(root, first, {
-            configurable: true,
-            get: () => value,
-            set: newValue => {
-                value = newValue;
-                if (value && typeof value === 'object')
-                    for (const key of rest)
-                        Object.defineProperty(value, key, { configurable: true, get: () => undefined, set: () => {} });
-            },
-        });
-        if (value !== undefined)
-            root[first] = value;
-    };
-    setUndefined(window, ['ytInitialPlayerResponse', 'playerAds', 'adPlacements', 'adSlots']);
-    setUndefined(window, ['playerResponse', 'adPlacements']);
-
-    // trusted-rpfr: in the player's fetched data, "adPlacements" and "adSlots" become "no_ads".
-    window.fetch = new Proxy(window.fetch, {
-        apply: async (target, self, args) => {
-            const response = await Reflect.apply(target, self, args);
-            const url = typeof args[0] === 'string' ? args[0] : args[0]?.url ?? '';
-            if (!/player\?|\/get_watch\?/.test(url))
-                return response;
-            const text = (await response.clone().text()).replaceAll('"adPlacements"', '"no_ads"').replaceAll('"adSlots"', '"no_ads"');
-            const edited = new Response(text, { status: response.status, statusText: response.statusText, headers: response.headers });
-            // A new response knows nothing of the request it answers, which a page could check.
-            Object.defineProperties(edited, {
-                ok: { value: response.ok },
-                redirected: { value: response.redirected },
-                type: { value: response.type },
-                url: { value: response.url },
-            });
-            return edited;
-        },
-    });
-    // trusted-prevent-dom-bypass: a frame appended to the page doesn't hand out an untouched fetch or Request.
-    window.Node.prototype.appendChild = new Proxy(window.Node.prototype.appendChild, {
-        apply: (target, self, args) => {
-            const result = Reflect.apply(target, self, args);
-            const frameWindow = args[0]?.contentWindow;
-            if (frameWindow) {
-                try {
-                    frameWindow.fetch = window.fetch;
-                    frameWindow.Request = window.Request;
-                } catch {}
-            }
-            return result;
-        },
-    });
-
-    // rmnt, script, 'window,"fetch"': YouTube's inline script that holds on to fetch (and so sees ours) is emptied
-    // before it runs. characterData too: the parser can add a script's text in pieces.
-    new MutationObserver(records => {
-        for (const record of records) {
-            for (const node of record.type === 'characterData' ? [record.target] : record.addedNodes) {
-                const script = node.nodeName === 'SCRIPT' ? node : node.parentNode?.nodeName === 'SCRIPT' ? node.parentNode : null;
-                if (script && !script.src && script.text.includes('window,"fetch"'))
-                    script.textContent = '';
-            }
-        }
-    }).observe(document, { childList: true, characterData: true, subtree: true });
+    // The ads themselves are taken out of the watch page and the player's data by the browser, before the page sees
+    // them (ResponseRewrites.txt, in place of uBO's set/trusted-rpfr/rmnt rules), so the page finds no changed fetch.
 
     // trusted-edit-inbound-object, JSON.stringify: the player's requests, edited by the token in the user agent.
     const RELOAD_TOKENS = /channel|oaeb|eafg|yaf4/;
