@@ -3236,8 +3236,9 @@ void TabBar::update_tab_button_geometry()
             did_update_button = true;
         }
 
-        auto should_be_visible = index != dragged_index
-            && (!is_close_button || (index == m_hovered_tab_index && !m_tab_widget->can_expand_vertical_tabs_on_hover()));
+        // personal: The collapsed sidebar shows no close button, which was too easy to hit by accident there; a
+        // middle click closes the tab, and the expanded sidebar has its close buttons back.
+        auto should_be_visible = index != dragged_index && !is_close_button;
         if (button->isVisible() != should_be_visible) {
             button->setVisible(should_be_visible);
             did_update_button = true;
