@@ -382,6 +382,13 @@ void RequestServerManager::disk_cache_settings_changed()
     evict_least_recently_used_cache_entries_if_needed();
 }
 
+void RequestServerManager::response_rewrites_changed()
+{
+    auto rules = Application::response_rewrite_rules();
+    for (auto& instance : m_instances)
+        instance->control_client().async_set_response_rewrites(rules);
+}
+
 void RequestServerManager::dns_settings_changed()
 {
     for (auto& instance : m_instances)

@@ -107,6 +107,8 @@ static constexpr auto CONTENT_BLOCKER_IDENTIFIER_KEY = "identifier"sv;
 static constexpr auto CONTENT_BLOCKER_URL_KEY = "url"sv;
 static constexpr auto CONTENT_BLOCKER_NAME_KEY = "name"sv;
 static constexpr auto CONTENT_BLOCKER_ENABLED_KEY = "enabled"sv;
+static constexpr auto DISABLED_USER_SCRIPTS_KEY = "disabledUserScripts"sv;
+static constexpr auto RESPONSE_REWRITES_KEY = "responseRewrites"sv;
 
 static constexpr auto DNS_SETTINGS_KEY = "dnsSettings"sv;
 
@@ -615,6 +617,15 @@ void Settings::load_from_json(JsonValue const& json_value)
 
         if (auto filters = content_blockers->get_string(CONTENT_BLOCKER_CUSTOM_FILTERS_KEY); filters.has_value())
             m_custom_content_blocker_filters = *filters;
+
+        if (auto scripts = content_blockers->get_array(DISABLED_USER_SCRIPTS_KEY); scripts.has_value()) {
+            scripts->for_each([&](JsonValue const& entry) {
+                if (entry.is_string())
+                    m_disabled_user_scripts.set(entry.as_string());
+            });
+        }
+        if (auto response_rewrites = content_blockers->get_bool(RESPONSE_REWRITES_KEY); response_rewrites.has_value())
+            m_response_rewrites_enabled = *response_rewrites;
     }
 
     if (auto dns_settings = json.get(DNS_SETTINGS_KEY); dns_settings.has_value())
@@ -1005,6 +1016,11 @@ JsonValue Settings::serialize_json() const
     content_blockers.set(CONTENT_BLOCKER_CUSTOM_SUBSCRIPTIONS_KEY, move(custom_content_blocker_subscriptions));
     content_blockers.set(CONTENT_BLOCKER_LOCAL_LISTS_KEY, move(local_content_blocker_lists));
     content_blockers.set(CONTENT_BLOCKER_CUSTOM_FILTERS_KEY, m_custom_content_blocker_filters);
+    JsonArray disabled_user_scripts;
+    for (auto const& file_name : m_disabled_user_scripts)
+        disabled_user_scripts.must_append(file_name);
+    content_blockers.set(DISABLED_USER_SCRIPTS_KEY, move(disabled_user_scripts));
+    content_blockers.set(RESPONSE_REWRITES_KEY, m_response_rewrites_enabled);
     settings.set(CONTENT_BLOCKERS_KEY, move(content_blockers));
 
     // dnsSettings :: ({ mode: "system" } | { mode: "custom", server: string, port: u16, type: "udp" | "tls", forciblyEnabled: bool, dnssec: bool })
@@ -1678,6 +1694,21 @@ void Settings::set_content_blocker_enabled(bool enabled)
     persist_settings();
     for (auto& observer : m_observers)
         observer.content_blocker_settings_changed();
+}
+
+void Settings::set_user_script_enabled(String file_name, bool enabled)
+{
+    auto changed = enabled ? m_disabled_user_scripts.remove(file_name) : m_disabled_user_scripts.set(move(file_name)) == HashSetResult::InsertedNewEntry;
+    if (changed)
+        persist_settings();
+}
+
+void Settings::set_response_rewrites_enabled(bool enabled)
+{
+    if (m_response_rewrites_enabled == enabled)
+        return;
+    m_response_rewrites_enabled = enabled;
+    persist_settings();
 }
 
 void Settings::set_content_blocker_list_enabled(StringView identifier, bool enabled)

@@ -20,6 +20,7 @@
 #include <LibWebView/CrashReportStore.h>
 #include <LibWebView/DefaultBrowser.h>
 #include <LibWebView/PermissionManager.h>
+#include <LibWebView/RequestServerManager.h>
 #include <LibWebView/SearchEngine.h>
 #include <LibWebView/WebContentClient.h>
 #include <LibWebView/WebUI/SettingsUI.h>
@@ -110,6 +111,12 @@ void SettingsUI::register_interfaces()
     });
     register_interface("setContentBlockerListEnabled"sv, [this](auto const& data) {
         set_content_blocker_list_enabled(data);
+    });
+    register_interface("setUserScriptEnabled"sv, [this](auto const& data) {
+        set_user_script_enabled(data);
+    });
+    register_interface("setResponseRewritesEnabled"sv, [this](auto const& data) {
+        set_response_rewrites_enabled(data);
     });
     register_interface("setFilterListUpdatesEnabled"sv, [this](auto const& data) {
         set_filter_list_updates_enabled(data);
@@ -253,6 +260,17 @@ JsonObject SettingsUI::serialize_settings() const
 
     settings.set("defaultNewTabPageURL"sv, Settings::default_new_tab_page_url().serialize());
     settings.set("saveFailed"sv, Application::settings().last_save_failed());
+
+    // personal: Roqu's own blocking scripts, each with its switch.
+    JsonArray user_scripts;
+    for (auto const& script : Application::user_script_files()) {
+        JsonObject entry;
+        entry.set("fileName"sv, script.file_name);
+        entry.set("name"sv, script.name);
+        entry.set("enabled"sv, Application::settings().user_script_enabled(script.file_name));
+        user_scripts.must_append(move(entry));
+    }
+    settings.set("userScripts"sv, move(user_scripts));
 
     switch (Application::the().default_browser().status()) {
     case DefaultBrowserStatus::Unknown:
@@ -867,6 +885,30 @@ void SettingsUI::set_content_blocker_enabled(JsonValue const& enabled)
                 Application::the().download_content_blocker_list_if_needed({}, list.identifier);
         }
     }
+}
+
+void SettingsUI::set_user_script_enabled(JsonValue const& value)
+{
+    if (!value.is_object())
+        return;
+    auto file_name = value.as_object().get_string("fileName"sv);
+    auto enabled = value.as_object().get_bool("enabled"sv);
+    if (!file_name.has_value() || !enabled.has_value())
+        return;
+
+    Application::settings().set_user_script_enabled(*file_name, *enabled);
+    Application::the().user_script_settings_changed();
+    broadcast_settings_change();
+}
+
+void SettingsUI::set_response_rewrites_enabled(JsonValue const& enabled)
+{
+    if (!enabled.is_bool())
+        return;
+
+    Application::settings().set_response_rewrites_enabled(enabled.as_bool());
+    Application::request_server_manager().response_rewrites_changed();
+    broadcast_settings_change();
 }
 
 void SettingsUI::set_content_blocker_enabled_for_site(JsonValue const& value)
