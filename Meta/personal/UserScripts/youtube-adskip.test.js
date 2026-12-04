@@ -126,6 +126,25 @@ function page(href, { player = null } = {}) {
     p.observers.at(-1)();
     assert.deepStrictEqual(loads.at(-1), ['xyz', 0]);
 
+    // The newer block (status ERROR, enforcement screen, no duration, no videoDetails): the same reloads, one per blocked
+    // response, the video id from the URL.
+    loads.length = 0;
+    const enforcement = () => ({ playabilityStatus: { status: 'ERROR', errorScreen: { enforcementMessageViewModel: {} } } });
+    let current = enforcement();
+    const errorPlayer = { ...player, getPlayerResponse: () => current, getProgressState: () => ({ duration: 0, loaded: 0, current: 0 }) };
+    p = page('https://www.youtube.com/watch?v=abc&t=7', { player: errorPlayer });
+    p.window.ytcfg = { data_: { INNERTUBE_CONTEXT: { client: { userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Ladybird' } } } };
+    p.runTimeouts();
+    p.observers.at(-1)();
+    assert.deepStrictEqual(loads, [['abc', 7]]);
+    assert.strictEqual(p.window.ytcfg.data_.INNERTUBE_CONTEXT.client.userAgent, 'Mozilla/5.0 (X11; Linux x86_64; oaeb) Ladybird');
+    for (let i = 0; i < 4; ++i) {
+        current = enforcement();
+        p.observers.at(-1)();
+    }
+    assert.strictEqual(loads.length, 3);
+    assert.strictEqual(p.window.ytcfg.data_.INNERTUBE_CONTEXT.client.userAgent, 'Mozilla/5.0 (X11; Linux x86_64) Ladybird');
+
     // A premium account is left alone.
     p = page('https://www.youtube.com/watch?v=abc', { player });
     p.window.ytInitialData = { topbar: { desktopTopbarRenderer: { logo: { topbarLogoRenderer: { iconImage: { iconType: 'YOUTUBE_PREMIUM_LOGO' } } } } } };
