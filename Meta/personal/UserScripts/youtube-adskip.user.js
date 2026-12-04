@@ -146,6 +146,7 @@
         let remaining = tokens;
         // personal: the video the tries were for, so that each video gets its own.
         let triedVideo = null;
+        let handledBlock = null;
         const setToken = token => {
             if (token) {
                 const browser = userAgent?.match?.(/Mozilla\/5\.0 \([^)]+/)?.[0];
@@ -177,6 +178,28 @@
             const check = () => {
                 const { player, response, stats, progress, buffer } = playerState();
                 if (player && (location.href.includes("/watch?") || location.href.includes("/embed/"))) {
+                    // personal: since 2026-12-04 YouTube also blocks with status ERROR and an enforcement error screen,
+                    // which uBO doesn't catch yet. Such a response has no duration, so this comes before uBO's progress
+                    // check. Same reload with the next token; each blocked response only once, since the observer runs
+                    // again on every change of the page while the player still holds it.
+                    if (response?.playabilityStatus?.errorScreen?.enforcementMessageViewModel) {
+                        if (response === handledBlock)
+                            return;
+                        handledBlock = response;
+                        const params = new URLSearchParams(location.search);
+                        const videoId = response.videoDetails?.videoId ?? params.get("v") ?? location.pathname.split("/").pop();
+                        if (videoId !== triedVideo) {
+                            triedVideo = videoId;
+                            remaining = tokens;
+                        }
+                        if (remaining.length === 0)
+                            return;
+                        remaining = remaining.slice(1);
+                        remaining.length > 0 ? setToken(remaining[0]) : setToken("");
+                        stalled = false;
+                        player.loadVideoById(videoId, parseInt(params.get("t"), 10) || 0);
+                        return;
+                    }
                     if (progress && progress.duration > 0 && (progress.loaded < progress.duration || progress.duration - progress.current > 1) || response?.videoDetails?.isLive) {
                         if (stats && !stats?.debug_info?.startsWith?.("SSAP, AD")) {
                             const params = new URLSearchParams(location.search);
