@@ -50,6 +50,7 @@ use crate::ipc_types::{
     request_client, request_server_control_client,
 };
 use crate::pipe::{self, PipeEnd, Received, UnwatchedPipeEnd};
+use crate::response_rewrites::ResponseRewriter;
 use crate::server::{Server, Transfer};
 use crate::tls;
 use crate::wire_log::{self, LifecycleEvent, WireStats};
@@ -445,6 +446,9 @@ pub struct Request {
 
     /// Statistics for wire-activity logging, if that is enabled.
     wire_stats: Option<Box<WireStats>>,
+
+    /// personal: rewrites the body of a fetch with rules for its URL, fresh for every try.
+    response_rewriter: Option<ResponseRewriter>,
 }
 
 pub use crate::ipc_types::RequestServer_RequestType as RequestType;
@@ -718,6 +722,17 @@ unsafe extern "C" fn on_data_received(buffer: *mut c_char, size: usize, count: u
     }
 
     request.transfer_headers_to_client_if_needed();
+
+    // personal: never cached (see handle_initial_state).
+    let rewritten;
+    let bytes = match &mut request.response_rewriter {
+        Some(rewriter) => {
+            rewritten = rewriter.feed(bytes);
+            &rewritten[..]
+        }
+        None => bytes,
+    };
+
     request.write_to_disk_cache(bytes);
 
     if request.kind == RequestType::BackgroundRevalidation {
@@ -862,6 +877,7 @@ impl Request {
                 response_body_state: ResponseBodyState::Arriving,
                 response_body_prefix_reads: Vec::new(),
                 wire_stats: WireStats::create_if_enabled(),
+                response_rewriter: None,
             })
         })
     }
@@ -1679,6 +1695,20 @@ impl Request {
             self.transfer_headers_to_client_if_needed();
         }
 
+        // personal: the end of a rewritten body, held back in case a match went on in the next chunk.
+        let mut result_code = result_code;
+        if result_code == CURLE_OK
+            && let Some(rewriter) = self.response_rewriter.take()
+        {
+            const CURLE_WRITE_ERROR: c_int = 23;
+            let rest = rewriter.finish();
+            self.keep_response_body_prefix(&rest);
+            self.response_buffer.write(&rest);
+            if self.write_queued_bytes_without_blocking().is_err() {
+                result_code = CURLE_WRITE_ERROR;
+            }
+        }
+
         self.curl_result_code = Some(result_code);
 
         if self.response_buffer.is_empty() {
@@ -1974,6 +2004,14 @@ impl Request {
         {
             self.transition_to_state(State::ServeSubstitution);
             return;
+        }
+
+        // personal: a response with rewrite rules is neither read from the cache nor stored there, so that switching
+        // the rewrites on or off (or editing them) applies at once.
+        if self.kind == RequestType::Fetch
+            && ResponseRewriter::for_url(&self.server.response_rewrites.borrow(), self.url.as_str()).is_some()
+        {
+            self.cache_mode = CacheMode::NoStore;
         }
 
         if self.cache_mode == CacheMode::NoStore {
@@ -2606,6 +2644,13 @@ impl Request {
         if REQUESTSERVER_DEBUG {
             ak::dbgln!("RequestServer: DNS lookup successful");
         }
+
+        // personal: new for every try, since a retry fetches the body again.
+        self.response_rewriter = if self.kind == RequestType::Fetch {
+            ResponseRewriter::for_url(&self.server.response_rewrites.borrow(), self.url.as_str())
+        } else {
+            None
+        };
 
         if !self.create_easy_handle() {
             return;
