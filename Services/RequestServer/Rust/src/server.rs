@@ -51,6 +51,7 @@ use crate::request::{
 };
 use crate::resource_substitution::ResourceSubstitutionMap;
 use crate::response_body_filter::{FilterFailure, OriginalBodyCopyBudget};
+use crate::response_rewrites::{ResponseRewrite, parse_response_rewrites};
 use crate::stats_log::{self, StatsLog};
 use crate::websocket::{CookieContext, WebSocket};
 use crate::websocket_web_request::{WebSocketWebRequest, WebSocketWebRequestStep};
@@ -221,6 +222,8 @@ pub struct Server {
     next_response_storage_request_id: Cell<u64>,
 
     pub proxy_configuration: RefCell<ProxyConfiguration>,
+    /// personal: the profile's ResponseRewrites.txt, parsed.
+    pub response_rewrites: RefCell<Vec<ResponseRewrite>>,
     /// The CURLOPT_RESOLVE entry of each proxy that is given by name, keyed by host and port.
     proxy_resolve_entries: RefCell<HashMap<String, String>>,
     /// Resolves the names of proxies with the system resolver.
@@ -831,6 +834,9 @@ impl Server {
                         server: ByteString(server.unwrap_or_default().into_bytes()),
                     });
                 });
+            }
+            Message::SetResponseRewrites(message) => {
+                *self.response_rewrites.borrow_mut() = parse_response_rewrites(&message.rules.0);
             }
             Message::SetUseSystemDns(_) => {
                 self.dns_settings.borrow_mut().server_hostname = None;
@@ -2083,6 +2089,7 @@ pub async fn run(control: Transport, options: Options) {
         response_body_filters: RefCell::default(),
         next_response_storage_request_id: Cell::new(0),
         proxy_configuration: RefCell::default(),
+        response_rewrites: RefCell::default(),
         proxy_resolve_entries: RefCell::default(),
         system_resolver: RefCell::default(),
         alternative_services: RefCell::default(),

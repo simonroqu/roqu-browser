@@ -11,6 +11,7 @@
 #include <AK/LexicalPath.h>
 #include <AK/NeverDestroyed.h>
 #include <AK/ScopeGuard.h>
+#include <AK/LexicalPath.h>
 #include <AK/StringBuilder.h>
 #include <AudioServer/SandboxPolicy.h>
 #include <CameraServer/SandboxPolicy.h>
@@ -740,6 +741,11 @@ ErrorOr<NonnullRefPtr<Requests::RequestControlClient>> launch_request_server_pro
     auto observed_events = ExtensionWebRequests::observed_events(is_private);
     client->async_set_web_request_interception(observed_events.before_request, observed_events.before_send_headers, observed_events.headers_received, observed_events.finished, observed_events.request_body_url_patterns);
     client->async_set_proxy_configuration(request_server_options.proxy_configuration);
+    // personal: ponytail: read for every new network process; restart the browser to pick up edits.
+    if (auto file = Core::File::open(LexicalPath::join(Application::profile().paths().config, "ResponseRewrites.txt"sv).string(), Core::File::OpenMode::Read); !file.is_error()) {
+        if (auto rules = file.value()->read_until_eof(); !rules.is_error())
+            client->async_set_response_rewrites(ByteString { rules.value().bytes() });
+    }
     if (!Application::settings().dns_settings().has<SystemDNS>())
         apply_dns_settings(*client);
 

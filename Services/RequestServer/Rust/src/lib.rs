@@ -33,6 +33,7 @@ mod pipe;
 mod request;
 mod resource_substitution;
 mod response_body_filter;
+mod response_rewrites;
 mod server;
 mod socket;
 mod stats_log;
