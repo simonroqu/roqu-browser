@@ -62,9 +62,10 @@ Changes to this list are their own commits and are not listed here.
 - **Limits:** The All Tabs button is missing from the strip (no room). Without the bar, the address field doesn't slide back, it disappears. If the window isn't active on Ctrl+L, the field stays in the middle until the next edit ends.
 
 ### Skipping YouTube ads
-- **Commits:** `f4182c22`, `c4ba380c`, `bc0a6ebc`, `0894d8b4`, `d08455b7`, `d75f9f5a`, `265178cf`, `5d08f3c4`, `4bae49de`, `698274e9`, `2c886178`, `df1c941a`, `8f0f739e`, `517f924e`, `0ac08672`
+- **Commits:** `f4182c22`, `c4ba380c`, `bc0a6ebc`, `0894d8b4`, `d08455b7`, `d75f9f5a`, `265178cf`, `5d08f3c4`, `4bae49de`, `698274e9`, `2c886178`, `df1c941a`, `8f0f739e`, `517f924e`, `0ac08672`, `dacb8381`
 - **Needs:** User scripts (with real click).
 - **What:** User script `Meta/personal/UserScripts/youtube-adskip.user.js` with uBlock Origin's current YouTube rules (uAssets `quick-fixes.txt`/`filters.txt`, as of 2026-12-03), ported as code, because Ladybird can't run uBO scriptlets:
+  - YouTube's inline script that holds on to `window.fetch` (and would see the changed one) is emptied before it runs (uBO's `rmnt`; a MutationObserver, which runs before each inline script in Ladybird's parser too).
   - Ads out: initial data (`ytInitialPlayerResponse.adPlacements` etc. → `undefined`), player data loaded via `fetch` (`"adPlacements"`/`"adSlots"` → `"no_ads"`); frames get the modified `fetch`.
   - If YouTube blocks anyway (`UNPLAYABLE`, ad blocker notice) or the player hangs: reload the video **in the player** (`loadVideoById`), with a marker in the user agent (`oaeb`, `eafg`, on a hang `channel`) by which the request to YouTube's player API is adjusted when serialized (`clientScreen: CHANNEL` or `params`, referer `#reloadxhr`). If that doesn't work, the next marker. YouTube's `onAbnormalityDetected` callbacks don't run, the block's 17 s wait takes 17 ms, ads in the video stream (SSAP) are skipped. Premium accounts are left alone.
   - Own deviations: after the last marker it stops (uBO then reloads on every page change, which would mean endless requests), and each video gets its own attempts.
