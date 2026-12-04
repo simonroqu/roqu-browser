@@ -69,6 +69,18 @@
         },
     });
 
+    // rmnt, script, 'window,"fetch"': YouTube's inline script that holds on to fetch (and so sees ours) is emptied
+    // before it runs. characterData too: the parser can add a script's text in pieces.
+    new MutationObserver(records => {
+        for (const record of records) {
+            for (const node of record.type === 'characterData' ? [record.target] : record.addedNodes) {
+                const script = node.nodeName === 'SCRIPT' ? node : node.parentNode?.nodeName === 'SCRIPT' ? node.parentNode : null;
+                if (script && !script.src && script.text.includes('window,"fetch"'))
+                    script.textContent = '';
+            }
+        }
+    }).observe(document, { childList: true, characterData: true, subtree: true });
+
     // trusted-edit-inbound-object, JSON.stringify: the player's requests, edited by the token in the user agent.
     const RELOAD_TOKENS = /channel|oaeb|eafg|yaf4/;
     const editRequest = request => {
