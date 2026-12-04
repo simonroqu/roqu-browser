@@ -68,30 +68,18 @@ function page(href, { player = null } = {}) {
     const comment = { createCommentParams: 'x', context: { client: { userAgent: 'Mozilla/5.0 (X11; Linux; oaeb) Ladybird' } } };
     assert.strictEqual(JSON.parse(p.window.JSON.stringify(comment)).context.client.userAgent, 'Mozilla/5.0 (X11; Linux) Ladybird');
 
-    // The first page's player data has no ads, the rest of it stays.
-    p.window.ytInitialPlayerResponse = { videoDetails: { videoId: 'abc' }, adPlacements: [1], playerAds: [2], adSlots: [3] };
-    assert.deepStrictEqual(JSON.parse(JSON.stringify(p.window.ytInitialPlayerResponse)), { videoDetails: { videoId: 'abc' } });
-    assert.strictEqual(p.window.ytInitialPlayerResponse.adPlacements, undefined);
-
-    // Fetched player data names its ads "no_ads", other fetches stay as they are.
-    p.window.fetchAnswer = () => new Response('{"adPlacements":[1],"adSlots":[2]}', { status: 200 });
-    assert.strictEqual(await (await p.window.fetch('https://www.youtube.com/youtubei/v1/player?prettyPrint=false')).text(), '{"no_ads":[1],"no_ads":[2]}');
-    assert.strictEqual(await (await p.window.fetch('https://www.youtube.com/youtubei/v1/next?x')).text(), '{"adPlacements":[1],"adSlots":[2]}');
+    // The page's fetch, initial data and nodes are left alone: the browser takes the ads out (ResponseRewrites.txt).
+    const pristine = page('https://www.youtube.com/watch?v=abc');
+    assert(pristine.window.fetch.toString().includes('fetchAnswer'));
+    assert.strictEqual(pristine.observers.length, 0);
+    pristine.window.ytInitialPlayerResponse = { adPlacements: [1] };
+    assert.deepStrictEqual(pristine.window.ytInitialPlayerResponse.adPlacements, [1]);
 
     // The block's 17 s wait with a native callback takes 17 ms; other timers keep their time.
     const before = p.timeouts.length;
     p.window.setTimeout(Math.max, 17000);
     p.window.setTimeout(() => {}, 17000);
     assert.deepStrictEqual(p.timeouts.slice(before).map(([, ms]) => ms), [17, 17000]);
-
-    // An inline script holding on to window.fetch is emptied before it runs, also when its text comes in pieces.
-    const script = text => ({ nodeName: 'SCRIPT', src: '', text, set textContent(value) { this.text = value; } });
-    const fetchHolder = script('a(window,"fetch")');
-    const other = script('ytcfg.set({})');
-    p.observers[0]([{ type: 'childList', addedNodes: [fetchHolder, other] }]);
-    const late = script('a(window,"fetch")');
-    p.observers[0]([{ type: 'characterData', target: { nodeName: '#text', parentNode: late } }]);
-    assert.deepStrictEqual([fetchHolder.text, other.text, late.text], ['', 'ytcfg.set({})', '']);
 
     // Blocked for an ad blocker: the video is loaded again in the player, with the next token in the user agent.
     const loads = [];
