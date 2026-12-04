@@ -18,6 +18,9 @@ function page(href, { player = null } = {}) {
         getElementById: id => id === 'movie_player' ? player : null,
         querySelector(selector) {
             if (selector === '.html5-video-player.ad-showing') return state.ad ? adPlayer : null;
+            if (selector === 'ytd-watch-flexy[player-unavailable]') return state.unavailable;
+            if (selector === '.html5-main-video') return state.video;
+            if (selector === 'ytd-watch-flexy yt-playability-error-supported-renderers') return state.errorScreen;
             return null;
         },
     };
@@ -144,6 +147,24 @@ function page(href, { player = null } = {}) {
     }
     assert.strictEqual(loads.length, 3);
     assert.strictEqual(p.window.ytcfg.data_.INNERTUBE_CONTEXT.client.userAgent, 'Mozilla/5.0 (X11; Linux x86_64) Ladybird');
+
+    // A page that kept the player hidden after a block shows it again once the video plays, not before.
+    const flexy = { attributes: new Set(['player-unavailable']), removeAttribute(name) { this.attributes.delete(name); } };
+    p.state.unavailable = flexy;
+    p.state.video = { paused: true, readyState: 4 };
+    p.tick();
+    assert(flexy.attributes.has('player-unavailable'));
+    p.state.video.paused = false;
+    p.tick();
+    assert(!flexy.attributes.has('player-unavailable'));
+    // Its error screen is hidden while the video is playable, and back with its own display once it isn't.
+    p.state.errorScreen = { style: { display: 'block' } };
+    current = { playabilityStatus: { status: 'OK' } };
+    p.tick();
+    assert.strictEqual(p.state.errorScreen.style.display, 'none');
+    current = enforcement();
+    p.tick();
+    assert.strictEqual(p.state.errorScreen.style.display, 'block');
 
     // A premium account is left alone.
     p = page('https://www.youtube.com/watch?v=abc', { player });
