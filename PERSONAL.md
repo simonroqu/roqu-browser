@@ -62,13 +62,14 @@ Changes to this list are their own commits and are not listed here.
 - **Limits:** The All Tabs button is missing from the strip (no room). Without the bar, the address field doesn't slide back, it disappears. If the window isn't active on Ctrl+L, the field stays in the middle until the next edit ends.
 
 ### Skipping YouTube ads
-- **Commits:** `f4182c22`, `c4ba380c`, `bc0a6ebc`, `0894d8b4`, `d08455b7`, `d75f9f5a`, `265178cf`, `5d08f3c4`, `4bae49de`, `698274e9`, `2c886178`, `df1c941a`, `8f0f739e`, `517f924e`, `0ac08672`, `dacb8381`, `11076577`
+- **Commits:** `f4182c22`, `c4ba380c`, `bc0a6ebc`, `0894d8b4`, `d08455b7`, `d75f9f5a`, `265178cf`, `5d08f3c4`, `4bae49de`, `698274e9`, `2c886178`, `df1c941a`, `8f0f739e`, `517f924e`, `0ac08672`, `dacb8381`, `11076577`, `b5ffb48e`
 - **Needs:** User scripts (with real click).
 - **What:** User script `Meta/personal/UserScripts/youtube-adskip.user.js` with uBlock Origin's current YouTube rules (uAssets `quick-fixes.txt`/`filters.txt`, as of 2026-12-03), ported as code, because Ladybird can't run uBO scriptlets:
   - YouTube's inline script that holds on to `window.fetch` (and would see the changed one) is emptied before it runs (uBO's `rmnt`; a MutationObserver, which runs before each inline script in Ladybird's parser too).
   - Ads out: initial data (`ytInitialPlayerResponse.adPlacements` etc. → `undefined`), player data loaded via `fetch` (`"adPlacements"`/`"adSlots"` → `"no_ads"`); frames get the modified `fetch`.
   - If YouTube blocks anyway (`UNPLAYABLE`, ad blocker notice) or the player hangs: reload the video **in the player** (`loadVideoById`), with a marker in the user agent (`oaeb`, `eafg`, on a hang `channel`) by which the request to YouTube's player API is adjusted when serialized (`clientScreen: CHANNEL` or `params`, referer `#reloadxhr`). If that doesn't work, the next marker. YouTube's `onAbnormalityDetected` callbacks don't run, the block's 17 s wait takes 17 ms, ads in the video stream (SSAP) are skipped. Premium accounts are left alone.
   - Since 2026-12-04 YouTube also blocks with status `ERROR` and an `enforcementMessageViewModel` error screen (no duration, uBO doesn't catch it yet): handled the same way, once per blocked response.
+  - After such a reload the video plays, but the page keeps the player hidden (`ytd-watch-flexy[player-unavailable]`, error screen on top: sound, no picture). Once the video plays, the attribute goes; the error screen is hidden while the player's status is `OK` and gets its display back otherwise.
   - Own deviations: after the last marker it stops (uBO then reloads on every page change, which would mean endless requests), and each video gets its own attempts.
   - Our own part: ads that come anyway are only skipped by a real click on "Skip" (YouTube blocks when the ad video is seeked, sped up or muted); "Play" when an ad hangs; Premium/block popups are removed.
 - **License:** uAssets is GPL-3.0, so the script and its test are under GPL-3.0-or-later (SPDX header in the file); the rest of the repo stays BSD-2.
