@@ -81,6 +81,15 @@ function page(href, { player = null } = {}) {
     p.window.setTimeout(() => {}, 17000);
     assert.deepStrictEqual(p.timeouts.slice(before).map(([, ms]) => ms), [17, 17000]);
 
+    // An inline script holding on to window.fetch is emptied before it runs, also when its text comes in pieces.
+    const script = text => ({ nodeName: 'SCRIPT', src: '', text, set textContent(value) { this.text = value; } });
+    const fetchHolder = script('a(window,"fetch")');
+    const other = script('ytcfg.set({})');
+    p.observers[0]([{ type: 'childList', addedNodes: [fetchHolder, other] }]);
+    const late = script('a(window,"fetch")');
+    p.observers[0]([{ type: 'characterData', target: { nodeName: '#text', parentNode: late } }]);
+    assert.deepStrictEqual([fetchHolder.text, other.text, late.text], ['', 'ytcfg.set({})', '']);
+
     // Blocked for an ad blocker: the video is loaded again in the player, with the next token in the user agent.
     const loads = [];
     const player = {
@@ -102,19 +111,19 @@ function page(href, { player = null } = {}) {
     assert.deepStrictEqual(loads, [['abc', 0]]);
     assert.strictEqual(p.window.ytcfg.data_.INNERTUBE_CONTEXT.client.userAgent, 'Mozilla/5.0 (X11; Linux x86_64; oaeb) Ladybird');
     // Still blocked: the last token; then the user agent goes back to the browser's own.
-    p.observers[0]();
+    p.observers.at(-1)();
     assert.strictEqual(p.window.ytcfg.data_.INNERTUBE_CONTEXT.client.userAgent, 'Mozilla/5.0 (X11; Linux x86_64; eafg) Ladybird');
-    p.observers[0]();
+    p.observers.at(-1)();
     assert.strictEqual(p.window.ytcfg.data_.INNERTUBE_CONTEXT.client.userAgent, 'Mozilla/5.0 (X11; Linux x86_64) Ladybird');
     assert.strictEqual(loads.length, 3);
     // Every token tried: no more loads, however often the page changes.
-    p.observers[0]();
-    p.observers[0]();
+    p.observers.at(-1)();
+    p.observers.at(-1)();
     assert.strictEqual(loads.length, 3);
     // Another video in the same tab gets its own tries.
     const blocked = player.getPlayerResponse();
     player.getPlayerResponse = () => ({ ...blocked, videoDetails: { videoId: 'xyz' } });
-    p.observers[0]();
+    p.observers.at(-1)();
     assert.deepStrictEqual(loads.at(-1), ['xyz', 0]);
 
     // A premium account is left alone.
