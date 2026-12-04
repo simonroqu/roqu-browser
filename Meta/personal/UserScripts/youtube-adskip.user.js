@@ -290,6 +290,8 @@
     // YouTube ignores clicks that are not trusted, so the skip button needs a real one.
     const trustedClick = window.ladybirdTrustedClick ?? (element => element.click());
     let lastPlayPress = 0;
+    // Error screens hidden below, with the display they had.
+    const hiddenErrorScreens = new WeakMap();
     // ponytail: polling every 250 ms, MutationObserver if it ever costs anything noticeable
     setInterval(() => {
         // The anti-adblock popup (while the video reloads above) and the "YouTube Premium" upsell popups: they pause the
@@ -300,6 +302,26 @@
             (popup.closest('tp-yt-paper-dialog') ?? popup).remove();
             document.querySelector('tp-yt-iron-overlay-backdrop')?.remove();
             document.querySelector('.html5-main-video')?.play();
+        }
+        // After a block, the page keeps the player hidden behind its error screen, even once the reload above plays
+        // (sound, no picture). Once the video really plays, show the player again (like uBO's commented-out rules for
+        // the older block: ra player-unavailable).
+        const unavailable = document.querySelector('ytd-watch-flexy[player-unavailable]');
+        const video = document.querySelector('.html5-main-video');
+        if (unavailable && video && !video.paused && video.readyState > 2)
+            unavailable.removeAttribute('player-unavailable');
+        // The error screen stays on top of the player too: hidden while YouTube says the video plays (status OK), and
+        // given its own display back as soon as it doesn't, so a real error of a later video still shows.
+        const errorScreen = document.querySelector('ytd-watch-flexy yt-playability-error-supported-renderers');
+        if (errorScreen) {
+            const playable = document.getElementById('movie_player')?.getPlayerResponse?.()?.playabilityStatus?.status === 'OK';
+            if (playable && !hiddenErrorScreens.has(errorScreen)) {
+                hiddenErrorScreens.set(errorScreen, errorScreen.style.display);
+                errorScreen.style.display = 'none';
+            } else if (!playable && hiddenErrorScreens.has(errorScreen)) {
+                errorScreen.style.display = hiddenErrorScreens.get(errorScreen);
+                hiddenErrorScreens.delete(errorScreen);
+            }
         }
         const player = document.querySelector('.html5-video-player.ad-showing');
         if (!player)
