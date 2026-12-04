@@ -5,11 +5,13 @@
  */
 
 #include <AK/AnyOf.h>
+#include <AK/CharacterTypes.h>
 #include <AK/Checked.h>
 #include <AK/Debug.h>
 #include <AK/JsonArray.h>
 #include <AK/JsonObject.h>
 #include <AK/Math.h>
+#include <AK/QuickSort.h>
 #include <AK/ScopeGuard.h>
 #include <AK/StringBuilder.h>
 #include <AK/Time.h>
@@ -1209,11 +1211,11 @@ void Application::open_urls_in_new_tabs(ReadonlySpan<URL::URL> urls) const
         open_url_in_new_tab(url, Web::HTML::ActivateTab::No);
 }
 
-// ponytail: read from disk for every new WebContent process; restart the browser (or open a new process) to pick up edits.
-static Vector<String> load_user_scripts()
+// ponytail: read from disk for every new WebContent process and settings change; restart or toggle to pick up edits.
+Vector<Application::UserScriptFile> Application::user_script_files()
 {
-    Vector<String> scripts;
-    auto directory = LexicalPath::join(Application::profile().paths().config, "UserScripts"sv).string();
+    Vector<UserScriptFile> scripts;
+    auto directory = LexicalPath::join(profile().paths().config, "UserScripts"sv).string();
     (void)Core::Directory::for_each_entry(directory, Core::DirIterator::SkipDots, [&](auto const& entry, auto const& parent) -> ErrorOr<IterationDecision> {
         if (entry.type != Core::DirectoryEntry::Type::File || !entry.name.ends_with(".user.js"sv))
             return IterationDecision::Continue;
@@ -1224,13 +1226,56 @@ static Vector<String> load_user_scripts()
         auto contents = file.value()->read_until_eof();
         if (contents.is_error())
             return IterationDecision::Continue;
-        if (auto source = String::from_utf8(contents.value()); !source.is_error())
-            scripts.append(source.release_value());
-        else
+        auto source = String::from_utf8(contents.value());
+        if (source.is_error()) {
             warnln("Ignoring user script that is not valid UTF-8: {}", path);
+            return IterationDecision::Continue;
+        }
+        auto file_name = MUST(String::from_byte_string(entry.name));
+        // The script's "// @name", if it has one.
+        auto name = file_name;
+        for (auto line : source.value().bytes_as_string_view().lines()) {
+            line = line.trim_whitespace();
+            if (line.starts_with("// @name"sv) && line.length() > 8 && is_ascii_space(line[8])) {
+                name = MUST(String::from_utf8(line.substring_view(8).trim_whitespace()));
+                break;
+            }
+        }
+        scripts.append({ move(file_name), move(name), source.release_value() });
         return IterationDecision::Continue;
     });
+    quick_sort(scripts, [](auto const& a, auto const& b) { return a.file_name < b.file_name; });
     return scripts;
+}
+
+static Vector<String> load_user_scripts()
+{
+    Vector<String> scripts;
+    for (auto& script : Application::user_script_files()) {
+        if (Application::settings().user_script_enabled(script.file_name))
+            scripts.append(move(script.source));
+    }
+    return scripts;
+}
+
+void Application::user_script_settings_changed()
+{
+    auto scripts = load_user_scripts();
+    for (auto& client : m_web_content_clients)
+        client->async_set_user_scripts(scripts);
+}
+
+ByteString Application::response_rewrite_rules()
+{
+    if (!settings().response_rewrites_enabled())
+        return {};
+    auto file = Core::File::open(LexicalPath::join(profile().paths().config, "ResponseRewrites.txt"sv).string(), Core::File::OpenMode::Read);
+    if (file.is_error())
+        return {};
+    auto rules = file.value()->read_until_eof();
+    if (rules.is_error())
+        return {};
+    return ByteString { rules.value().bytes() };
 }
 
 ErrorOr<NonnullRefPtr<WebContentClient>> Application::create_web_content_client(BrowsingSession& session, Web::PageId initial_page_id, Optional<Web::HTML::CrossProcessId> navigable_to_adopt, Optional<Web::HTML::CrossProcessId> initial_document_state_id, Vector<Web::HTML::RemoteNavigableDescriptor> remote_navigables, Optional<Web::HTML::SessionHistoryEntryDescriptor> canonical_initial_history_entry, Web::HTML::VisibilityState system_visibility_state)

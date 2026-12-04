@@ -262,6 +262,8 @@ struct WEBVIEW_API SettingsData {
     HashTable<String> m_content_blocker_disabled_sites;
     Vector<ContentBlockerList> m_content_blocker_lists;
     String m_custom_content_blocker_filters;
+    HashTable<String> m_disabled_user_scripts;
+    bool m_response_rewrites_enabled { true };
 
     DNSSettings m_dns_settings { SystemDNS() };
 
@@ -394,6 +396,12 @@ public:
     bool remove_content_blocker_list(StringView identifier);
     String const& custom_content_blocker_filters() const { return m_custom_content_blocker_filters; }
     void set_custom_content_blocker_filters(String);
+
+    // personal: Roqu's own blocking: user scripts (by file name) and response rewrites, each with a switch.
+    bool user_script_enabled(StringView file_name) const { return !m_disabled_user_scripts.contains(file_name); }
+    void set_user_script_enabled(String file_name, bool);
+    bool response_rewrites_enabled() const { return m_response_rewrites_enabled; }
+    void set_response_rewrites_enabled(bool);
 
     static DNSSettings parse_dns_settings(JsonValue const&);
     DNSSettings const& dns_settings() const { return m_dns_settings; }

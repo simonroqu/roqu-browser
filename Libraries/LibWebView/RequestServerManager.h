@@ -126,6 +126,8 @@ public:
     void trust_certificate(BrowsingSession&, BrowsingSession::CertificateException const&);
 
     void disk_cache_settings_changed();
+    // personal: switched on or off in the settings.
+    void response_rewrites_changed();
     void dns_settings_changed();
 
     NonnullRefPtr<Core::Promise<Requests::CacheSizes>> estimate_cache_size_accessed_since(UnixDateTime since);

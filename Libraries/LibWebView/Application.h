@@ -326,6 +326,17 @@ public:
     virtual void open_url_in_new_tab(URL::URL const&, Web::HTML::ActivateTab, ViewImplementation const* source_view = nullptr) const;
     virtual void activate_or_open_tab_with_url(URL::URL const&) const;
     virtual void open_urls_in_new_tabs(ReadonlySpan<URL::URL>) const;
+
+    // personal: the profile's UserScripts/*.user.js, and its ResponseRewrites.txt (empty while switched off).
+    struct UserScriptFile {
+        String file_name;
+        String name;
+        String source;
+    };
+    static Vector<UserScriptFile> user_script_files();
+    static ByteString response_rewrite_rules();
+    // Gives every WebContent process the scripts that are switched on; they run from the next page load.
+    void user_script_settings_changed();
     virtual void open_url_in_new_window(URL::URL const&, IsPrivate) { }
     virtual void open_navigation_in_new_tab(Web::HTML::PreparedNavigationDescriptor, Web::HTML::ActivateTab, ViewImplementation const* source_view = nullptr) const;
     virtual void open_navigation_in_new_window(Web::HTML::PreparedNavigationDescriptor, IsPrivate) { }
