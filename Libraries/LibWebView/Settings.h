@@ -264,6 +264,8 @@ struct WEBVIEW_API SettingsData {
     String m_custom_content_blocker_filters;
     HashTable<String> m_disabled_user_scripts;
     bool m_response_rewrites_enabled { true };
+    bool m_cookie_banners_enabled { true };
+    bool m_cookie_banners_accept_all { false };
 
     DNSSettings m_dns_settings { SystemDNS() };
 
@@ -402,6 +404,10 @@ public:
     void set_user_script_enabled(String file_name, bool);
     bool response_rewrites_enabled() const { return m_response_rewrites_enabled; }
     void set_response_rewrites_enabled(bool);
+    // personal: answering cookie banners; accept_all accepts everything instead of rejecting where possible.
+    bool cookie_banners_enabled() const { return m_cookie_banners_enabled; }
+    bool cookie_banners_accept_all() const { return m_cookie_banners_accept_all; }
+    void set_cookie_banners(bool enabled, bool accept_all);
 
     static DNSSettings parse_dns_settings(JsonValue const&);
     DNSSettings const& dns_settings() const { return m_dns_settings; }

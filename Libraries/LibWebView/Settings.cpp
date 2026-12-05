@@ -109,6 +109,8 @@ static constexpr auto CONTENT_BLOCKER_NAME_KEY = "name"sv;
 static constexpr auto CONTENT_BLOCKER_ENABLED_KEY = "enabled"sv;
 static constexpr auto DISABLED_USER_SCRIPTS_KEY = "disabledUserScripts"sv;
 static constexpr auto RESPONSE_REWRITES_KEY = "responseRewrites"sv;
+static constexpr auto COOKIE_BANNERS_KEY = "cookieBanners"sv;
+static constexpr auto COOKIE_BANNERS_ACCEPT_ALL_KEY = "cookieBannersAcceptAll"sv;
 
 static constexpr auto DNS_SETTINGS_KEY = "dnsSettings"sv;
 
@@ -626,6 +628,10 @@ void Settings::load_from_json(JsonValue const& json_value)
         }
         if (auto response_rewrites = content_blockers->get_bool(RESPONSE_REWRITES_KEY); response_rewrites.has_value())
             m_response_rewrites_enabled = *response_rewrites;
+        if (auto cookie_banners = content_blockers->get_bool(COOKIE_BANNERS_KEY); cookie_banners.has_value())
+            m_cookie_banners_enabled = *cookie_banners;
+        if (auto accept_all = content_blockers->get_bool(COOKIE_BANNERS_ACCEPT_ALL_KEY); accept_all.has_value())
+            m_cookie_banners_accept_all = *accept_all;
     }
 
     if (auto dns_settings = json.get(DNS_SETTINGS_KEY); dns_settings.has_value())
@@ -1021,6 +1027,8 @@ JsonValue Settings::serialize_json() const
         disabled_user_scripts.must_append(file_name);
     content_blockers.set(DISABLED_USER_SCRIPTS_KEY, move(disabled_user_scripts));
     content_blockers.set(RESPONSE_REWRITES_KEY, m_response_rewrites_enabled);
+    content_blockers.set(COOKIE_BANNERS_KEY, m_cookie_banners_enabled);
+    content_blockers.set(COOKIE_BANNERS_ACCEPT_ALL_KEY, m_cookie_banners_accept_all);
     settings.set(CONTENT_BLOCKERS_KEY, move(content_blockers));
 
     // dnsSettings :: ({ mode: "system" } | { mode: "custom", server: string, port: u16, type: "udp" | "tls", forciblyEnabled: bool, dnssec: bool })
@@ -1708,6 +1716,15 @@ void Settings::set_response_rewrites_enabled(bool enabled)
     if (m_response_rewrites_enabled == enabled)
         return;
     m_response_rewrites_enabled = enabled;
+    persist_settings();
+}
+
+void Settings::set_cookie_banners(bool enabled, bool accept_all)
+{
+    if (m_cookie_banners_enabled == enabled && m_cookie_banners_accept_all == accept_all)
+        return;
+    m_cookie_banners_enabled = enabled;
+    m_cookie_banners_accept_all = accept_all;
     persist_settings();
 }
 

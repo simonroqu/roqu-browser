@@ -118,6 +118,9 @@ void SettingsUI::register_interfaces()
     register_interface("setResponseRewritesEnabled"sv, [this](auto const& data) {
         set_response_rewrites_enabled(data);
     });
+    register_interface("setCookieBanners"sv, [this](auto const& data) {
+        set_cookie_banners(data);
+    });
     register_interface("setFilterListUpdatesEnabled"sv, [this](auto const& data) {
         set_filter_list_updates_enabled(data);
     });
@@ -908,6 +911,20 @@ void SettingsUI::set_response_rewrites_enabled(JsonValue const& enabled)
 
     Application::settings().set_response_rewrites_enabled(enabled.as_bool());
     Application::request_server_manager().response_rewrites_changed();
+    broadcast_settings_change();
+}
+
+void SettingsUI::set_cookie_banners(JsonValue const& value)
+{
+    if (!value.is_object())
+        return;
+    auto enabled = value.as_object().get_bool("enabled"sv);
+    auto accept_all = value.as_object().get_bool("acceptAll"sv);
+    if (!enabled.has_value() || !accept_all.has_value())
+        return;
+
+    Application::settings().set_cookie_banners(*enabled, *accept_all);
+    Application::the().user_script_settings_changed();
     broadcast_settings_change();
 }
 
