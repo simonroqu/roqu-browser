@@ -4,19 +4,19 @@ Each feature is its own commit. When a feature is extended later, the new commit
 Changes to this list are their own commits and are not listed here.
 
 ## Status
-- **Base (upstream master):** `477bf27a` from 2026-12-04
-- **Last checked release:** `2026.49.0`
+- **Base (upstream master):** `c2e081b2` from 2026-12-05 (from now on: release tags only)
+- **Last checked release:** `2026.49.1`
 
 ## Own repo
 - **GitHub:** https://github.com/simonroqu/roqu-browser (public), branch `personal` → `main` there.
 - **Remotes:** `origin` = own repo, `upstream` = LadybirdBrowser/ladybird (full history, no longer shallow).
-- **Pulling in the newest upstream changes:** `git fetch upstream master && git rebase upstream/master`, then `git push --force-with-lease origin personal:main` (the rebase rewrites history).
+- **Pulling in the newest upstream changes:** only when there is a new release, onto its tag: `git fetch upstream --tags && git rebase <newest release tag>` (newest: `gh release list --repo LadybirdBrowser/ladybird --limit 1`), then `git push --force-with-lease origin personal:main` (the rebase rewrites history).
 - **Commit address:** In this repo, git commits with the GitHub noreply address, so the private email doesn't become public.
 
 ## Features
 
 ### User scripts (document-start)
-- **Commits:** `e3f329ad`, `f4bc1c5c`, `9123d55e`
+- **Commits:** `18a6fd64`, `90e6b986`, `229d388f`
 - **What:** Loads `*.user.js` from `~/.config/Ladybird/Profiles/<profile>/UserScripts/` (own build: profile `developer`) and runs every script whose `@match`/`@include` matches the URL in the page's realm, before the page's scripts start (like Tampermonkey with `@run-at document-start`, `@grant none`).
 - **Real click:** While the user scripts start, there is `window.ladybirdTrustedClick(element)`: it clicks the middle of the element through the page's normal input, so the events are `isTrusted` (YouTube ignores other clicks). Afterwards it is deleted again; scripts have to keep hold of it in a function (a top-level `const` would be global and visible to the page). Only in the top-level document, not in iframes.
 - **For:** Twitch ad blocking with `vaft.user.js` from `pixeltris/TwitchAdSolutions`.
@@ -25,7 +25,7 @@ Changes to this list are their own commits and are not listed here.
 - **Test:** `Build/release/bin/TestLibWeb match_patterns`
 
 ### Floating address field (like Zen)
-- **Commits:** `d23e0a44`, `f798341c`, `0586c886`, `6fb92b4a`, `fb6a02f1`, `6ef523c9`
+- **Commits:** `04118058`, `3d180412`, `fafb7091`, `abe984e8`, `1f26c82c`, `432e1c97`
 - **What:** As soon as you click into the address bar (or press Ctrl+L), the field appears right in the middle of the window (720 px wide, ¼ of the window height from the top): it fades in while rising 8 px into place (180 ms), with suggestions right below. You can type right away. The rest of the window is softly dimmed, the current page stays visible in the background. Escape, Enter or a click outside: the field is back in its place at once, only the dimming fades out. On Windows the field doesn't fade in (the native window would fade in from black), it only rises. If you switch to another window, the field stays where it is with its input, and you continue there when you come back. Looks like Zen: 14 px padding, corners with a 12 px radius, suggestions 44 px tall as "Title — Address", no blue focus ring.
 - **Files:** `UI/Qt/WindowToolbar.{cpp,h}` (`FieldBackdrop`, `move_field_panel`, `update_field_panel`), `UI/Qt/LocationEdit.{cpp,h}` (`focusOutEvent`: switching windows parks the edit), `UI/Qt/Autocomplete.cpp` (rows).
 - **Tunable:** `FLOATING_FIELD_WIDTH`, `FLOATING_FIELD_TOP_FRACTION`, `FLOATING_FIELD_BACKDROP_ALPHA`, `FLOATING_FIELD_ANIMATION_DURATION_MS`, `FLOATING_FIELD_RISE`, `FLOATING_FIELD_PADDING`, `FLOATING_FIELD_CORNER_RADIUS` at the top of `WindowToolbar.cpp`; `ROW_HEIGHT` etc. at the top of `Autocomplete.cpp`.
@@ -33,7 +33,7 @@ Changes to this list are their own commits and are not listed here.
 - **Limits:** While the field is open, a video in the background can stutter a little.
 
 ### Most visited sites in the address field
-- **Commits:** `05421291`, `d824161d`
+- **Commits:** `6e162c87`, `c277c6f6`
 - **Needs:** Floating address field (works without it too, but then the list drops down below the bar).
 - **What:** As soon as you click into the address field (or Ctrl+L, New Tab), the 5 sites with the best frecency (frequently + recently visited, the same scoring as for typed suggestions) out of the last 200 visited are listed below it. The same when you clear the field. As soon as you type, the normal suggestions appear. None of them is selected automatically, so Enter without a selection goes to the address in the field. Since suggestions are always open, a single Escape closes everything (it used to take two).
 - **Files:** `Libraries/LibWebView/AutocompleteRanker.{h,cpp}` (`rank_top_sites`), `Libraries/LibWebView/AutocompleteService.cpp` (empty input → top sites), `Libraries/LibWebView/Autocomplete.cpp` (empty input: only top sites, max. 5), `Libraries/LibWebView/Omnibox.{h,cpp}` (`show_top_sites`), `Libraries/LibWebView/HistoryStore.cpp` (`list_entries` cancellable, otherwise a crash when a new query cancels the running one), `UI/Qt/LocationEdit.cpp` (query on focus, Escape), `Tests/LibWebView/TestAutocompleteRanker.cpp` (test).
@@ -41,7 +41,7 @@ Changes to this list are their own commits and are not listed here.
 - **Test:** `cd Tests/LibWebView && ../../Build/release/bin/TestLibWebView top_sites`
 
 ### New tab only on Enter
-- **Commits:** `ee3f111f`, `dfc77fbf`
+- **Commits:** `5e715870`, `aee844e5`
 - **Needs:** Floating address field.
 - **What:** Ctrl+T / "+" doesn't open a tab right away, but the empty floating field over the current page. Enter opens the new tab directly with the input (without a New Tab page first, which no longer ends up in the history either). It loads in the background, and the window only switches to it once it has painted the page (after 300 ms at the latest, like Firefox/Zen when switching tabs), so nothing blank flashes. Escape or a click outside opens none.
 - **Files:** `UI/Qt/Tab.{cpp,h}` (`start_new_tab_entry`, `end_new_tab_entry`, `activate_once_painted`), `UI/Qt/WebContentView.{cpp,h}` (`on_next_paint`), `UI/Qt/BrowserWindow.cpp` (`open_new_tab`).
@@ -49,30 +49,30 @@ Changes to this list are their own commits and are not listed here.
 - **Tunable:** `NEW_TAB_PAINT_TIMEOUT_MS` in `Tab.cpp`.
 
 ### "Everything in sidebar" sidebar on the right too
-- **Commits:** `62693efe`
+- **Commits:** `1350eb24`
 - **What:** The "Sidebar position" setting also applies in "Everything in sidebar" mode (it used to be always on the left). The sidebar then sits on the right, with the same layout inside as on the left (at the top the Roqu button + Back/Forward/Reload, at the bottom the toggle in the corner).
 - **Files:** `UI/Qt/BrowserWindow.cpp` (position no longer forced), `UI/Qt/TabBar.{cpp,h}` (`has_right_sidebar_layout()`: inner layout vs. geometry), `Base/res/ladybird/about-pages/settings/tabs.js` (choice visible), `Libraries/LibWebView/Settings.h` (comment).
 - **Limits:** On the right side, the sidebar doesn't slide when expanding/collapsing, it jumps.
 
 ### Collapsed sidebar without a top bar
-- **Commits:** `3be146c1`, `826b2868`
+- **Commits:** `859da2fb`, `38219e8c`
 - **Needs:** Floating address field (for Ctrl+L / New Tab without the bar).
 - **What:** In "Everything in sidebar" mode, when collapsed, there is no full-width top bar anymore, only the narrow strip: at the top the Roqu button (dropdown), then the tabs and "+", at the bottom the bookmark star and the toggle. Ctrl+L, Alt+D and New Tab open the floating address field directly in the middle.
 - **Files:** `UI/Qt/TabBar.{cpp,h}` (`hides_toolbar_with_collapsed_sidebar()`, `update_all_tabs_button_for_rail()`, no separator line of the bar above the page (`update_vertical_tabs_content_separator`), the strip starts at the top, the Roqu button is centered over the whole strip, the star gets its size back), `UI/Qt/WindowToolbar.{cpp,h}` (`float_field_for_editing()`), `UI/Qt/Tab.cpp` (`focus_location_editor`).
 - **Limits:** The All Tabs button is missing from the strip (no room). Without the bar, the address field doesn't slide back, it disappears. If the window isn't active on Ctrl+L, the field stays in the middle until the next edit ends.
 
 ### Skipping YouTube ads
-- **Commits:** `f743ec0c`, `8c9281cf`, `9620185b`, `4c582a26`, `dd3b3cb1`, `d9a378ed`, `6cc917b1`, `abadb4b6`, `8e1a4f59`, `73d8366e`, `a9e388a2`, `32c98c28`, `e3f456fb`, `b3050c9f`, `027883d7`, `68fbaf1b`, `051c067e`, `6fd7b1da`, `3df699fb`
+- **Commits:** `597d1879`, `8dca89ae`, `19f5844c`, `ec80030d`, `7997e39a`, `9967374a`, `9d93d88c`, `ff672432`, `aeeba79d`, `095b9835`, `8656abe9`, `2e766f40`, `35550ae4`, `1a62128c`, `9c50012f`, `6ddd9f03`, `82556035`, `a897a1cc`, `a8365857`
 - **Needs:** User scripts (with real click), Response rewrites (for taking the ads out).
 - **What:** User script `Meta/personal/UserScripts/youtube-adskip.user.js` with uBlock Origin's current YouTube rules (uAssets `quick-fixes.txt`/`filters.txt`, as of 2026-12-03), ported as code, because Ladybird can't run uBO scriptlets:
-  - Ads out: the browser renames them in the watch page and the player's data before the page sees them (Response rewrites, rules in `Meta/personal/ResponseRewrites.txt`). Since `3df699fb` the script no longer hooks `fetch`, `ytInitialPlayerResponse` or `appendChild` (earlier: uBO's `set`/`trusted-rpfr`/`rmnt` as code), so the page finds fewer changed functions.
+  - Ads out: the browser renames them in the watch page and the player's data before the page sees them (Response rewrites, rules in `Meta/personal/ResponseRewrites.txt`). Since `a8365857` the script no longer hooks `fetch`, `ytInitialPlayerResponse` or `appendChild` (earlier: uBO's `set`/`trusted-rpfr`/`rmnt` as code), so the page finds fewer changed functions.
   - If YouTube blocks anyway (`UNPLAYABLE`, ad blocker notice) or the player hangs: reload the video **in the player** (`loadVideoById`), with a marker in the user agent (`oaeb`, `eafg`, on a hang `channel`) by which the request to YouTube's player API is adjusted when serialized (`clientScreen: CHANNEL` or `params`, referer `#reloadxhr`). If that doesn't work, the next marker. YouTube's `onAbnormalityDetected` callbacks don't run, the block's 17 s wait takes 17 ms, ads in the video stream (SSAP) are skipped. Premium accounts are left alone.
   - Since 2026-12-04 YouTube also blocks with status `ERROR` and an `enforcementMessageViewModel` error screen (no duration, uBO doesn't catch it yet): handled the same way, once per blocked response.
   - After such a reload the video plays, but the page keeps the player hidden (`ytd-watch-flexy[player-unavailable]`, error screen on top: sound, no picture). Once the video plays, the attribute goes; the error screen is hidden while the player's status is `OK` and gets its display back otherwise.
   - Own deviations: after the last marker it stops (uBO then reloads on every page change, which would mean endless requests), and each video gets its own attempts.
   - Our own part: ads that come anyway are only skipped by a real click on "Skip" (YouTube blocks when the ad video is seeked, sped up or muted); "Play" when an ad hangs; Premium/block popups are removed.
 - **License:** uAssets is GPL-3.0, so the script and its test are under GPL-3.0-or-later (SPDX header in the file); the rest of the repo stays BSD-2.
-- **What doesn't work (as of 2026-12-03):** Touching the ad video (seeking `6cc917b1`, 16× speed `e3f456fb`, muting `73d8366e`) blocks at once. Reloading the page after a block (`8e1a4f59`) didn't help, because the request stayed the same; removed, uBO's reload in the player replaces it.
+- **What doesn't work (as of 2026-12-03):** Touching the ad video (seeking `9d93d88c`, 16× speed `35550ae4`, muting `095b9835`) blocks at once. Reloading the page after a block (`aeeba79d`) didn't help, because the request stayed the same; removed, uBO's reload in the player replaces it.
 - **Updating:** When YouTube blocks again, compare the YouTube lines in uAssets (`filters/quick-fixes.txt`, sections on issues 30157/27415/20586) with the state in the script and port the changes.
 - **Installing:** Copy the file to `~/.config/Ladybird/Profiles/developer/UserScripts/` (no symlink, the loader only takes regular files), restart the browser. Copy again after changes.
 - **Limits:** Depends on YouTube's internal names and on uBO's state from 2026-12-03; YouTube changes these all the time. XHR responses and Shorts ads (uBO has rules for them) are not ported. Banners and overlay ads stay.
@@ -80,23 +80,23 @@ Changes to this list are their own commits and are not listed here.
 - **Debug:** The installed version logs: Alt+Shift+D in the YouTube tab copies the player state and the last actions to the clipboard. Not in the repo.
 
 ### Response rewrites
-- **Commits:** `47d1ba32`
+- **Commits:** `65ebe4b6`
 - **What:** The network process replaces strings in the bodies of responses whose URL starts with a given prefix, before the page sees them (like uBlock Origin's `replace=` filters in Firefox). Rules in the profile's `ResponseRewrites.txt`, one per line: `<URL prefix> <from> <to>`, `#` comments. `from` and `to` must be just as long, so the body keeps its Content-Length. A match cut by a chunk boundary is caught (the end of each chunk is held back). Responses with rules are neither read from nor stored in the disk cache, so switching off or editing applies at once.
 - **For:** YouTube: `Meta/personal/ResponseRewrites.txt` renames `"adPlacements"`, `"playerAds"`, `"adSlots"` in the watch page, `/youtubei/v1/player`, `/get_watch` and playlists.
 - **Installing:** Copy `Meta/personal/ResponseRewrites.txt` to `~/.config/Ladybird/Profiles/developer/`. Edits take effect for new network processes (restart) or when the switch is turned off and on.
-- **Files:** `Services/RequestServer/ResponseRewrites.{h,cpp}` (new), `Services/RequestServer/Request.{h,cpp}` (`on_data_received`, `handle_fetch_complete`, cache bypass in `handle_initial_state`), `RequestServerControl.ipc` + `ControlConnectionFromClient.{h,cpp}` (IPC `set_response_rewrites`), `Libraries/LibWebView/HelperProcess.cpp` (sends the file), `Tests/RequestServer/TestResponseRewrites.cpp` (test).
+- **Files:** Since upstream rewrote the network process in Rust (2026-12-05, now `libexec/ladybird-net`), in Rust: `Services/RequestServer/Rust/src/response_rewrites.rs` (new: parsing, rewriter, unit tests), `.../request.rs` (`on_data_received`, `handle_fetch_complete`, cache bypass in `handle_initial_state`, rewriter per try in `handle_fetch_state`), `.../server.rs` (rules in `Server::response_rewrites`, message `SetResponseRewrites`), `.../lib.rs`; `RequestServerControl.ipc` (IPC `set_response_rewrites`), `Libraries/LibWebView/HelperProcess.cpp` (sends the file).
 - **Limits:** Only same-length plain strings, no regex. Only fetches (also XHR and documents), not WebSockets.
-- **Test:** `Build/release/bin/TestRequestServer parse_response_rewrites` and `... rewrite_across_chunks`
+- **Test:** `$(find Build/release/cargo -path '*deps/requestserver_service-*' -type f -executable | head -1) response_rewrites` (Rust unit tests: parsing, a match cut at every byte).
 
 ### Switches for Roqu's blocking
-- **Commits:** `efe45cf1`
+- **Commits:** `fc03a45d`
 - **Needs:** User scripts, Response rewrites.
 - **What:** Settings → Content blocking has a "Roqu Browser" section: one switch for "Rewrite responses" and one for each user script in the profile (named by its `@name`, e.g. YouTube Ad Skip, TwitchAdSolutions (vaft)). All on by default; independent of upstream's "Block ads, trackers and more". Changes go to the running processes right away and apply from the next page load.
 - **Storage:** `Settings.json`, `contentBlockers.responseRewrites` (bool) and `contentBlockers.disabledUserScripts` (file names).
 - **Files:** `Libraries/LibWebView/Settings.{h,cpp}`, `Libraries/LibWebView/Application.{h,cpp}` (`user_script_files`, `response_rewrite_rules`, `user_script_settings_changed`), `Libraries/LibWebView/RequestServerManager.{h,cpp}` (`response_rewrites_changed`), `Libraries/LibWebView/HelperProcess.cpp`, `Libraries/LibWebView/WebUI/SettingsUI.{h,cpp}`, `Base/res/ladybird/about-pages/settings.html` + `settings/blocking.js`.
 
 ### Cookie banners
-- **Commits:** `60f1d192`
+- **Commits:** `91ed63fe`
 - **Needs:** User scripts (the loader), Switches for Roqu's blocking.
 - **What:** Cookie dialogs are answered by themselves. Mode "Reject, accept only if required" (default): click "Reject"/"Only necessary", or else "Save selection" (the default choice, i.e. only necessary), opening the banner's settings first if that's the only way there; only if none of that exists (pay-or-accept walls, newsletter walls) it accepts so the page can be used. Mode "Accept all": accepts right away. Known consent platforms by their selectors (OneTrust, Cookiebot, Usercentrics incl. shadow DOM, Didomi, Sourcepoint, consentmanager, Quantcast, CookieYes, Complianz, Klaro, Borlabs, TrustArc, Google Funding Choices, Google's consent page), everything else by button texts (German, English, some French/Italian/Spanish/Dutch). Text matches are only clicked inside something that looks like a consent dialog (id/class with cookie/consent/…, or a fixed/dialog overlay that talks about cookies, or a frame of its own about cookies), and links to other pages are never clicked.
 - **Switch:** Settings → Content blocking → Roqu Browser → "Cookie banners" with the mode next to it. `Settings.json`: `contentBlockers.cookieBanners` (bool, default on), `contentBlockers.cookieBannersAcceptAll` (bool, default off).
@@ -107,36 +107,36 @@ Changes to this list are their own commits and are not listed here.
 - **Test:** `Meta/personal/cookie-banners-test/run.sh` (local pages in an offscreen browser: reject, settings → save, pay wall → accept, Usercentrics shadow DOM, cross-origin Sourcepoint frame, unrelated "Ablehnen" untouched; both modes and off).
 
 ### No close button in the collapsed sidebar
-- **Commits:** `a3223bf3`
+- **Commits:** `f00d88c7`
 - **What:** Tabs in the collapsed vertical sidebar no longer show the round close badge on their favicon when hovered (it was too easy to hit by accident). A middle click closes a tab there. Expanded (also while expanded on hover) the close buttons are back.
 - **Files:** `UI/Qt/TabBar.cpp` (`place_collapsed_button` in `update_tab_button_geometry`).
 
 ### Middle-click bookmarks in menus to open them in a new tab
-- **Commits:** `27802b51`
+- **Commits:** `c76b0281`
 - **What:** Middle-clicking a bookmark in the bookmarks menu (star in the sidebar strip, Roqu menu → Bookmarks, subfolders) opens it in a new tab, in the background with Shift, as in the bookmarks bar already. Before, QMenu chose the item on the release of any button and opened it in the current tab.
-- **Files:** `UI/Qt/Menu.cpp` (`BookmarkMiddleClickFilter`, attached to every menu in `create_application_menu`).
+- **Files:** `UI/Qt/Bookmarks.cpp` (`BookmarkMiddleClickFilter`, attached in `create_menu` and `create_folder_menu`; upstream dropped `create_application_menu` on 2026-12-05).
 - **Limits:** Bookmarks bar folders keep handling their clicks themselves (their filter runs first).
 
 ### Thin, faint scrollbar
-- **Commits:** `2ec1ac0b`
+- **Commits:** `25c9b36e`
 - **What:** The pages' scrollbar is 3 px wide (was 7), 6 px on hover (was 11). The area to grab stays 15 px wide. The thumb is fainter: opacity 80 instead of 128 out of 255.
 - **Files:** `Libraries/LibWeb/Painting/ChromeMetrics.h` (`ZOOM_INVARIANT_SCROLL_THUMB_THICKNESS_THIN`, `ZOOM_INVARIANT_SCROLL_THUMB_THICKNESS`), `Libraries/LibWeb/Rust/src/painting/chrome_geometry.rs` (`scrollbar_colors_for_paint`).
 - **Limits:** Pages with their own scrollbar color (`scrollbar-color`) keep their color. Upstream layout tests that expect the old width can fail locally.
 
 ### Pinned tabs load only when clicked
-- **Commits:** `3caaeb8b`
+- **Commits:** `54446a45`
 - **What:** When restoring the session (browser start), pinned tabs no longer load right away, but, like all others, only once you select them. Until then they show title and icon from the history and have no WebContent process. Only the last active tab loads right away.
 - **Files:** `UI/Qt/BrowserWindow.cpp` (`restore_tabs`).
 - **Limits:** Music/notifications in pinned tabs only run once you've clicked them once.
 
 ### Bigger vertical tabs
-- **Commits:** `0a1a2523`
+- **Commits:** `931d9a59`
 - **What:** Tabs in the sidebar are 40 px tall (was 31), corners with a 10 px radius (was 6), content 12 px from the edge (was 10). Expanded, the titles are 1 pt bigger (the app's full font size instead of 1 pt smaller). Also applies to pinned tabs and "+".
 - **Files:** `UI/Qt/TabBar.cpp` (`VERTICAL_TAB_HEIGHT`, `VERTICAL_TAB_RADIUS`, `VERTICAL_TAB_CONTENT_LEADING_INSET`, `title_font` in `paintEvent`).
 - **Tunable:** the three constants at the top of `TabBar.cpp`.
 
 ### Password manager (import + autofill)
-- **Commits:** `06b4d58f`, `50925891`
+- **Commits:** `d7bf64b8`, `f7b7593d`
 - **What:** Roqu menu → "Import Passwords…" opens a popover in the browser's style (rounded card at the Roqu button, browsers as tiles, no icons). You pick the browser to import from (Zen, Firefox, LibreWolf, Chrome, Chromium, Brave, Vivaldi, Edge, Safari, Bitwarden, or another CSV with `url`, `username`, `password`). The browser explains how to export the passwords as CSV there, reads the file, and then offers to delete the plain-text CSV. Same site + same username replaces the old entry.
 - **Storage:** One entry in the system keyring (Secret Service, here GNOME Keyring, encrypted), created with `secret-tool` (package `libsecret`), attributes `application=org.ladybird.Ladybird type=saved-logins`. View/delete: `secret-tool lookup …` / `secret-tool clear …` or Seahorse. In the browser, the logins live only in memory.
 - **Filling:** After each page load, the page only gets the login of its exact origin (one saved for `http://` also on `https://` of the same host, never the other way around, no subdomains). Filled are empty password fields, the text field before them with the username, and fields with `autocomplete="username"` (two-step logins); forms that appear up to 60 s after loading too. The script checks the origin in the page once more. Pages that finish before the keyring are filled afterwards.
@@ -145,7 +145,7 @@ Changes to this list are their own commits and are not listed here.
 - **Test:** `cd Tests/LibWebView && for t in firefox_csv other_browsers_csv round_trip_and_merge fill_script; do ../../Build/release/bin/TestLibWebView $t; done`
 
 ### Roqu Browser (name + logo)
-- **Commits:** `59282cbf`, `e335ff17`, `2e6979be`, `dc511f86`, `ca477eac`, `0c48cf6c`, `8433a134`, `07d4f8d2`, `a2c907e8`, `36e7fec5`
+- **Commits:** `867a624a`, `1b4ea379`, `2da4a6f6`, `ea67be49`, `9c092cb0`, `fec85ec4`, `1cd2098c`, `cfbd9e19`, `1d240c3a`, `4028716f`, `98531179`
 - **What:** Everywhere you read it, the browser is called "Roqu Browser": window titles, menus, dialogs, popovers, internal pages (Welcome, About, Settings …), notifications, media controls, launcher. The logo, a pixel-art head of an ancient Greek marble statue (`~/Pictures/ancient-greek-marble-statue-head.aseprite`, 32×32) on a rounded pink tile (`#f5b8cf`), replaces the Ladybird loop (before: frog `cute-frog-head.aseprite`) in the menu button, as window/app icon, as the internal pages' favicon and on the Welcome and About pages. The About page says "built on Ladybird".
 - **Stays "Ladybird":** user agent and client hints (web compatibility), app ID `org.ladybird.Ladybird`, profile and data paths (`~/.config/Ladybird/…`, existing profiles keep working), crash and webcompat reports (they go to the Ladybird project), copyright and license notices, code identifiers, Ladybird's own files and folders (`Base/res/ladybird/`, `LadybirdButton`, `ladybird.qrc`, `Meta/ladybird.py` …), so upstream changes still apply cleanly. Only files that exist only in Roqu, or whose content is entirely Roqu's, are renamed (logo images, README).
 - **Files:** `README.md` (Roqu Browser with logo, "based on Ladybird", list of features), `UI/Icons/roqu-browser{,-private}.png` (256 px, nearest neighbor), `Base/res/icons/48x48/app-browser.png`, `Meta/CMake/freedesktop/org.ladybird.Ladybird.{svg,desktop}`, `Base/res/ladybird/about-pages/{welcome,version}.html` + `welcome.css` (logo as inline SVG, one rect per pixel run), `UI/Qt/LadybirdButton.{h,cpp}` (logo instead of `paint_logomark`; the menu button is only the logo on the pink tile, 26 px, the head almost fills the tile (as in all icons: `LOGO_IN_TILE` in `Meta/roqu_icons.py`), without frame and chevron, with a hand cursor; while the menu is open, the head looks surprised with big comedy eyes and an open mouth: closed = `UI/Icons/roqu-browser.png`, open = `UI/Icons/roqu-browser-surprised.png` = frame 2 of the .aseprite file), `Libraries/LibCore/CMakeLists.txt` (`browser_product_name`), texts in `UI/Qt/*.cpp`, `Base/res/ladybird/about-pages/**`, `Libraries/LibWebView/{MediaSessionCoordinator,NotificationFreedesktopArguments}.cpp`.
@@ -155,13 +155,13 @@ Changes to this list are their own commits and are not listed here.
 - **Limits:** After each rebase, new upstream texts can say "Ladybird" again; rename the new places too. The macOS and Windows parts are only checked on Linux (build, test install, valid Info.plist, ICO with all 7 sizes); not yet built on a Mac/Windows machine.
 
 ### "+" centered in the expanded sidebar
-- **Commits:** `08bd5731`
+- **Commits:** `07b40843`
 - **What:** The New Tab button ("+") below the vertical tabs shows its plus in the middle of the row instead of on the left, where tabs have their icon. Collapsed, it was already centered.
 - **Files:** `UI/Qt/TabBar.cpp` (`NewTabButton::paintEvent`, `icon_rect`).
 
 ## Local build fixes
 
 ### Rust deprecations not as errors
-- **Commits:** `c44e03b2`
+- **Commits:** `ab3ffd9b`
 - **What:** `-Adeprecated` in `Meta/CMake/rust_crate.cmake`, because the system Rust (1.99) is newer than the one pinned in `rust-toolchain.toml` (1.98).
 - **Remove** as soon as the versions match again.
