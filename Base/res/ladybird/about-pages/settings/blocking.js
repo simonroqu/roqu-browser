@@ -70,6 +70,30 @@ function createRoquRow(id, name, description, enabled, onChange) {
     return row;
 }
 
+// personal: answering cookie banners: a switch, and a choice between rejecting (accepting only when there's no
+// other way) and accepting everything.
+function createCookieBannerRow(contentBlockers) {
+    const send = () =>
+        ladybird.sendMessage("setCookieBanners", { enabled: row.querySelector("input").checked, acceptAll: mode.value === "accept" });
+    const row = createRoquRow(
+        "roqu-cookie-banners",
+        "Cookie banners",
+        "Answers cookie dialogs by itself",
+        contentBlockers.cookieBanners,
+        send
+    );
+    const mode = document.createElement("select");
+    mode.id = "roqu-cookie-banners-mode";
+    mode.innerHTML = `
+        <option value="reject">Reject, accept only if required</option>
+        <option value="accept">Accept all</option>`;
+    mode.value = contentBlockers.cookieBannersAcceptAll ? "accept" : "reject";
+    mode.disabled = !contentBlockers.cookieBanners;
+    mode.addEventListener("change", send);
+    row.append(mode);
+    return row;
+}
+
 function loadRoquBlocking(settings) {
     const rows = [
         createRoquRow(
@@ -79,6 +103,7 @@ function loadRoquBlocking(settings) {
             settings.contentBlockers.responseRewrites,
             enabled => ladybird.sendMessage("setResponseRewritesEnabled", enabled)
         ),
+        createCookieBannerRow(settings.contentBlockers),
     ];
     for (const script of settings.userScripts ?? []) {
         rows.push(

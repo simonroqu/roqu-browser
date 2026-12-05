@@ -1,0 +1,6 @@
+<!doctype html><script src="common.js"></script><body><script>wire("shadow")</script>
+<div id="usercentrics-root"></div><script>
+const r=document.getElementById("usercentrics-root").attachShadow({mode:"open"});
+r.innerHTML='<div><button data-testid="uc-accept-all-button">OK</button><button data-testid="uc-deny-all-button">Verweigern</button></div>';
+r.addEventListener("click",e=>report("shadow",e.target.dataset.testid),true);
+</script></body>
