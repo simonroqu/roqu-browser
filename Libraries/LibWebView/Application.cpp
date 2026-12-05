@@ -20,6 +20,7 @@
 #include <LibCore/Directory.h>
 #include <LibCore/Environment.h>
 #include <LibCore/File.h>
+#include <LibCore/Resource.h>
 #include <LibCore/StandardPaths.h>
 #include <LibCore/StatsLog.h>
 #include <LibCore/System.h>
@@ -1248,9 +1249,26 @@ Vector<Application::UserScriptFile> Application::user_script_files()
     return scripts;
 }
 
+// personal: the built-in script that answers cookie banners, with the chosen mode filled in.
+static Optional<String> cookie_banner_script()
+{
+    if (!Application::settings().cookie_banners_enabled())
+        return {};
+    auto resource = Core::Resource::load_from_uri("resource://ladybird/cookie-banners.js"sv);
+    if (resource.is_error())
+        return {};
+    auto source = String::from_utf8(resource.value()->data());
+    if (source.is_error())
+        return {};
+    auto mode = Application::settings().cookie_banners_accept_all() ? "accept"sv : "reject"sv;
+    return MUST(source.value().replace("ROQU_COOKIE_MODE"sv, mode, ReplaceMode::FirstOnly));
+}
+
 static Vector<String> load_user_scripts()
 {
     Vector<String> scripts;
+    if (auto script = cookie_banner_script(); script.has_value())
+        scripts.append(script.release_value());
     for (auto& script : Application::user_script_files()) {
         if (Application::settings().user_script_enabled(script.file_name))
             scripts.append(move(script.source));
