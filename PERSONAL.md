@@ -105,12 +105,12 @@ Changes to this list are their own commits and are not listed here.
 - **Test:** `Meta/personal/cookie-banners-test/run.sh` (local pages in an offscreen browser: reject, settings → save, pay wall → accept, Usercentrics shadow DOM, cross-origin Sourcepoint frame, unrelated "Ablehnen" untouched; both modes and off).
 
 ### YouTube options (like Untrap)
-- **Commits:** `c1875f0b`, `84043251`
+- **Commits:** `c1875f0b`, `84043251`, `3477c633`
 - **What:** Settings → Content blocking has a "YouTube" section below "Roqu Browser", collapsible like the language-specific lists ("Show YouTube options"), with switches in groups, all off by default:
   - Shorts: hide Shorts (shelves, in feeds, search, channel tab, sidebar); open Shorts as normal videos (`/shorts/ID` → `/watch?v=ID`).
   - Home: hide recommendations, topic chips, extra shelves (news, posts …); open Subscriptions instead of Home.
   - Video page: hide suggested videos, end screen (incl. autoplay countdown), info cards + watermark, comments, description, merch/tickets, Join button, information panels; turn off autoplay.
-  - Live streams: hide the live chat (also chat replays; in theater mode with its column beside the player, `#panels-full-bleed-container`).
+  - Live streams: hide the live chat (also chat replays; in theater mode also the chat's column beside the player, `#panels-full-bleed-container` while the page has `live-chat-present-and-expanded`; the player takes its width, and a `ResizeObserver` on `#movie_player` passes its growing on as a window resize, so YouTube fits the video to it).
   - Everywhere: hide mixes, extra shelves in search ("People also watched" …), Playables (games), Explore/More from YouTube in the sidebar, the notifications bell.
 - **How:** Built-in script `Base/res/ladybird/youtube-options.js` (`@match *://*.youtube.com/*`), loaded like the cookie banner script only while at least one option is on; the browser fills in the chosen options. Hiding is CSS (`display: none`), one rule per selector, so one broken selector doesn't take the others down. Redirects catch clicks before YouTube's own handler and `yt-navigate-finish` after its page moves; autoplay: its switch in the player is clicked off whenever it shows on.
 - **Storage:** `Settings.json`: `contentBlockers.youtubeOptions` (array of option names).
