@@ -105,7 +105,7 @@ Changes to this list are their own commits and are not listed here.
 - **Test:** `Meta/personal/cookie-banners-test/run.sh` (local pages in an offscreen browser: reject, settings → save, pay wall → accept, Usercentrics shadow DOM, cross-origin Sourcepoint frame, unrelated "Ablehnen" untouched; both modes and off).
 
 ### YouTube options (like Untrap)
-- **Commits:** `c1875f0b`, `84043251`, `3477c633`
+- **Commits:** `c1875f0b`, `84043251`, `3477c633`, `c672963a`
 - **What:** Settings → Content blocking has a "YouTube" section below "Roqu Browser", collapsible like the language-specific lists ("Show YouTube options"), with switches in groups, all off by default:
   - Shorts: hide Shorts (shelves, in feeds, search, channel tab, sidebar); open Shorts as normal videos (`/shorts/ID` → `/watch?v=ID`).
   - Home: hide recommendations, topic chips, extra shelves (news, posts …); open Subscriptions instead of Home.
