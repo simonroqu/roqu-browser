@@ -509,6 +509,11 @@ void View::forward_callbacks_to_ui(bool is_tab)
         }
     };
 
+    on_submit_login = [this](auto const&... arguments) {
+        if (auto* ui = ConnectionFromUI::the())
+            ui->async_view_submit_login(view_id(), arguments...);
+    };
+
     on_before_browser_initiated_navigation = [this] {
         if (auto* ui = ConnectionFromUI::the()) {
             push_state_to_ui();

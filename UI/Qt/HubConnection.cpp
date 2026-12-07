@@ -1084,6 +1084,12 @@ void HubConnection::view_request_set_prompt_text(u64 view_id, Utf16String messag
         view->on_request_set_prompt_text(move(message));
 }
 
+void HubConnection::view_submit_login(u64 view_id, URL::URL url, Utf16String username, Utf16String password)
+{
+    if (auto* view = RemoteView::find(view_id); view && view->on_submit_login)
+        view->on_submit_login(url, username, password);
+}
+
 void HubConnection::view_before_browser_initiated_navigation(u64 view_id)
 {
     if (auto* view = RemoteView::find(view_id); view && view->on_before_browser_initiated_navigation)

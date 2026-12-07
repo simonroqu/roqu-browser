@@ -214,6 +214,7 @@ private:
     virtual void view_request_confirm(u64 view_id, Utf16String message) override;
     virtual void view_request_prompt(u64 view_id, Utf16String message, Utf16String default_value) override;
     virtual void view_request_set_prompt_text(u64 view_id, Utf16String message) override;
+    virtual void view_submit_login(u64 view_id, URL::URL url, Utf16String username, Utf16String password) override;
     virtual void view_before_browser_initiated_navigation(u64 view_id) override;
     virtual void view_request_accept_dialog(u64 view_id) override;
     virtual void view_request_dismiss_dialog(u64 view_id) override;

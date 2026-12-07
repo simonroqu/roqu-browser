@@ -591,6 +591,9 @@ pub(crate) fn submit_form(
             return;
         }
 
+        // NB: Roqu reports the login before the submit event, as pages that log in by script cancel it.
+        report_submitted_login(main_thread, form);
+
         // 5. Let submitterButton be null if submitter is form. Otherwise, let submitterButton be submitter.
         let submitter_button = (submitter != form).then_some(submitter);
 
@@ -683,6 +686,51 @@ pub(crate) fn submit_form(
         &encoding,
         user_involvement,
     );
+}
+
+/// Tells the browser the login that the user submits with `form`, if it has a filled password field, so it can offer
+/// to save it.
+// ponytail: only logins submitted through a form; script logins without a form element are not seen.
+fn report_submitted_login(main_thread: &mut MainThread<'_>, form: NodeRef) {
+    let Some(elements) = associated_elements(form) else {
+        return;
+    };
+    let mut fields = Vec::new();
+    for index in 0..elements.len() {
+        let element = elements.get(index);
+        if element.class_id() != NodeClassId::HTMLInputElement {
+            continue;
+        }
+        let state = input_state::type_state(element);
+        if matches!(
+            state,
+            INPUT_TYPE_STATE_TEXT | INPUT_TYPE_STATE_EMAIL | INPUT_TYPE_STATE_TELEPHONE | INPUT_TYPE_STATE_PASSWORD
+        ) {
+            fields.push((state, input_state::value(main_thread, element)));
+        }
+    }
+    if let Some((username, password)) = submitted_login(fields) {
+        hooks::login_submitted(main_thread, form.document(), username, password);
+    }
+}
+
+/// The username and password among the text, email, telephone and password `fields` of a form, as type state and
+/// value in tree order: the username is the last filled field before the first filled password field (or empty), the
+/// password the last filled password field (on a form that changes a password, the new one).
+fn submitted_login(fields: Vec<(u8, ak::Utf16String)>) -> Option<(ak::Utf16String, ak::Utf16String)> {
+    let mut username = None;
+    let mut password = None;
+    for (state, value) in fields {
+        if value.is_empty() {
+            continue;
+        }
+        if state == INPUT_TYPE_STATE_PASSWORD {
+            password = Some(value);
+        } else if password.is_none() {
+            username = Some(value);
+        }
+    }
+    Some((username.unwrap_or_else(|| ak::Utf16String::from_ascii(b"")), password?))
 }
 
 /// The optional value of `element`, a submit button.
@@ -1496,5 +1544,52 @@ pub unsafe extern "C" fn rust_dom_supported_property_names(
     for name in supported_property_names(&main_thread, form) {
         // SAFETY: Guaranteed by the caller, and the string lives for the call.
         unsafe { append(names, name.raw_identity()) };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn field(state: u8, value: &str) -> (u8, ak::Utf16String) {
+        (state, ak::Utf16String::from_ascii(value.as_bytes()))
+    }
+
+    #[test]
+    fn finds_the_submitted_login() {
+        // A plain login form.
+        let (username, password) = submitted_login(vec![
+            field(INPUT_TYPE_STATE_TEXT, "search"),
+            field(INPUT_TYPE_STATE_EMAIL, "me@example.com"),
+            field(INPUT_TYPE_STATE_PASSWORD, "secret"),
+        ])
+        .unwrap();
+        assert_eq!(username, "me@example.com");
+        assert_eq!(password, "secret");
+
+        // A form that changes the password keeps the new one, and text after the password is no username.
+        let (username, password) = submitted_login(vec![
+            field(INPUT_TYPE_STATE_TEXT, "me"),
+            field(INPUT_TYPE_STATE_PASSWORD, "old"),
+            field(INPUT_TYPE_STATE_PASSWORD, ""),
+            field(INPUT_TYPE_STATE_PASSWORD, "new"),
+            field(INPUT_TYPE_STATE_TELEPHONE, "123"),
+        ])
+        .unwrap();
+        assert_eq!(username, "me");
+        assert_eq!(password, "new");
+
+        // A password alone, as on the second step of a login.
+        let (username, _) = submitted_login(vec![field(INPUT_TYPE_STATE_PASSWORD, "secret")]).unwrap();
+        assert!(username.is_empty());
+
+        // No filled password, no login.
+        assert!(
+            submitted_login(vec![
+                field(INPUT_TYPE_STATE_TEXT, "me"),
+                field(INPUT_TYPE_STATE_PASSWORD, "")
+            ])
+            .is_none()
+        );
     }
 }

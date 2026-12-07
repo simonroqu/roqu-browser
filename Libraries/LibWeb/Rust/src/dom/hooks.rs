@@ -582,6 +582,8 @@ pub struct ElementStepHooks {
         unsafe extern "C" fn(target: RawNodeRef, step: FormStep, other: RawNullableNodeRef, flag: bool) -> bool,
     /// See [`form_string`].
     pub form_string: unsafe extern "C" fn(target: RawNodeRef, string: FormString) -> usize,
+    /// See [`login_submitted`].
+    pub login_submitted: unsafe extern "C" fn(document: RawNodeRef, username: usize, password: usize),
     /// See [`fire_formdata_event`].
     pub fire_formdata_event: unsafe extern "C" fn(form: RawNodeRef, form_data: NonNull<c_void>),
     /// See [`selected_files`].
@@ -1272,6 +1274,20 @@ pub(crate) fn form_string(
     let raw = unsafe { (hooks(main_thread).element_steps.form_string)(target, string) };
     // SAFETY: See above.
     (raw != 0).then(|| unsafe { ak::Utf16String::from_raw_owned(raw) })
+}
+
+/// Tells the browser that the user submits a login from `document`, so it can offer to save it.
+///
+/// Allocates. Runs no script, and leaves the tree as it is.
+#[inline]
+pub(crate) fn login_submitted(
+    main_thread: &mut MainThread<'_>,
+    document: NodeRef,
+    username: ak::Utf16String,
+    password: ak::Utf16String,
+) {
+    // SAFETY: The callback is called on the main thread with a live document and one reference to each string.
+    unsafe { (hooks(main_thread).element_steps.login_submitted)(document, username.into_raw(), password.into_raw()) }
 }
 
 /// Fires an event named formdata at `form` using FormDataEvent, with the formData attribute initialized to the FormData

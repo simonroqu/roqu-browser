@@ -3309,6 +3309,17 @@ public:
             navigable->page().client().page_did_change_title(document.title());
     }
 
+    // Roqu: hands a login that the user submits in a top-level document to the browser, which offers to save it.
+    static void login_submitted(Node* document_node, size_t username, size_t password)
+    {
+        auto username_string = Utf16String::adopt_raw(username);
+        auto password_string = Utf16String::adopt_raw(password);
+        auto& document = as<Document>(*document_node);
+        auto navigable = document.navigable();
+        if (navigable && navigable->is_traversable())
+            navigable->page().client().page_did_submit_login(document.url(), username_string, password_string);
+    }
+
     static void image_map_areas_need_publication(Node* document_node)
     {
         as<Document>(*document_node).set_image_map_areas_need_publication();
@@ -4641,6 +4652,7 @@ static constexpr RustFFI::DomHooks s_rust_dom_hooks {
         .before_stepping_by_user_interaction = RustDOMHooks::before_stepping_by_user_interaction,
         .form_step = RustDOMHooks::form_step,
         .form_string = RustDOMHooks::form_string,
+        .login_submitted = RustDOMHooks::login_submitted,
         .fire_formdata_event = RustDOMHooks::fire_formdata_event,
         .selected_files = RustDOMHooks::selected_files,
         .face_submission_value = RustDOMHooks::face_submission_value,

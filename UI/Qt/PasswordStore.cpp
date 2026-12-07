@@ -4,7 +4,9 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
+#include <AK/Time.h>
 #include <LibCore/File.h>
+#include <LibURL/URL.h>
 #include <LibWebView/SavedLogins.h>
 #include <UI/Qt/BrowserWindow.h>
 #include <UI/Qt/ChromeStyle.h>
@@ -90,13 +92,9 @@ void load()
     process->start("secret-tool", QStringList { "lookup" } + keyring_attributes);
 }
 
-static ErrorOr<size_t> import_csv_file(QString const& path)
+// Adds new_logins to the keyring.
+static ErrorOr<void> save_logins(Vector<WebView::SavedLogin> new_logins)
 {
-    auto file = TRY(Core::File::open(ak_byte_string_from_qstring(path), Core::File::OpenMode::Read));
-    auto csv = TRY(file->read_until_eof());
-    auto new_logins = TRY(WebView::parse_login_csv(csv));
-    auto count = new_logins.size();
-
     // Read the keyring again, so logins saved since the browser started (or that it could not load) are kept.
     QProcess lookup;
     lookup.start("secret-tool", QStringList { "lookup" } + keyring_attributes);
@@ -114,6 +112,16 @@ static ErrorOr<size_t> import_csv_file(QString const& path)
         return Error::from_string_literal("secret-tool could not write to the keyring");
 
     s_logins = move(logins);
+    return {};
+}
+
+static ErrorOr<size_t> import_csv_file(QString const& path)
+{
+    auto file = TRY(Core::File::open(ak_byte_string_from_qstring(path), Core::File::OpenMode::Read));
+    auto csv = TRY(file->read_until_eof());
+    auto new_logins = TRY(WebView::parse_login_csv(csv));
+    auto count = new_logins.size();
+    TRY(save_logins(move(new_logins)));
     return count;
 }
 
@@ -294,6 +302,32 @@ void fill_logins(URL::URL const& url, u64 view_id)
         send_fill_script(url, view_id);
     else
         s_pending_fills.append({ url, view_id });
+}
+
+static void save_offered_login(QPointer<BrowserWindow> window_pointer, WebView::SavedLogin const& login)
+{
+    auto result = save_logins({ login });
+    if (!result.is_error() || !window_pointer)
+        return;
+    show_message(*window_pointer, "Couldn’t save password", qstring_from_ak_string(MUST(String::formatted("{}", result.error()))),
+        "Close", "Try Again", [window_pointer, login] { save_offered_login(window_pointer, login); });
+}
+
+void offer_to_save(BrowserWindow& window, URL::URL const& url, String username, String password)
+{
+    // Only asked for a site with nothing saved yet, and not before the keyring has answered, so nothing gets lost.
+    if (!s_loaded || (url.scheme() != "https"sv && url.scheme() != "http"sv))
+        return;
+    if (WebView::saved_login_fill_script(s_logins, url).has_value())
+        return;
+
+    auto host = qstring_from_ak_string(MUST(String::from_utf8(url.serialized_host())));
+    auto body = username.is_empty() ? QString("Without a username.") : QString("As %1.").arg(qstring_from_ak_string(username));
+    QPointer<BrowserWindow> window_pointer = &window;
+    WebView::SavedLogin login { url.origin().serialize(), move(username), move(password), UnixDateTime::now().milliseconds_since_epoch() };
+    show_message(window, QString("Save password for %1?").arg(host), body, "Not Now", "Save", [window_pointer, login = move(login)] {
+        save_offered_login(window_pointer, login);
+    });
 }
 
 }

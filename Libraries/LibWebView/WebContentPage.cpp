@@ -1410,6 +1410,12 @@ void WebContentPage::did_request_set_prompt_text(Utf16String message)
         view().on_request_set_prompt_text(message);
 }
 
+void WebContentPage::did_submit_login(URL::URL url, Utf16String username, Utf16String password)
+{
+    if (view().on_submit_login)
+        view().on_submit_login(url, username, password);
+}
+
 void WebContentPage::did_request_accept_dialog()
 {
     if (view().on_request_accept_dialog)

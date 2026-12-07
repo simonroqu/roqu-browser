@@ -1696,6 +1696,11 @@ void PageClient::page_did_request_set_prompt_text(Utf16String const& text)
     client().async_did_request_set_prompt_text(m_id, text);
 }
 
+void PageClient::page_did_submit_login(URL::URL const& url, Utf16String const& username, Utf16String const& password)
+{
+    client().async_did_submit_login(m_id, url, username, password);
+}
+
 void PageClient::prompt_closed(Optional<Utf16String> response)
 {
     page().prompt_closed(move(response));

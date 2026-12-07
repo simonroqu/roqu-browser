@@ -477,6 +477,10 @@ void Tab::initialize(Optional<u64> hub_view_id)
         m_javascript_dialog->set_prompt_text(qstring_from_utf16_string(message));
     };
 
+    view().on_submit_login = [this](auto const& url, auto const& username, auto const& password) {
+        PasswordStore::offer_to_save(*m_window, url, username.to_utf8(), password.to_utf8());
+    };
+
     m_javascript_dialog->on_complete = [this](auto type, bool accepted, auto const& prompt_text) {
         if (m_javascript_dialog->blocks_further_dialogs())
             m_javascript_dialogs_blocked_for_document = true;
