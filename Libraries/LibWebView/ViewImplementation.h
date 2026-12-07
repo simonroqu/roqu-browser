@@ -796,6 +796,7 @@ public:
     Function<void(AuthenticationRequestId, URL::URL const&, NavigatesTopLevelTraversable)> on_request_authentication;
     Function<void(AuthenticationRequestId)> on_cancel_authentication_request;
     Function<void(bool is_covered)> on_page_cover_change;
+    Function<void(URL::URL const& url, Utf16String const& username, Utf16String const& password)> on_submit_login;
     Function<void()> on_before_browser_initiated_navigation;
     Function<void(URL::URL const&, URL::Origin const&, ExternalURLHandler const&, Function<void(bool)>)> on_request_external_url_confirmation;
     Function<void()> on_request_accept_dialog;

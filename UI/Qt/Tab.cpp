@@ -415,6 +415,10 @@ void Tab::initialize(Optional<u64> hub_view_id)
         update_tab_icon();
     };
 
+    view().on_submit_login = [this](auto const& url, auto const& username, auto const& password) {
+        PasswordStore::offer_to_save(*m_window, url, username.to_utf8(), password.to_utf8());
+    };
+
     view().on_web_content_crashed = [this](auto) {
         m_page_dialogs->did_crash();
         m_page_prompts->did_crash();

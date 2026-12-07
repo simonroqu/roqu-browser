@@ -441,6 +441,7 @@ public:
     Function<void(u64 request_id, URL::URL const&, bool navigates_top_level_traversable)> on_request_authentication;
     decltype(Hub::View::on_cancel_authentication_request) on_cancel_authentication_request;
     decltype(Hub::View::on_page_cover_change) on_page_cover_change;
+    decltype(Hub::View::on_submit_login) on_submit_login;
     decltype(Hub::View::on_before_browser_initiated_navigation) on_before_browser_initiated_navigation;
     Function<void(URL::URL const&, URL::Origin const&, String const& application_name, Function<void(bool)>)> on_request_external_url_confirmation;
     decltype(Hub::View::on_request_accept_dialog) on_request_accept_dialog;

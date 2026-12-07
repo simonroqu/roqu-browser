@@ -557,6 +557,7 @@ endpoint HubClient
     view_cancel_authentication_request(u64 view_id, u64 request_id) =|
     // A navigation that asks the user to sign in covers the page that the view shows until its document is there.
     view_page_cover_change(u64 view_id, bool is_covered) =|
+    view_submit_login(u64 view_id, URL::URL url, Utf16String username, Utf16String password) =|
     view_before_browser_initiated_navigation(u64 view_id) =|
     view_request_accept_dialog(u64 view_id) =|
     view_request_dismiss_dialog(u64 view_id) =|
