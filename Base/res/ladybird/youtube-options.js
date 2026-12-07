@@ -72,12 +72,12 @@
             "ytd-info-panel-content-renderer",
         ],
         joinButton: ["#sponsor-button"],
-        // NB: In theater mode the chat sits in a column of its own beside the player, which would stay as a black bar.
+        // NB: In theater mode YouTube keeps a column beside the player for the chat, which would stay as a black bar.
         liveChat: [
             "ytd-watch-flexy #chat",
             "ytd-live-chat-frame",
             "#chat-container",
-            "ytd-watch-flexy #panels-full-bleed-container:has(ytd-live-chat-frame)",
+            "ytd-watch-flexy[live-chat-present-and-expanded] #panels-full-bleed-container",
         ],
         searchShelves: [
             "ytd-search ytd-shelf-renderer",
@@ -98,16 +98,30 @@
         notifications: ["ytd-notification-topbar-button-renderer"],
     };
 
+    // What else each option changes in YouTube's style, as whole rules.
+    const RESTYLED = {
+        // The player takes the room of the theater mode's chat column.
+        liveChat: [
+            "ytd-watch-flexy[live-chat-present-and-expanded] #player-full-bleed-container { width: 100% !important; max-width: none !important; flex: 1 1 auto !important; }",
+        ],
+    };
+
     // Options that change what YouTube does rather than what it shows.
     const BEHAVIOURS = ["shortsAsVideos", "homeToSubscriptions", "noAutoplay"];
 
     // How often a watch page is checked for autoplay switching itself back on.
     const AUTOPLAY_CHECK_INTERVAL_MS = 1000;
+    // How often the page is checked for a new player, as YouTube replaces it between some of its pages.
+    const PLAYER_CHECK_INTERVAL_MS = 1000;
 
-    const css = Object.entries(HIDDEN)
-        .filter(([name]) => OPTIONS.has(name))
-        .flatMap(([, selectors]) => selectors.map(selector => `${selector} { display: none !important; }`))
-        .join("\n");
+    const css = [
+        ...Object.entries(HIDDEN)
+            .filter(([name]) => OPTIONS.has(name))
+            .flatMap(([, selectors]) => selectors.map(selector => `${selector} { display: none !important; }`)),
+        ...Object.entries(RESTYLED)
+            .filter(([name]) => OPTIONS.has(name))
+            .flatMap(([, rules]) => rules),
+    ].join("\n");
 
     // NB: At document start the page may have no root element yet, which the style waits for.
     const addStyle = () => {
@@ -164,6 +178,20 @@
             true
         );
         window.addEventListener("yt-navigate-finish", redirectIfNeeded);
+    }
+
+    // YouTube fits the video to its player when the window resizes, not when the player does, as it does once the chat's
+    // column is gone. So the player growing or shrinking is passed on as a resize of the window.
+    if (OPTIONS.has("liveChat")) {
+        let observedPlayer = null;
+        const observer = new ResizeObserver(() => window.dispatchEvent(new Event("resize")));
+        setInterval(() => {
+            const player = document.getElementById("movie_player");
+            if (!player || player === observedPlayer) return;
+            observer.disconnect();
+            observer.observe(player);
+            observedPlayer = player;
+        }, PLAYER_CHECK_INTERVAL_MS);
     }
 
     // YouTube remembers autoplay as a switch in its player, which is turned off whenever it shows on.
