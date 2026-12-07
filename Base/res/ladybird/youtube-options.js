@@ -72,7 +72,13 @@
             "ytd-info-panel-content-renderer",
         ],
         joinButton: ["#sponsor-button"],
-        liveChat: ["ytd-watch-flexy #chat", "ytd-live-chat-frame", "#chat-container"],
+        // NB: In theater mode the chat sits in a column of its own beside the player, which would stay as a black bar.
+        liveChat: [
+            "ytd-watch-flexy #chat",
+            "ytd-live-chat-frame",
+            "#chat-container",
+            "ytd-watch-flexy #panels-full-bleed-container:has(ytd-live-chat-frame)",
+        ],
         searchShelves: [
             "ytd-search ytd-shelf-renderer",
             "ytd-search ytd-horizontal-card-list-renderer",
