@@ -53,6 +53,15 @@ WEBVIEW_API SubmittedLoginChange submitted_login_change(Vector<SavedLogin> const
 // The site of url that its logins are shared within: its registrable domain, or its host where it has none.
 WEBVIEW_API String saved_login_site(URL::URL const&);
 
+// The saved logins in the system keyring (Secret Service), through secret-tool. Both block until it answers.
+WEBVIEW_API ErrorOr<Vector<SavedLogin>> read_saved_logins_from_keyring();
+WEBVIEW_API ErrorOr<void> write_saved_logins_to_keyring(Vector<SavedLogin> const&);
+
+// Whether this system can tell if a password is the one the user logs in with, and whether it is. Checking blocks; a
+// wrong password takes PAM a moment, on purpose.
+WEBVIEW_API bool can_check_user_password();
+WEBVIEW_API bool check_user_password(StringView);
+
 // A script for the top-level document of url that fills its login forms with the best login of its site, and lets
 // the user pick another one from a list at the fields, if any login belongs to it.
 WEBVIEW_API Optional<String> saved_login_fill_script(Vector<SavedLogin> const&, URL::URL const&);

@@ -96,21 +96,9 @@ void load()
 static ErrorOr<void> save_logins(Vector<WebView::SavedLogin> new_logins)
 {
     // Read the keyring again, so logins saved since the browser started (or that it could not load) are kept.
-    QProcess lookup;
-    lookup.start("secret-tool", QStringList { "lookup" } + keyring_attributes);
-    if (!lookup.waitForFinished(-1))
-        return Error::from_string_literal("secret-tool is not installed (package libsecret)");
-    auto logins = TRY(logins_from_keyring_output(lookup));
+    auto logins = TRY(WebView::read_saved_logins_from_keyring());
     WebView::merge_saved_logins(logins, move(new_logins));
-
-    QProcess store;
-    store.start("secret-tool", QStringList { "store", "--label=Roqu Browser saved logins" } + keyring_attributes);
-    auto json = WebView::serialize_saved_logins(logins);
-    store.write(json.bytes_as_string_view().characters_without_null_termination(), static_cast<qint64>(json.bytes().size()));
-    store.closeWriteChannel();
-    if (!store.waitForFinished(-1) || store.exitStatus() != QProcess::NormalExit || store.exitCode() != 0)
-        return Error::from_string_literal("secret-tool could not write to the keyring");
-
+    TRY(WebView::write_saved_logins_to_keyring(logins));
     s_logins = move(logins);
     return {};
 }

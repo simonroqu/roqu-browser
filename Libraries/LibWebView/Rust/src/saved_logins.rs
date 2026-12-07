@@ -238,6 +238,164 @@ pub unsafe extern "C" fn webview_submitted_login_change(
     })
 }
 
+/// Why the keyring could not be read or written.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum KeyringError {
+    /// secret-tool (libsecret) is not installed.
+    NotInstalled,
+    /// secret-tool could not read or write the keyring, e.g. as it is locked and the user said no.
+    Failed,
+}
+
+// The saved logins are one item in the system keyring (Secret Service, e.g. GNOME Keyring), which keeps them encrypted.
+// ponytail: talks to the keyring through libsecret's secret-tool instead of D-Bus; link libsecret if that's too slow.
+const KEYRING_ATTRIBUTES: [&str; 4] = ["application", "org.ladybird.Ladybird", "type", "saved-logins"];
+const KEYRING_LABEL: &str = "--label=Roqu Browser saved logins";
+
+/// The saved logins as their JSON, empty while there are none.
+pub fn read_keyring() -> Result<Vec<u8>, KeyringError> {
+    let output = std::process::Command::new("secret-tool")
+        .arg("lookup")
+        .args(KEYRING_ATTRIBUTES)
+        .stdin(std::process::Stdio::null())
+        .output()
+        .map_err(|_| KeyringError::NotInstalled)?;
+    if output.status.success() {
+        return Ok(output.stdout);
+    }
+    // NB: secret-tool exits with 1 and says nothing when there's no item yet.
+    if output.stdout.is_empty() && output.stderr.is_empty() {
+        return Ok(Vec::new());
+    }
+    Err(KeyringError::Failed)
+}
+
+/// Replaces the saved logins with `json`.
+pub fn write_keyring(json: &[u8]) -> Result<(), KeyringError> {
+    use std::io::Write;
+    let mut child = std::process::Command::new("secret-tool")
+        .arg("store")
+        .arg(KEYRING_LABEL)
+        .args(KEYRING_ATTRIBUTES)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map_err(|_| KeyringError::NotInstalled)?;
+    let written = child
+        .stdin
+        .take()
+        .is_some_and(|mut stdin| stdin.write_all(json).is_ok());
+    let succeeded = child.wait().is_ok_and(|status| status.success());
+    if written && succeeded {
+        Ok(())
+    } else {
+        Err(KeyringError::Failed)
+    }
+}
+
+// PAM's helper that tells whether a password is that of the user who runs it, without root rights (it is set-uid).
+const USER_PASSWORD_CHECKERS: [&str; 3] = ["/usr/bin/unix_chkpwd", "/usr/sbin/unix_chkpwd", "/sbin/unix_chkpwd"];
+
+fn user_password_checker() -> Option<&'static str> {
+    USER_PASSWORD_CHECKERS
+        .into_iter()
+        .find(|path| std::path::Path::new(path).exists())
+}
+
+/// Whether this system can check the user's password.
+pub fn can_check_user_password() -> bool {
+    user_password_checker().is_some()
+}
+
+/// Whether `password` is the password that the user logs in to this computer with, as PAM checks it. A wrong one takes
+/// PAM a moment to answer, on purpose. Blocks until then.
+pub fn check_user_password(password: &[u8]) -> bool {
+    use std::io::Write;
+    if password.is_empty() || password.contains(&0) {
+        return false;
+    }
+    let Some(checker) = user_password_checker() else {
+        return false;
+    };
+    // NB: unix_chkpwd checks only the user who runs it, and refuses another name.
+    let Some(user) = std::env::var_os("USER").or_else(|| std::env::var_os("LOGNAME")) else {
+        return false;
+    };
+    let Ok(mut child) = std::process::Command::new(checker)
+        .arg(user)
+        .arg("nonull")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+    else {
+        return false;
+    };
+    // NB: It reads the password up to a NUL, as pam_unix hands it over.
+    let written = child
+        .stdin
+        .take()
+        .is_some_and(|mut stdin| stdin.write_all(password).is_ok() && stdin.write_all(&[0]).is_ok());
+    let succeeded = child.wait().is_ok_and(|status| status.success());
+    written && succeeded
+}
+
+#[repr(u8)]
+pub enum FfiKeyringResult {
+    Ok,
+    NotInstalled,
+    Failed,
+}
+
+fn ffi_keyring_result(result: Result<(), KeyringError>) -> FfiKeyringResult {
+    match result {
+        Ok(()) => FfiKeyringResult::Ok,
+        Err(KeyringError::NotInstalled) => FfiKeyringResult::NotInstalled,
+        Err(KeyringError::Failed) => FfiKeyringResult::Failed,
+    }
+}
+
+/// Reads the saved logins' JSON from the keyring into `on_json`, which gets empty bytes while there are none.
+///
+/// # Safety
+/// `on_json` takes `context`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn webview_read_saved_logins_keyring(
+    context: *mut c_void,
+    on_json: unsafe extern "C" fn(context: *mut c_void, json: FfiBytes),
+) -> FfiKeyringResult {
+    abort_on_panic(|| {
+        let json = read_keyring();
+        if let Ok(json) = &json {
+            // SAFETY: The callback takes the context, and the bytes live for the call.
+            unsafe { on_json(context, FfiBytes::from_slice(json)) };
+        }
+        ffi_keyring_result(json.map(|_| ()))
+    })
+}
+
+/// # Safety
+/// The bytes are valid for the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn webview_write_saved_logins_keyring(json: FfiBytes) -> FfiKeyringResult {
+    // SAFETY: The caller says so.
+    abort_on_panic(|| ffi_keyring_result(write_keyring(unsafe { json.as_slice() })))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn webview_can_check_user_password() -> bool {
+    abort_on_panic(can_check_user_password)
+}
+
+/// # Safety
+/// The bytes are valid for the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn webview_check_user_password(password: FfiBytes) -> bool {
+    // SAFETY: The caller says so.
+    abort_on_panic(|| check_user_password(unsafe { password.as_slice() }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -318,5 +476,12 @@ mod tests {
             submitted_login_change(&page, &logins, "me", "old"),
             SubmittedLoginChange::New
         );
+    }
+
+    #[test]
+    fn refuses_empty_or_cut_passwords_without_asking() {
+        // NB: Never with a real password: a wrong one would count as a failed login of the user.
+        assert!(!check_user_password(b""));
+        assert!(!check_user_password(b"before\0after"));
     }
 }

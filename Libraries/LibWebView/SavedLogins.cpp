@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
+#include <AK/ByteBuffer.h>
 #include <AK/JsonArray.h>
 #include <AK/JsonObject.h>
 #include <AK/JsonValue.h>
@@ -423,6 +424,45 @@ SubmittedLoginChange submitted_login_change(Vector<SavedLogin> const& logins, UR
         return { SubmittedLoginChange::Kind::Update, updated_index };
     }
     VERIFY_NOT_REACHED();
+}
+
+static Error keyring_error(FFI::FfiKeyringResult result)
+{
+    if (result == FFI::FfiKeyringResult::NotInstalled)
+        return Error::from_string_literal("secret-tool is not installed (package libsecret)");
+    return Error::from_string_literal("secret-tool could not use the keyring");
+}
+
+ErrorOr<Vector<SavedLogin>> read_saved_logins_from_keyring()
+{
+    ByteBuffer json;
+    auto result = FFI::webview_read_saved_logins_keyring(&json, [](void* context, FFI::FfiBytes bytes) {
+        static_cast<ByteBuffer*>(context)->append(bytes.data, bytes.length);
+    });
+    if (result != FFI::FfiKeyringResult::Ok)
+        return keyring_error(result);
+    if (json.is_empty())
+        return Vector<SavedLogin> {};
+    return parse_saved_logins(StringView { json.bytes() });
+}
+
+ErrorOr<void> write_saved_logins_to_keyring(Vector<SavedLogin> const& logins)
+{
+    auto json = serialize_saved_logins(logins);
+    auto result = FFI::webview_write_saved_logins_keyring(ffi_bytes(json));
+    if (result != FFI::FfiKeyringResult::Ok)
+        return keyring_error(result);
+    return {};
+}
+
+bool can_check_user_password()
+{
+    return FFI::webview_can_check_user_password();
+}
+
+bool check_user_password(StringView password)
+{
+    return FFI::webview_check_user_password({ reinterpret_cast<u8 const*>(password.characters_without_null_termination()), password.length() });
 }
 
 String saved_login_site(URL::URL const& url)

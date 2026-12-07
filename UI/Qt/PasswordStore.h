@@ -20,7 +20,7 @@ class BrowserWindow;
 // encrypted. The browser only holds them in memory.
 namespace Ladybird::PasswordStore {
 
-// Reads the logins from the keyring in the background.
+// Reads the logins from the keyring in the background, also again once Settings changed them.
 void load();
 
 // Asks which browser to import from, explains how to export its passwords as CSV, and adds them to the keyring.

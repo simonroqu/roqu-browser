@@ -512,6 +512,12 @@ void Application::set_clipboard_text(String text, ClipboardType type)
         WebView::Application::set_clipboard_text(move(text), type);
 }
 
+void Application::saved_logins_changed()
+{
+    if (auto* ui = ConnectionFromUI::the())
+        ui->send<Messages::HubClient::AppSavedLoginsChanged>();
+}
+
 void Application::insert_clipboard_item(Web::Clipboard::SystemClipboardItem item)
 {
     if (auto* ui = ConnectionFromUI::the())
