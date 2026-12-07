@@ -84,8 +84,11 @@
             "ytd-search ytd-horizontal-card-list-renderer",
             "ytd-search grid-shelf-view-model",
         ],
+        // NB: Explore's first entries are YouTube's own channels for music and live streams and its movie store; the rest
+        //     only exists once "Show more" is clicked.
         explore: [
-            'ytd-guide-section-renderer:has(a[href^="/feed/trending"], a[href^="/feed/explore"], a[href^="/gaming"])',
+            'ytd-guide-section-renderer:has(a[href^="/feed/trending"], a[href^="/feed/explore"], a[href^="/gaming"], a[href="/feed/storefront"])',
+            'ytd-guide-section-renderer:has(a[href="/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ"], a[href="/channel/UC4R8DWoMoI7CAwX8_LjQHig"])',
             'ytd-guide-section-renderer:has(a[href="/premium"], a[href^="https://music.youtube.com"], a[href^="https://www.youtubekids.com"])',
             'ytd-mini-guide-entry-renderer:has(a[href^="/feed/explore"], a[href^="/feed/trending"])',
         ],
