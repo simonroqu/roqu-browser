@@ -42,8 +42,9 @@ case "$architecture" in
         ;;
 esac
 
-name="ladybird-${version}-Linux-${architecture}.AppImage"
-update_information="zsync|https://download.ladybird.org/linux/latest/ladybird-Linux-${architecture}.AppImage.zsync"
+# AppImageUpdate finds Roqu's updates in the newest release on its GitHub repository.
+name="roqu-browser-${version}-Linux-${architecture}.AppImage"
+update_information="gh-releases-zsync|simonroqu|roqu-browser|latest|roqu-browser-*-Linux-${architecture}.AppImage.zsync"
 
 work_directory=$(mktemp -d)
 trap 'rm -rf "$work_directory"' EXIT

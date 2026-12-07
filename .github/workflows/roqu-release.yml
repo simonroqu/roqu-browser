@@ -1,0 +1,192 @@
+name: Roqu Release
+
+# Builds Roqu Browser for Linux (AppImage) and macOS (disk image) on GitHub's own runners.
+# - Pushing a tag v<Ladybird version>.<Roqu release>, such as v2026.49.2.1, publishes a GitHub release with them.
+# - Running it by hand (Actions → Roqu Release → Run workflow) only builds, as artifacts of the run, to try it out.
+# Based on Ladybird's build-release.yml, which runs only in Ladybird's repository and on paid runners.
+
+run-name: ${{ github.ref_type == 'tag' && format('Roqu Release {0}', github.ref_name) || 'Roqu test build' }}
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  Build:
+    name: ${{ matrix.os_name }}, ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    container: ${{ fromJSON(matrix.container) }}
+    timeout-minutes: 360
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Built on Ubuntu 24.04, the oldest system Ladybird builds for, so that the AppImage runs on systems with the
+          # same glibc or newer. The volumes let the job delete the runner's preinstalled SDKs, for disk space.
+          - os_name: 'Linux'
+            arch: 'x86_64'
+            runner: 'ubuntu-24.04'
+            container: >-
+              {"image": "docker.io/library/ubuntu:24.04",
+               "volumes": ["/usr/share/dotnet:/host/dotnet", "/usr/local/lib/android:/host/android",
+                           "/opt/ghc:/host/ghc", "/opt/hostedtoolcache:/host/toolcache"]}
+
+          - os_name: 'macOS'
+            arch: 'arm64'
+            runner: 'macos-26'
+            container: 'null'
+
+    steps:
+      - name: Free disk space
+        if: ${{ matrix.os_name == 'Linux' }}
+        run: |
+          rm -rf /host/dotnet/* /host/android/* /host/ghc/* /host/toolcache/*
+          df -h /
+
+      - name: Install git
+        if: ${{ matrix.os_name == 'Linux' }}
+        run: |
+          apt-get update -o APT::Update::Error-Mode=any
+          apt-get install -y --no-install-recommends ca-certificates git xz-utils
+
+      - uses: actions/checkout@v7.0.1
+
+      - name: Set the version
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == tag ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            version="0.0.0.${GITHUB_RUN_NUMBER}"
+          fi
+          if ! [[ "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "The tag must look like v2026.49.2.1 (Ladybird's version, then Roqu's release on it)." >&2
+            exit 1
+          fi
+          echo "VERSION=${version}" >> "$GITHUB_ENV"
+          echo "THIRD_PARTY_SOURCES_URL=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/v${version}" >> "$GITHUB_ENV"
+
+      - name: Install the build dependencies
+        if: ${{ matrix.os_name == 'Linux' }}
+        run: ./Meta/Docker/ci/install-build-dependencies.sh
+
+      - name: Set up the environment
+        uses: $/.github/actions/setup
+        with:
+          os: ${{ matrix.os_name }}
+          arch: ${{ matrix.arch }}
+          toolchain: 'Clang'
+          build_preset: 'Distribution'
+          use_caches: 'false'
+
+      # vcpkg builds the dependencies (Qt, Skia, FFmpeg …) while CMake configures, which takes most of the first run.
+      # Its binary cache is saved right after, even if the build fails later, so that a rerun starts from there.
+      - name: Restore the vcpkg cache
+        id: vcpkg-cache
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: Build/caches/vcpkg-binary-cache
+          key: roqu-vcpkg-${{ matrix.os_name }}-${{ matrix.arch }}-${{ hashFiles('vcpkg.json', 'Meta/CMake/vcpkg/**') }}
+          restore-keys: roqu-vcpkg-${{ matrix.os_name }}-${{ matrix.arch }}-
+
+      - name: Configure
+        shell: bash
+        run: |
+          options=(
+            -DLADYBIRD_BASELINE_CPU_TARGET=ON
+            -DBUILD_TESTING=OFF
+            "-DLADYBIRD_VERSION=${VERSION}"
+            "-DPython3_EXECUTABLE=${pythonLocation}/bin/python"
+            # Ladybird's update check and Sparkle would offer Ladybird's releases and replace Roqu with them.
+            -DLADYBIRD_ENABLE_UPDATE_CHECK=OFF
+            -DLADYBIRD_ENABLE_SPARKLE=OFF
+          )
+          if [[ "${{ matrix.os_name }}" == Linux ]]; then
+            CC=clang CXX=clang++
+            # Ubuntu 24.04's Qt is too old, so vcpkg builds Qt.
+            options+=(-DLADYBIRD_BUILD_QT=ON)
+          else
+            CC=$(xcrun --find clang) CXX=$(xcrun --find clang++)
+          fi
+          # vcpkg builds the dependencies with the compiler in CC and CXX.
+          export CC CXX
+          cmake --preset Distribution -B Build "${options[@]}" -DCMAKE_C_COMPILER="${CC}" -DCMAKE_CXX_COMPILER="${CXX}"
+
+      - name: Save the vcpkg cache
+        if: ${{ always() && steps.vcpkg-cache.outputs.cache-hit != 'true' && hashFiles('Build/caches/vcpkg-binary-cache/**') != '' }}
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: Build/caches/vcpkg-binary-cache
+          key: roqu-vcpkg-${{ matrix.os_name }}-${{ matrix.arch }}-${{ hashFiles('vcpkg.json', 'Meta/CMake/vcpkg/**') }}
+
+      - name: Build
+        run: cmake --build Build
+
+      - name: Package the AppImage
+        if: ${{ matrix.os_name == 'Linux' }}
+        run: ./Meta/package-appimage.sh Build "${VERSION}" "${{ matrix.arch }}" packages
+
+      # Not notarized (that needs a paid Apple developer account), only signed ad hoc, which Apple silicon requires.
+      - name: Package the disk image
+        if: ${{ matrix.os_name == 'macOS' }}
+        run: |
+          cmake --install Build --prefix Install --strip
+          mkdir -p dmg packages
+          cp -R "Install/bundle/Roqu Browser.app" dmg/
+          codesign --force --deep --sign - "dmg/Roqu Browser.app"
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname "Roqu Browser" -srcfolder dmg -format UDZO \
+            "packages/roqu-browser-${VERSION}-macOS-${{ matrix.arch }}.dmg"
+
+      # The LGPL libraries' source code, which LICENSES.txt in the app links to in the release.
+      - name: Package the source code of the LGPL libraries
+        shell: bash
+        run: |
+          cmake --build Build --target third_party_sources
+          mkdir -p packages/third-party
+          tar -xf Build/third-party-sources.tar -C packages/third-party
+
+      - name: Upload
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: roqu-browser-${{ matrix.os_name }}-${{ matrix.arch }}
+          path: packages/
+          if-no-files-found: error
+
+  Release:
+    if: ${{ github.ref_type == 'tag' }}
+    needs: Build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          path: packages
+          merge-multiple: true
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          ladybird="${version%.*}"
+          cat > notes.md <<EOF
+          Roqu Browser ${version}, based on [Ladybird ${ladybird}](https://github.com/LadybirdBrowser/ladybird/releases/tag/${ladybird}).
+
+          **Linux:** download the \`.AppImage\`, make it executable (\`chmod +x\`) and start it.
+
+          **macOS (Apple silicon):** open the \`.dmg\` and drag Roqu Browser to Applications. The app isn't notarized by
+          Apple, so macOS blocks the first start: open System Settings → Privacy & Security and click "Open Anyway".
+
+          The \`.tar\` files are the source code of the LGPL libraries in these builds.
+          EOF
+          mapfile -t files < <(find packages -type f)
+          gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --title "Roqu Browser ${version}" \
+            --notes-file notes.md "${files[@]}"

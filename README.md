@@ -29,7 +29,14 @@ The full list, with every commit, is in [`PERSONAL.md`](PERSONAL.md).
 
 ## How do I run this?
 
-There are no releases; build it yourself with Ladybird's [build instructions](Documentation/BuildInstructionsLadybird.md):
+Download it from the [releases](https://github.com/simonroqu/roqu-browser/releases/latest):
+
+- **Linux:** the `.AppImage`; make it executable (`chmod +x`) and start it. It runs on most distributions from Ubuntu 24.04
+  on, and AppImageUpdate updates it from the newest release.
+- **macOS (Apple silicon):** the `.dmg`; drag Roqu Browser to Applications. The app isn't notarized by Apple, so macOS
+  blocks the first start: open System Settings → Privacy & Security and click "Open Anyway".
+
+Or build it yourself with Ladybird's [build instructions](Documentation/BuildInstructionsLadybird.md):
 
 ```sh
 ./Meta/ladybird.py run

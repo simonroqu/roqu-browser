@@ -44,8 +44,12 @@ LGPL_MARKER = "GNU LESSER GENERAL PUBLIC LICENSE"
 
 LGPL_LIBRARIES_PATH = pathlib.PurePosixPath("Meta/CMake/lgpl-libraries.txt")
 
-# Release-tools publishes the source archives of the LGPL ports there, for every release that ships them.
-THIRD_PARTY_SOURCES_URL = "https://download.ladybird.org/third-party"
+# Where the source archives of the LGPL ports are published, for every release that ships them. Roqu's release
+# workflow attaches them to its GitHub release and passes that address in.
+THIRD_PARTY_SOURCES_URL = os.environ.get("THIRD_PARTY_SOURCES_URL", "https://download.ladybird.org/third-party")
+
+# The source code that the binaries of this build are built from.
+SOURCE_CODE = "Roqu Browser at https://github.com/simonroqu/roqu-browser"
 
 # Ladybird's vcpkg asset cache, which holds the source downloads of the ports by their SHA-512.
 VCPKG_ASSET_CACHE_URL = "https://vcpkg-assets.ladybird.org/source-assets"
@@ -754,7 +758,7 @@ def generate(args: argparse.Namespace) -> str:
             introduction += [f"  {library}", f"    {THIRD_PARTY_SOURCES_URL}/{archive_name()}"]
         introduction += [
             "",
-            "The source code of Ladybird at https://github.com/LadybirdBrowser/ladybird contains everything needed to",
+            f"The source code of {SOURCE_CODE} contains everything needed to",
             "build it against modified versions of these libraries.",
         ]
     elif lgpl:
@@ -764,7 +768,7 @@ def generate(args: argparse.Namespace) -> str:
             "",
             *[f"  {library}" for library, _ in lgpl],
             "",
-            "The source code of Ladybird at https://github.com/LadybirdBrowser/ladybird contains everything needed to",
+            f"The source code of {SOURCE_CODE} contains everything needed to",
             "build it against modified versions of these libraries, and the build downloads the source code of each",
             "of them in the version listed here.",
         ]
