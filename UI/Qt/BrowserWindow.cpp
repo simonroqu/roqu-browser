@@ -836,6 +836,7 @@ void BrowserWindow::update_tabs_display()
     m_tabs_container->set_vertical_tabs_position(position);
     m_tabs_container->set_everything_in_sidebar(settings.everything_in_sidebar);
     m_tabs_container->tab_bar()->set_horizontal_tab_min_width_preset(settings.horizontal_tab_min_width_preset);
+    m_tabs_container->set_compact_top_bar(settings.compact_top_bar);
 }
 
 void BrowserWindow::toggle_sidebar()
