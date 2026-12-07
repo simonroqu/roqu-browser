@@ -77,7 +77,8 @@ runs:
       if: ${{ inputs.os == 'macOS' }}
       uses: maxim-lobanov/setup-xcode@v1.7.0
       with:
-        xcode-version: '27'
+        # Roqu: the newest installed Xcode (27 on Ladybird's runners, 26 on GitHub's own; Ladybird needs 26 or newer).
+        xcode-version: 'latest-stable'
 
     - name: 'Install Dependencies'
       if: ${{ inputs.os == 'macOS' }}
