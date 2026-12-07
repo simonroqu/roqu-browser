@@ -240,6 +240,19 @@ Utf16String ContentBlocker::cosmetic_style_sheet_for_url(URL::URL const& url, Re
         ids_bytes.bytes()));
 }
 
+Utf16String ContentBlocker::injected_script_for_url(URL::URL const& url) const
+{
+    if (!has_rules())
+        return {};
+
+    auto url_string = serialized_url(url);
+    MutexLocker locker(m_mutex);
+    auto* engine = m_engine.load();
+    if (!engine)
+        return {};
+    return take_rust_utf16_string(ContentBlocking::FFI::rust_content_blocker_injected_script(engine, url_string.bytes()));
+}
+
 bool ContentBlocker::has_generic_cosmetic_selectors_for_url(URL::URL const& url, ReadonlySpan<Utf16FlyString> classes, ReadonlySpan<Utf16FlyString> ids) const
 {
     if (!has_cosmetic_rules())

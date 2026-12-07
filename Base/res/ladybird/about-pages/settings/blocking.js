@@ -104,6 +104,13 @@ function loadRoquBlocking(settings) {
             enabled => ladybird.sendMessage("setResponseRewritesEnabled", enabled)
         ),
         createCookieBannerRow(settings.contentBlockers),
+        createRoquRow(
+            "roqu-ubo-scriptlets",
+            "uBlock Origin scriptlets",
+            "Runs the scriptlets of the filter lists (needs the uBlock filters lists)",
+            settings.contentBlockers.uboScriptlets,
+            enabled => ladybird.sendMessage("setUboScriptletsEnabled", enabled)
+        ),
     ];
     for (const script of settings.userScripts ?? []) {
         rows.push(

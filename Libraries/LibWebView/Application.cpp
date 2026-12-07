@@ -918,6 +918,30 @@ void Application::rebuild_content_blocker_list_paths()
     }
 }
 
+// personal: the built-in lists of uBlock Origin may use its trusted scriptlets. They go first,
+// and the scriptlet resources last, and a first line that only the browser writes, "! roqu:layout <trusted>
+// <resources>", tells the content blocker how many bytes each has (see ContentBlocker/Rust/src/lib.rs).
+static constexpr auto content_blocker_layout_prefix = "! roqu:layout "sv;
+static constexpr size_t content_blocker_layout_number_width = 12;
+static constexpr size_t content_blocker_layout_line_length = content_blocker_layout_prefix.length() + 2 * content_blocker_layout_number_width + 2;
+
+static bool is_trusted_content_blocker_list(ByteString const& path)
+{
+    auto name = LexicalPath::title(path);
+    return any_of(Settings::ubo_list_identifiers, [&](auto identifier) { return name == identifier; });
+}
+
+// personal: uBlock Origin's scriptlets for its `##+js(...)` filters, when they're switched on.
+static ByteBuffer ubo_scriptlet_resources()
+{
+    if (!Application::settings().ubo_scriptlets_enabled())
+        return {};
+    auto resource = Core::Resource::load_from_uri("resource://ladybird/ubo-scriptlets.json"sv);
+    if (resource.is_error())
+        return {};
+    return MUST(ByteBuffer::copy(resource.value()->data()));
+}
+
 ErrorOr<bool> Application::load_content_blocker_lists()
 {
     auto custom_filters = m_settings->custom_content_blocker_filters();
@@ -929,23 +953,45 @@ ErrorOr<bool> Application::load_content_blocker_lists()
         return true;
     }
 
-    Checked<size_t> total_size = 0;
+    Vector<ByteString> paths;
     for (auto const& path : m_browser_options.content_blocker_list_paths) {
+        if (is_trusted_content_blocker_list(path))
+            paths.append(path);
+    }
+    for (auto const& path : m_browser_options.content_blocker_list_paths) {
+        if (!is_trusted_content_blocker_list(path))
+            paths.append(path);
+    }
+    auto resources = ubo_scriptlet_resources();
+
+    Checked<size_t> total_size = content_blocker_layout_line_length;
+    Checked<size_t> trusted_size = 0;
+    for (auto const& path : paths) {
         auto file = TRY(Core::File::open(path, Core::File::OpenMode::Read));
-        total_size += TRY(file->size());
+        auto file_size = TRY(file->size());
+        total_size += file_size;
         total_size += 1;
+        if (is_trusted_content_blocker_list(path)) {
+            trusted_size += file_size;
+            trusted_size += 1;
+        }
     }
     total_size += custom_filters.bytes().size();
     total_size += 1;
+    total_size += resources.size();
 
     if (total_size.has_overflow() || total_size.value() > maximum_combined_content_blocker_list_size)
         return Error::from_string_literal("Content blocker lists are too large");
 
     auto blocker_list_buffer = TRY(Core::AnonymousBuffer::create_with_size(total_size.value()));
     auto bytes = Bytes { blocker_list_buffer.data<u8>(), blocker_list_buffer.size() };
-    size_t offset = 0;
 
-    for (auto const& path : m_browser_options.content_blocker_list_paths) {
+    auto layout_line = ByteString::formatted("{}{:0{}} {:0{}}\n", content_blocker_layout_prefix, trusted_size.value(), content_blocker_layout_number_width, resources.size(), content_blocker_layout_number_width);
+    VERIFY(layout_line.length() == content_blocker_layout_line_length);
+    layout_line.bytes().copy_to(bytes);
+    size_t offset = content_blocker_layout_line_length;
+
+    for (auto const& path : paths) {
         auto file = TRY(Core::File::open(path, Core::File::OpenMode::Read));
         auto file_size = TRY(file->size());
         TRY(file->read_until_filled(bytes.slice(offset, file_size)));
@@ -955,6 +1001,8 @@ ErrorOr<bool> Application::load_content_blocker_lists()
     custom_filters.bytes().copy_to(bytes.slice(offset));
     offset += custom_filters.bytes().size();
     bytes[offset++] = '\n';
+    resources.bytes().copy_to(bytes.slice(offset));
+    offset += resources.size();
     VERIFY(offset == bytes.size());
 
     if (m_content_blocker_list_buffer.has_value() && m_content_blocker_list_buffer->bytes() == blocker_list_buffer.bytes())

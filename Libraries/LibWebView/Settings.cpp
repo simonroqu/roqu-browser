@@ -110,6 +110,7 @@ static constexpr auto CONTENT_BLOCKER_ENABLED_KEY = "enabled"sv;
 static constexpr auto DISABLED_USER_SCRIPTS_KEY = "disabledUserScripts"sv;
 static constexpr auto RESPONSE_REWRITES_KEY = "responseRewrites"sv;
 static constexpr auto COOKIE_BANNERS_KEY = "cookieBanners"sv;
+static constexpr auto UBO_SCRIPTLETS_KEY = "uboScriptlets"sv;
 static constexpr auto COOKIE_BANNERS_ACCEPT_ALL_KEY = "cookieBannersAcceptAll"sv;
 
 static constexpr auto DNS_SETTINGS_KEY = "dnsSettings"sv;
@@ -632,6 +633,8 @@ void Settings::load_from_json(JsonValue const& json_value)
             m_cookie_banners_enabled = *cookie_banners;
         if (auto accept_all = content_blockers->get_bool(COOKIE_BANNERS_ACCEPT_ALL_KEY); accept_all.has_value())
             m_cookie_banners_accept_all = *accept_all;
+        if (auto ubo_scriptlets = content_blockers->get_bool(UBO_SCRIPTLETS_KEY); ubo_scriptlets.has_value())
+            m_ubo_scriptlets_enabled = *ubo_scriptlets;
     }
 
     if (auto dns_settings = json.get(DNS_SETTINGS_KEY); dns_settings.has_value())
@@ -835,6 +838,12 @@ void Settings::reset_to_defaults()
     add_list("fanboyAnnoyances"sv, "Fanboy's Annoyance List"sv, "Blocks pop-ups, social widgets, newsletters, and other annoyances."sv, "https://secure.fanboy.co.nz/fanboy-annoyance.txt"sv);
     add_list("fanboySocial"sv, "Fanboy's Social Blocking List"sv, "Blocks social media widgets and other social content."sv, "https://easylist.to/easylist/fanboy-social.txt"sv);
     add_list("adblockWarningRemoval"sv, "Adblock Warning Removal List"sv, "Blocks warnings aimed at people who use a content blocker."sv, "https://easylist-downloads.adblockplus.org/antiadblockfilters.txt"sv);
+    // personal: uBlock Origin's own lists, which are the ones that may use its trusted scriptlets (ubo_list_identifiers).
+    add_list(ubo_list_identifiers[0], "uBlock filters"sv, "uBlock Origin's own filters: ads, trackers, and scriptlets against anti-adblock (YouTube)."sv, "https://ublockorigin.github.io/uAssets/filters/filters.min.txt"sv);
+    add_list(ubo_list_identifiers[1], "uBlock filters – Quick fixes"sv, "uBlock Origin's newest fixes, often for YouTube and Twitch."sv, "https://ublockorigin.github.io/uAssets/filters/quick-fixes.min.txt"sv);
+    add_list(ubo_list_identifiers[2], "uBlock filters – Privacy"sv, "uBlock Origin's additional tracking protection."sv, "https://ublockorigin.github.io/uAssets/filters/privacy.min.txt"sv);
+    add_list(ubo_list_identifiers[3], "uBlock filters – Badware risks"sv, "Blocks sites known for scams and malware."sv, "https://ublockorigin.github.io/uAssets/filters/badware.min.txt"sv);
+    add_list(ubo_list_identifiers[4], "uBlock filters – Unbreak"sv, "Exceptions that keep sites working that other lists break."sv, "https://ublockorigin.github.io/uAssets/filters/unbreak.min.txt"sv);
     add_list("abpindo"sv, "ABPindo"sv, "Blocks advertising on Indonesian and Malaysian websites."sv, "https://raw.githubusercontent.com/heradhis/indonesianadblockrules/master/subscriptions/abpindo.txt"sv, ListCategory::Language);
     add_list("abpvn"sv, "ABPVN List"sv, "Blocks advertising on Vietnamese websites."sv, "https://abpvn.com/filter/abpvn-IPl6HE.txt"sv, ListCategory::Language);
     add_list("bulgarianList"sv, "Bulgarian list"sv, "Blocks advertising on Bulgarian websites."sv, "https://stanev.org/abp/adblock_bg.txt"sv, ListCategory::Language);
@@ -1029,6 +1038,7 @@ JsonValue Settings::serialize_json() const
     content_blockers.set(RESPONSE_REWRITES_KEY, m_response_rewrites_enabled);
     content_blockers.set(COOKIE_BANNERS_KEY, m_cookie_banners_enabled);
     content_blockers.set(COOKIE_BANNERS_ACCEPT_ALL_KEY, m_cookie_banners_accept_all);
+    content_blockers.set(UBO_SCRIPTLETS_KEY, m_ubo_scriptlets_enabled);
     settings.set(CONTENT_BLOCKERS_KEY, move(content_blockers));
 
     // dnsSettings :: ({ mode: "system" } | { mode: "custom", server: string, port: u16, type: "udp" | "tls", forciblyEnabled: bool, dnssec: bool })
@@ -1726,6 +1736,16 @@ void Settings::set_cookie_banners(bool enabled, bool accept_all)
     m_cookie_banners_enabled = enabled;
     m_cookie_banners_accept_all = accept_all;
     persist_settings();
+}
+
+void Settings::set_ubo_scriptlets_enabled(bool enabled)
+{
+    if (m_ubo_scriptlets_enabled == enabled)
+        return;
+    m_ubo_scriptlets_enabled = enabled;
+    persist_settings();
+    for (auto& observer : m_observers)
+        observer.content_blocker_settings_changed();
 }
 
 void Settings::set_content_blocker_list_enabled(StringView identifier, bool enabled)

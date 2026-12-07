@@ -266,6 +266,7 @@ struct WEBVIEW_API SettingsData {
     bool m_response_rewrites_enabled { true };
     bool m_cookie_banners_enabled { true };
     bool m_cookie_banners_accept_all { false };
+    bool m_ubo_scriptlets_enabled { true };
 
     DNSSettings m_dns_settings { SystemDNS() };
 
@@ -408,6 +409,10 @@ public:
     bool cookie_banners_enabled() const { return m_cookie_banners_enabled; }
     bool cookie_banners_accept_all() const { return m_cookie_banners_accept_all; }
     void set_cookie_banners(bool enabled, bool accept_all);
+    // personal: uBlock Origin's scriptlets for `##+js(...)` filters, and its lists, which alone may use trusted ones.
+    bool ubo_scriptlets_enabled() const { return m_ubo_scriptlets_enabled; }
+    void set_ubo_scriptlets_enabled(bool);
+    static constexpr Array ubo_list_identifiers { "uboFilters"sv, "uboQuickFixes"sv, "uboPrivacy"sv, "uboBadware"sv, "uboUnbreak"sv };
 
     static DNSSettings parse_dns_settings(JsonValue const&);
     DNSSettings const& dns_settings() const { return m_dns_settings; }

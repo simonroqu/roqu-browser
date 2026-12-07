@@ -5,6 +5,7 @@
  */
 
 #include <AK/Utf16String.h>
+#include <LibFetch/Loader/ContentBlocker.h>
 #include <LibJS/Runtime/NativeFunction.h>
 #include <LibJS/Runtime/Object.h>
 #include <LibWeb/Bindings/Wrappable.h>
@@ -94,8 +95,23 @@ static JS::ThrowCompletionOr<JS::Value> trusted_click(JS::VM& vm)
     return JS::Value(true);
 }
 
+// The scriptlets that the content blocker's filters (uBlock Origin's `##+js(...)`) inject into the document.
+static void run_content_blocker_scriptlets(DOM::Document& document)
+{
+    if (!document.content_blocking_enabled())
+        return;
+    auto source = ContentBlocker::the().injected_script_for_url(document.url());
+    if (source.is_empty())
+        return;
+    auto& settings = document.relevant_settings_object();
+    auto script = HTML::ClassicScript::create("scriptlets"sv, move(source), settings, settings.api_base_url());
+    (void)script->run();
+}
+
 void run_user_scripts(DOM::Document& document)
 {
+    run_content_blocker_scriptlets(document);
+
     if (user_scripts().is_empty())
         return;
 

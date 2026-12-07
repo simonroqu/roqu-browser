@@ -20,6 +20,7 @@ list(TRANSFORM 48x48_ICONS PREPEND "${LADYBIRD_SOURCE_DIR}/Base/res/icons/48x48/
 
 set(INTERNAL_RESOURCES
     cookie-banners.js
+    ubo-scriptlets.json
     ladybird.css
     utils.js
     WebCompat.json
