@@ -169,6 +169,15 @@ Changes to this list are their own commits and are not listed here.
 - **What:** The New Tab button ("+") below the vertical tabs shows its plus in the middle of the row instead of on the left, where tabs have their icon. Collapsed, it was already centered.
 - **Files:** `UI/Qt/TabBar.cpp` (`NewTabButton::paintEvent`, `icon_rect`).
 
+### Releases with installers (GitHub Actions)
+- **Commits:** `320458fa`
+- **What:** `.github/workflows/roqu-release.yml` builds Roqu Browser on GitHub's own (free) runners: Linux x86_64 as an AppImage (built in an Ubuntu 24.04 container, so it runs on that glibc and newer), macOS arm64 as a `.dmg` (signed ad hoc only, not notarized: first start needs "Open Anyway" in System Settings). With the packages go the source archives of the LGPL libraries in them.
+- **Releasing:** tag the commit with `v<Ladybird version>.<Roqu release>`, e.g. `git tag v2026.49.2.1 && git push origin v2026.49.2.1`. The workflow then publishes a GitHub release with the AppImage, its `.zsync`, the `.dmg` and the LGPL sources. Running the workflow by hand (Actions → Roqu Release → Run workflow, or `gh workflow run roqu-release.yml --repo simonroqu/roqu-browser`) only builds, as artifacts of the run, with version `0.0.0.<run number>`.
+- **Off in these builds:** Ladybird's update check and Sparkle (`-DLADYBIRD_ENABLE_UPDATE_CHECK=OFF -DLADYBIRD_ENABLE_SPARKLE=OFF`), because they would offer Ladybird's releases and, on macOS, replace Roqu with Ladybird.
+- **Changed for Roqu:** `Meta/package-appimage.sh` (file name `roqu-browser-…`, AppImageUpdate looks in Roqu's GitHub releases), `Meta/generate-licenses.py` (LGPL source links from `THIRD_PARTY_SOURCES_URL`, which the workflow sets to the release; Roqu's repo as the source code), README (download section). `.github/dependabot.yml` removed (weekly PRs for Ladybird's actions).
+- **Caching:** vcpkg's binary cache (Qt, Skia, FFmpeg …) is saved right after configuring, even if the build fails, so a rerun after a timeout (6 h per job) starts from there.
+- **Limits:** No Windows (Ladybird doesn't release for Windows yet), no Linux arm64, no Intel Mac, no .deb/.rpm (they would clash with Ladybird's packages). Ladybird's own workflows stay in the repo but only run in Ladybird's repository.
+
 ## Local build fixes
 
 ### Rust deprecations not as errors
