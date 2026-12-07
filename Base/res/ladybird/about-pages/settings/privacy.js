@@ -189,6 +189,181 @@ function updatePasskeys(data) {
     }
 }
 
+// personal: the saved logins. The page gets sites and usernames; a password only for the row that asks for it, once the
+// user has unlocked them with their login password. Copying puts the password on the clipboard in the browser, so it
+// never comes here.
+const savedLoginsDescription = document.querySelector("#saved-logins-description");
+const savedLoginsShow = document.querySelector("#saved-logins-show");
+const savedLoginsSearchRow = document.querySelector("#saved-logins-search-row");
+const savedLoginsSearch = document.querySelector("#saved-logins-search");
+const savedLoginsList = document.querySelector("#saved-logins-list");
+const unlockDialog = document.querySelector("#saved-logins-unlock-dialog");
+const unlockForm = document.querySelector("#saved-logins-unlock-form");
+const unlockPassword = document.querySelector("#saved-logins-unlock-password");
+const unlockButton = document.querySelector("#saved-logins-unlock");
+const unlockStatus = document.querySelector("#saved-logins-unlock-status");
+const editDialog = document.querySelector("#saved-login-edit-dialog");
+const editForm = document.querySelector("#saved-login-edit-form");
+const editTitle = document.querySelector("#saved-login-edit-title");
+const editUsername = document.querySelector("#saved-login-edit-username");
+const editPassword = document.querySelector("#saved-login-edit-password");
+
+// How long a shown password stays visible.
+const SHOWN_PASSWORD_DURATION_MS = 30000;
+const HIDDEN_PASSWORD = "••••••••";
+
+const savedLoginRows = new Map();
+const savedLoginKey = login => JSON.stringify([login.origin, login.username]);
+let pendingSavedLoginRequest = null;
+let editedLogin = null;
+
+const requestSavedLoginPassword = (login, action) =>
+    ladybird.sendMessage("requestSavedLoginPassword", { origin: login.origin, username: login.username, action });
+
+savedLoginsShow.addEventListener("click", () => ladybird.sendMessage("loadSavedLogins"));
+
+function filterSavedLogins() {
+    const query = savedLoginsSearch.value.trim().toLowerCase();
+    for (const { row, login } of savedLoginRows.values()) {
+        row.hidden = query !== "" && !`${login.host} ${login.username}`.toLowerCase().includes(query);
+    }
+}
+savedLoginsSearch.addEventListener("input", filterSavedLogins);
+
+function updateSavedLogins(data) {
+    savedLoginsList.replaceChildren();
+    savedLoginRows.clear();
+    if (data.failed) {
+        const failure = document.createElement("p");
+        failure.className = "card-group description";
+        failure.textContent = `Roqu Browser could not read the saved passwords: ${data.failed}. Try again.`;
+        savedLoginsList.appendChild(failure);
+        return;
+    }
+    savedLoginsShow.hidden = true;
+    savedLoginsSearchRow.hidden = data.logins.length === 0;
+    if (!data.canCheckPassword) {
+        savedLoginsDescription.textContent =
+            "Roqu Browser can't check your login password on this system, so it can't show, copy or change passwords here.";
+    }
+    if (data.logins.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "card-group description";
+        empty.textContent = "There are no saved passwords in Roqu Browser.";
+        savedLoginsList.appendChild(empty);
+        return;
+    }
+
+    for (const login of data.logins) {
+        const row = document.createElement("div");
+        row.className = "card-group inline-container control-row";
+
+        const label = document.createElement("label");
+        label.textContent = login.host;
+        const account = document.createElement("p");
+        account.className = "description";
+        account.textContent = login.username || "No username";
+        const password = document.createElement("p");
+        password.className = "description";
+        password.textContent = HIDDEN_PASSWORD;
+        label.append(account, password);
+
+        const button = (text, ariaLabel, onClick) => {
+            const element = document.createElement("button");
+            element.className = "secondary-button";
+            element.textContent = text;
+            element.setAttribute("aria-label", ariaLabel);
+            element.disabled = !data.canCheckPassword && text !== "Remove";
+            element.addEventListener("click", onClick);
+            return element;
+        };
+        const name = login.username ? `${login.username} on ${login.host}` : login.host;
+        const show = button("Show", `Show the password for ${name}`, () => {
+            if (show.textContent === "Hide") {
+                hidePassword();
+                return;
+            }
+            requestSavedLoginPassword(login, "show");
+        });
+        const copy = button("Copy", `Copy the password for ${name}`, () => requestSavedLoginPassword(login, "copy"));
+        const edit = button("Edit", `Edit the login for ${name}`, () => requestSavedLoginPassword(login, "edit"));
+        const remove = button("Remove", `Remove the login for ${name}`, () => {
+            if (window.confirm(`Remove the saved password for ${name}?`)) {
+                ladybird.sendMessage("deleteSavedLogin", { origin: login.origin, username: login.username });
+            }
+        });
+
+        let hideTimer = null;
+        const hidePassword = () => {
+            clearTimeout(hideTimer);
+            password.textContent = HIDDEN_PASSWORD;
+            show.textContent = "Show";
+        };
+        const showPassword = value => {
+            password.textContent = value;
+            show.textContent = "Hide";
+            clearTimeout(hideTimer);
+            hideTimer = setTimeout(hidePassword, SHOWN_PASSWORD_DURATION_MS);
+        };
+
+        const buttons = document.createElement("span");
+        buttons.className = "saved-login-buttons";
+        buttons.append(show, copy, edit, remove);
+        row.append(label, buttons);
+        savedLoginsList.appendChild(row);
+        savedLoginRows.set(savedLoginKey(login), { row, login, showPassword, copy });
+    }
+    filterSavedLogins();
+}
+
+function receiveSavedLoginPassword(data) {
+    const entry = savedLoginRows.get(savedLoginKey(data));
+    if (!entry) return;
+    if (data.action === "show") {
+        entry.showPassword(data.password);
+    } else if (data.action === "copy") {
+        entry.copy.textContent = "Copied";
+        setTimeout(() => (entry.copy.textContent = "Copy"), 2000);
+    } else if (data.action === "edit") {
+        editedLogin = entry.login;
+        editTitle.textContent = `Edit login for ${entry.login.host}`;
+        editUsername.value = data.username;
+        editPassword.value = data.password;
+        editDialog.showModal();
+    }
+}
+
+unlockForm.addEventListener("submit", event => {
+    event.preventDefault();
+    if (!unlockPassword.value) return;
+    ladybird.sendMessage("unlockSavedLogins", { password: unlockPassword.value, request: pendingSavedLoginRequest });
+    unlockPassword.value = "";
+    unlockButton.disabled = true;
+    unlockStatus.textContent = "Checking…";
+});
+document.querySelector("#saved-logins-unlock-close").addEventListener("click", () => unlockDialog.close());
+unlockDialog.addEventListener("close", () => {
+    unlockPassword.value = "";
+    pendingSavedLoginRequest = null;
+});
+
+editForm.addEventListener("submit", event => {
+    event.preventDefault();
+    if (!editedLogin || !editPassword.value) return;
+    ladybird.sendMessage("updateSavedLogin", {
+        origin: editedLogin.origin,
+        username: editedLogin.username,
+        newUsername: editUsername.value,
+        newPassword: editPassword.value,
+    });
+    editDialog.close();
+});
+document.querySelector("#saved-login-edit-close").addEventListener("click", () => editDialog.close());
+editDialog.addEventListener("close", () => {
+    editPassword.value = "";
+    editedLogin = null;
+});
+
 globalPrivacyControlToggle.addEventListener("change", () => {
     ladybird.sendMessage("setGlobalPrivacyControl", globalPrivacyControlToggle.checked);
 });
@@ -206,5 +381,23 @@ document.addEventListener("WebUIMessage", event => {
         updatePasskeys(event.detail.data);
     } else if (event.detail.name === "passkeyRemovalFailed") {
         window.alert("Roqu Browser could not remove the passkey. It is still on this device.");
+    } else if (event.detail.name === "loadSavedLogins") {
+        updateSavedLogins(event.detail.data);
+    } else if (event.detail.name === "savedLoginsLocked") {
+        pendingSavedLoginRequest = event.detail.data;
+        unlockStatus.textContent = "";
+        unlockButton.disabled = false;
+        unlockDialog.showModal();
+        unlockPassword.focus();
+    } else if (event.detail.name === "savedLoginsUnlockFailed") {
+        unlockButton.disabled = false;
+        unlockStatus.textContent = "That's not your login password. Try again.";
+        unlockPassword.focus();
+    } else if (event.detail.name === "savedLoginsUnlocked") {
+        unlockDialog.close();
+    } else if (event.detail.name === "savedLoginPassword") {
+        receiveSavedLoginPassword(event.detail.data);
+    } else if (event.detail.name === "savedLoginFailed") {
+        window.alert(event.detail.data);
     }
 });

@@ -374,6 +374,8 @@ public:
     virtual bool supports_clipboard_type(ClipboardType) const;
     virtual Utf16String clipboard_text(ClipboardType = ClipboardType::Text) const;
     virtual void set_clipboard_text(String, ClipboardType = ClipboardType::Text);
+    // personal: Settings changed the saved logins in the keyring, which the UI reads again.
+    virtual void saved_logins_changed() { }
 
     virtual Web::Clipboard::SystemClipboardItem clipboard_item() const { return m_clipboard; }
     // The clipboard can be in another process, so reading it does not have to finish right away.

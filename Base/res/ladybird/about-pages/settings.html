@@ -544,6 +544,13 @@
                 margin-bottom: 20px;
             }
 
+            .saved-login-buttons {
+                display: flex;
+                flex-wrap: wrap;
+                justify-content: flex-end;
+                gap: 6px;
+            }
+
             .youtube-option-group {
                 margin: 16px 0 6px 0;
                 font-weight: 600;
@@ -1362,6 +1369,26 @@
                     </div>
                 </div>
 
+                <h3 class="card-title">Passwords</h3>
+                <div class="card">
+                    <div class="card-body">
+                        <div class="card-group inline-container control-row">
+                            <label for="saved-logins-show">
+                                Saved passwords
+                                <p id="saved-logins-description" class="description">
+                                    Roqu Browser keeps the passwords it saves in your system's keyring. Showing,
+                                    copying or changing one asks for the password you log in to this computer with.
+                                </p>
+                            </label>
+                            <button id="saved-logins-show" class="secondary-button">Show…</button>
+                        </div>
+                        <div id="saved-logins-search-row" class="card-group" hidden>
+                            <input id="saved-logins-search" type="search" placeholder="Search sites and usernames" />
+                        </div>
+                        <div id="saved-logins-list"></div>
+                    </div>
+                </div>
+
                 <h3 class="card-title">Automatic connections</h3>
                 <p class="description">
                     Services are automatic connections Roqu Browser makes for browser features in the background. These
@@ -1705,6 +1732,49 @@
                     <button id="languages-add" class="primary-button" disabled>Add</button>
                 </div>
             </div>
+        </dialog>
+
+        <dialog id="saved-logins-unlock-dialog" closedby="any">
+            <div class="dialog-header">
+                <h3 class="dialog-title">Unlock passwords</h3>
+                <button id="saved-logins-unlock-close" class="close-button dialog-button">&times;</button>
+            </div>
+            <form id="saved-logins-unlock-form" class="dialog-form">
+                <div class="form-group">
+                    <label for="saved-logins-unlock-password">
+                        Your login password
+                        <p class="description">
+                            The password you log in to this computer with. Roqu Browser doesn't keep it; the passwords
+                            stay unlocked for 5 minutes.
+                        </p>
+                    </label>
+                    <input id="saved-logins-unlock-password" type="password" autocomplete="off" />
+                    <p id="saved-logins-unlock-status" class="description" role="status"></p>
+                </div>
+                <div class="dialog-controls">
+                    <button id="saved-logins-unlock" class="primary-button" type="submit">Unlock</button>
+                </div>
+            </form>
+        </dialog>
+
+        <dialog id="saved-login-edit-dialog" closedby="any">
+            <div class="dialog-header">
+                <h3 id="saved-login-edit-title" class="dialog-title">Edit login</h3>
+                <button id="saved-login-edit-close" class="close-button dialog-button">&times;</button>
+            </div>
+            <form id="saved-login-edit-form" class="dialog-form">
+                <div class="form-group">
+                    <label for="saved-login-edit-username">Username</label>
+                    <input id="saved-login-edit-username" type="text" autocomplete="off" spellcheck="false" />
+                </div>
+                <div class="form-group">
+                    <label for="saved-login-edit-password">Password</label>
+                    <input id="saved-login-edit-password" type="text" autocomplete="off" spellcheck="false" />
+                </div>
+                <div class="dialog-controls">
+                    <button id="saved-login-edit-save" class="primary-button" type="submit">Save</button>
+                </div>
+            </form>
         </dialog>
 
         <dialog id="search-dialog" closedby="any">

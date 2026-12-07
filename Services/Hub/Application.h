@@ -99,6 +99,7 @@ private:
     virtual void display_update_check_result(WebView::UpdateCheckResult const&, WebView::UpdateCheckTrigger) override;
 #endif
     virtual void set_clipboard_text(String, ClipboardType) override;
+    virtual void saved_logins_changed() override;
     virtual void insert_clipboard_item(Web::Clipboard::SystemClipboardItem) override;
     virtual void read_clipboard_text(ClipboardType, Function<void(Utf16String)>) const override;
     virtual void read_clipboard_item(Function<void(Web::Clipboard::SystemClipboardItem)>) const override;

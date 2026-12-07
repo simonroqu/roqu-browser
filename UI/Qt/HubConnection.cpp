@@ -12,6 +12,7 @@
 #include <UI/Qt/Application.h>
 #include <UI/Qt/Bookmarks.h>
 #include <UI/Qt/HubConnection.h>
+#include <UI/Qt/PasswordStore.h>
 #include <UI/Qt/RemoteDownloads.h>
 #include <UI/Qt/RemoteView.h>
 #include <UI/Qt/Tab.h>
@@ -347,6 +348,11 @@ void HubConnection::app_open_navigation_in_new_window(Web::HTML::PreparedNavigat
 void HubConnection::app_set_clipboard_text(String text, WebView::Application::ClipboardType type)
 {
     Application::the().set_clipboard_text(move(text), move(type));
+}
+
+void HubConnection::app_saved_logins_changed()
+{
+    PasswordStore::load();
 }
 
 void HubConnection::app_insert_clipboard_item(Web::Clipboard::SystemClipboardItem item)

@@ -129,6 +129,17 @@ private:
 
     void set_dns_settings(JsonValue const&);
 
+    // personal: the saved logins (Privacy and security → Passwords). The page gets sites and usernames; a password only
+    // while the user has unlocked the list with their login password, for a few minutes.
+    void load_saved_logins();
+    void request_saved_login_password(JsonValue const&);
+    void unlock_saved_logins(JsonValue const&);
+    void update_saved_login(JsonValue const&);
+    void delete_saved_login(JsonValue const&);
+    bool saved_logins_unlocked() const;
+    void send_saved_login_password(JsonObject const& request);
+    MonotonicTime m_saved_logins_unlocked_until { MonotonicTime::now_coarse() };
+
     Optional<JsonObject> m_current_settings;
     bool m_settings_change_scheduled { false };
 };

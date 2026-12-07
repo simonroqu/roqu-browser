@@ -6,11 +6,13 @@
 
 #include <AK/JsonArray.h>
 #include <AK/Platform.h>
+#include <AK/QuickSort.h>
 #include <AK/Utf16String.h>
 #include <LibCore/BrowserVersion.h>
 #include <LibCore/EventLoop.h>
 #include <LibCore/GeolocationProvider.h>
 #include <LibCore/Promise.h>
+#include <LibThreading/Thread.h>
 #include <LibURL/Parser.h>
 #include <LibWebCommon/HTML/AutoplayPolicy.h>
 #include <LibWebView/Application.h>
@@ -21,6 +23,7 @@
 #include <LibWebView/DefaultBrowser.h>
 #include <LibWebView/PermissionManager.h>
 #include <LibWebView/RequestServerManager.h>
+#include <LibWebView/SavedLogins.h>
 #include <LibWebView/SearchEngine.h>
 #include <LibWebView/WebContentClient.h>
 #include <LibWebView/WebUI/SettingsUI.h>
@@ -120,6 +123,21 @@ void SettingsUI::register_interfaces()
     });
     register_interface("setCookieBanners"sv, [this](auto const& data) {
         set_cookie_banners(data);
+    });
+    register_interface("loadSavedLogins"sv, [this](auto const&) {
+        load_saved_logins();
+    });
+    register_interface("requestSavedLoginPassword"sv, [this](auto const& data) {
+        request_saved_login_password(data);
+    });
+    register_interface("unlockSavedLogins"sv, [this](auto const& data) {
+        unlock_saved_logins(data);
+    });
+    register_interface("updateSavedLogin"sv, [this](auto const& data) {
+        update_saved_login(data);
+    });
+    register_interface("deleteSavedLogin"sv, [this](auto const& data) {
+        delete_saved_login(data);
     });
     register_interface("setYouTubeOption"sv, [this](auto const& data) {
         set_youtube_option(data);
@@ -927,6 +945,176 @@ void SettingsUI::set_ubo_scriptlets_enabled(JsonValue const& enabled)
 
     Application::settings().set_ubo_scriptlets_enabled(enabled.as_bool());
     broadcast_settings_change();
+}
+
+// How long the saved logins stay unlocked after the user entered their login password.
+static constexpr auto SAVED_LOGINS_UNLOCK_DURATION = AK::Duration::from_seconds(300);
+
+// The host of a saved login's origin, as the list shows it.
+static String saved_login_host(SavedLogin const& login)
+{
+    auto url = URL::Parser::basic_parse(login.origin);
+    if (!url.has_value() || !url->host().has_value())
+        return login.origin;
+    return MUST(String::from_utf8(url->serialized_host()));
+}
+
+static Optional<size_t> find_saved_login(Vector<SavedLogin> const& logins, JsonObject const& request)
+{
+    auto origin = request.get_string("origin"sv);
+    auto username = request.get_string("username"sv);
+    if (!origin.has_value() || !username.has_value())
+        return {};
+    return logins.find_first_index_if([&](auto const& login) { return login.origin == *origin && login.username == *username; });
+}
+
+void SettingsUI::load_saved_logins()
+{
+    JsonObject data;
+    data.set("canCheckPassword"sv, can_check_user_password());
+    auto logins = read_saved_logins_from_keyring();
+    if (logins.is_error()) {
+        data.set("failed"sv, MUST(String::formatted("{}", logins.error())));
+        async_send_message("loadSavedLogins"sv, move(data));
+        return;
+    }
+    quick_sort(logins.value(), [](auto const& a, auto const& b) {
+        auto a_host = saved_login_host(a);
+        auto b_host = saved_login_host(b);
+        return a_host != b_host ? a_host < b_host : a.username < b.username;
+    });
+    // NB: Without the passwords, which the page only gets one at a time, unlocked.
+    JsonArray list;
+    for (auto const& login : logins.value()) {
+        JsonObject entry;
+        entry.set("origin"sv, login.origin);
+        entry.set("host"sv, saved_login_host(login));
+        entry.set("username"sv, login.username);
+        list.must_append(move(entry));
+    }
+    data.set("logins"sv, move(list));
+    async_send_message("loadSavedLogins"sv, move(data));
+}
+
+bool SettingsUI::saved_logins_unlocked() const
+{
+    return MonotonicTime::now_coarse() < m_saved_logins_unlocked_until;
+}
+
+// Does what the page asked a password for: shows it ("show", "edit") or puts it on the clipboard ("copy"), where the
+// page never sees it.
+void SettingsUI::send_saved_login_password(JsonObject const& request)
+{
+    auto logins = read_saved_logins_from_keyring();
+    auto index = logins.is_error() ? Optional<size_t> {} : find_saved_login(logins.value(), request);
+    if (!index.has_value()) {
+        async_send_message("savedLoginFailed"sv, "Roqu Browser could not read this password from the keyring."_string);
+        return;
+    }
+    auto const& login = logins.value()[*index];
+    auto action = request.get_string("action"sv).value_or({});
+    JsonObject reply;
+    reply.set("origin"sv, login.origin);
+    reply.set("username"sv, login.username);
+    reply.set("action"sv, action);
+    if (action == "copy"sv)
+        Application::the().set_clipboard_text(login.password);
+    else
+        reply.set("password"sv, login.password);
+    async_send_message("savedLoginPassword"sv, move(reply));
+}
+
+void SettingsUI::request_saved_login_password(JsonValue const& request)
+{
+    if (!request.is_object())
+        return;
+    if (!saved_logins_unlocked()) {
+        async_send_message("savedLoginsLocked"sv, request);
+        return;
+    }
+    send_saved_login_password(request.as_object());
+}
+
+void SettingsUI::unlock_saved_logins(JsonValue const& data)
+{
+    if (!data.is_object())
+        return;
+    auto password = data.as_object().get_string("password"sv);
+    auto request = data.as_object().get_object("request"sv);
+    if (!password.has_value())
+        return;
+
+    // NB: PAM takes a moment to answer a wrong password, on purpose, which the page waits for on a thread of its own.
+    auto thread = Threading::Thread::construct("Login password check"sv,
+        [weak_this = make_weak_ptr<SettingsUI>(), main_thread_event_loop = Core::EventLoop::current_weak(),
+            password = password.release_value(), request = request.has_value() ? Optional<JsonObject> { *request } : Optional<JsonObject> {}]() mutable -> intptr_t {
+            auto correct = check_user_password(password);
+            main_thread_event_loop->deferred_invoke([weak_this = move(weak_this), correct, request = move(request)] {
+                auto self = weak_this.strong_ref();
+                if (!self)
+                    return;
+                if (!correct) {
+                    self->async_send_message("savedLoginsUnlockFailed"sv, JsonValue {});
+                    return;
+                }
+                self->m_saved_logins_unlocked_until = MonotonicTime::now_coarse() + SAVED_LOGINS_UNLOCK_DURATION;
+                self->async_send_message("savedLoginsUnlocked"sv, JsonValue {});
+                if (request.has_value())
+                    self->send_saved_login_password(*request);
+            });
+            return 0;
+        });
+    thread->start();
+    thread->detach();
+}
+
+void SettingsUI::update_saved_login(JsonValue const& data)
+{
+    if (!data.is_object())
+        return;
+    if (!saved_logins_unlocked()) {
+        async_send_message("savedLoginFailed"sv, "The passwords are locked again. Unlock them to save the change."_string);
+        return;
+    }
+    auto const& object = data.as_object();
+    auto new_username = object.get_string("newUsername"sv);
+    auto new_password = object.get_string("newPassword"sv);
+    auto logins = read_saved_logins_from_keyring();
+    auto index = logins.is_error() ? Optional<size_t> {} : find_saved_login(logins.value(), object);
+    if (!new_username.has_value() || !new_password.has_value() || new_password->is_empty() || !index.has_value()) {
+        async_send_message("savedLoginFailed"sv, "Roqu Browser could not change this login."_string);
+        return;
+    }
+    auto& login = logins.value()[*index];
+    auto origin = login.origin;
+    // A new username that the site already has a login with replaces that one.
+    if (*new_username != login.username)
+        logins.value().remove_all_matching([&](auto const& other) { return other.origin == origin && other.username == *new_username; });
+    index = find_saved_login(logins.value(), object);
+    logins.value()[*index].username = new_username.release_value();
+    logins.value()[*index].password = new_password.release_value();
+    if (write_saved_logins_to_keyring(logins.value()).is_error()) {
+        async_send_message("savedLoginFailed"sv, "Roqu Browser could not save the change to the keyring."_string);
+        return;
+    }
+    Application::the().saved_logins_changed();
+    load_saved_logins();
+}
+
+void SettingsUI::delete_saved_login(JsonValue const& data)
+{
+    if (!data.is_object())
+        return;
+    auto logins = read_saved_logins_from_keyring();
+    auto index = logins.is_error() ? Optional<size_t> {} : find_saved_login(logins.value(), data.as_object());
+    if (index.has_value())
+        logins.value().remove(*index);
+    if (!index.has_value() || write_saved_logins_to_keyring(logins.value()).is_error()) {
+        async_send_message("savedLoginFailed"sv, "Roqu Browser could not remove this login from the keyring."_string);
+        return;
+    }
+    Application::the().saved_logins_changed();
+    load_saved_logins();
 }
 
 void SettingsUI::set_youtube_option(JsonValue const& value)

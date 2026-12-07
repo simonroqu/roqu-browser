@@ -309,6 +309,7 @@ endpoint HubClient
     app_open_navigation_in_new_tab(Web::HTML::PreparedNavigationDescriptor navigation, Web::HTML::ActivateTab activate_tab, Optional<u64> source_view_id, WebView::IsPrivate is_private) =|
     app_open_navigation_in_new_window(Web::HTML::PreparedNavigationDescriptor navigation, WebView::IsPrivate is_private) =|
     app_set_clipboard_text(String text, WebView::Application::ClipboardType type) =|
+    app_saved_logins_changed() =|
     app_insert_clipboard_item(Web::Clipboard::SystemClipboardItem item) =|
     app_update_tabs_display() =|
     app_did_clear_history_since(UnixDateTime since) =|
