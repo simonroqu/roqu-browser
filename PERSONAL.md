@@ -104,6 +104,22 @@ Changes to this list are their own commits and are not listed here.
 - **Limits:** One banner per page: the first final click (reject/save/accept) ends the scan. Toggles in a settings panel are not unticked, the panel's default is saved (pre-ticked "legitimate interest" stays). Closed shadow roots and banners that only react to trusted clicks are not handled. Text matching can miss unusual wording; then nothing is clicked (or, in a dialog with only an accept button, it accepts).
 - **Test:** `Meta/personal/cookie-banners-test/run.sh` (local pages in an offscreen browser: reject, settings → save, pay wall → accept, Usercentrics shadow DOM, cross-origin Sourcepoint frame, unrelated "Ablehnen" untouched; both modes and off).
 
+### YouTube options (like Untrap)
+- **Commits:** `c1875f0b`
+- **What:** Settings → Content blocking has a "YouTube" section below "Roqu Browser", collapsible like the language-specific lists ("Show YouTube options"), with switches in groups, all off by default:
+  - Shorts: hide Shorts (shelves, in feeds, search, channel tab, sidebar); open Shorts as normal videos (`/shorts/ID` → `/watch?v=ID`).
+  - Home: hide recommendations, topic chips, extra shelves (news, posts …); open Subscriptions instead of Home.
+  - Video page: hide suggested videos, end screen (incl. autoplay countdown), info cards + watermark, comments, description, merch/tickets, Join button, information panels; turn off autoplay.
+  - Live streams: hide the live chat (also chat replays).
+  - Everywhere: hide mixes, extra shelves in search ("People also watched" …), Playables (games), Explore/More from YouTube in the sidebar, the notifications bell.
+- **How:** Built-in script `Base/res/ladybird/youtube-options.js` (`@match *://*.youtube.com/*`), loaded like the cookie banner script only while at least one option is on; the browser fills in the chosen options. Hiding is CSS (`display: none`), one rule per selector, so one broken selector doesn't take the others down. Redirects catch clicks before YouTube's own handler and `yt-navigate-finish` after its page moves; autoplay: its switch in the player is clicked off whenever it shows on.
+- **Storage:** `Settings.json`: `contentBlockers.youtubeOptions` (array of option names).
+- **Files:** `Base/res/ladybird/youtube-options.js` (new), `UI/cmake/ResourceFiles.cmake`, `Libraries/LibWebView/Settings.{h,cpp}` (`youtube_options`, `set_youtube_option`), `Libraries/LibWebView/WebUI/SettingsUI.{h,cpp}` (`setYouTubeOption`), `Libraries/LibWebView/Application.cpp` (`youtube_options_script`), `Base/res/ladybird/about-pages/settings.html` (section, `.youtube-option-group`) + `settings/blocking.js` (`YOUTUBE_OPTION_GROUPS`, `loadYouTubeOptions`), `Meta/personal/youtube-options-test/`.
+- **Adding an option:** an entry in `YOUTUBE_OPTION_GROUPS` (`blocking.js`) and its selectors under the same name in `HIDDEN` (or in `BEHAVIOURS`) in the script; the test checks both know the same names.
+- **Updating:** When YouTube renames its elements, an option stops working: fix its selectors in `HIDDEN` at the top of the script.
+- **Limits:** Untrap's exact option list isn't public (store page behind a consent wall), so the options are our own pick from its areas; no content filters by keyword/channel, presets or schedules. Selectors from YouTube's markup as known on 2026-12-07, only checked against the stand-in page, not live YouTube. The redirects reload the page instead of YouTube's in-page move. Hiding suggested videos leaves their column empty (the player doesn't grow).
+- **Test:** `Meta/personal/youtube-options-test/run.sh` (stand-in page on a local server in an offscreen browser: everything hidden with all options on, nothing without, autoplay off, both redirects, settings page and script know the same options).
+
 ### No close button in the collapsed sidebar
 - **Commits:** `f00d88c7`
 - **What:** Tabs in the collapsed vertical sidebar no longer show the round close badge on their favicon when hovered (it was too easy to hit by accident). A middle click closes a tab there. Expanded (also while expanded on hover) the close buttons are back.
