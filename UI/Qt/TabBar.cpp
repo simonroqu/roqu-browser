@@ -4889,26 +4889,30 @@ void TabWidget::rebuild_layout_for_horizontal_tabs()
     // NB: The first tab's room for its foot takes part of the gap after the all-tabs button.
     m_ladybird_buttons->setParent(m_tab_bar_row);
     // NB: The buttons sit at the bottom of the tab row, and the Ladybird button's tile is centered in the strip.
-    m_ladybird_button->set_tile_vertical_offset(HORIZONTAL_WINDOW_ITEM_CENTER - HORIZONTAL_TAB_TOP_INSET - (m_ladybird_button->sizeHint().height() / 2));
+    // personal: In the compact top bar, everything is centered on the middle of the row: the toolbar's line.
+    auto compact = compact_top_bar_shown();
+    auto row_alignment = compact ? Qt::AlignVCenter : Qt::AlignBottom;
+    m_ladybird_button->set_tile_vertical_offset(compact ? 0 : HORIZONTAL_WINDOW_ITEM_CENTER - HORIZONTAL_TAB_TOP_INSET - (m_ladybird_button->sizeHint().height() / 2));
     m_ladybird_buttons->show();
     auto add_ladybird_buttons = [&] {
-        m_tab_bar_row_layout->addWidget(m_ladybird_buttons, 0, Qt::AlignBottom);
+        m_tab_bar_row_layout->addWidget(m_ladybird_buttons, 0, row_alignment);
         m_tab_bar_row_layout->addSpacing(LADYBIRD_BUTTONS_TRAILING_GAP - HORIZONTAL_TAB_END_ROOM);
     };
     if (window_controls_on_left())
-        m_tab_bar_row_layout->addWidget(m_window_controls, 0, use_native_macos_window_controls() ? Qt::AlignVCenter : Qt::AlignBottom);
+        m_tab_bar_row_layout->addWidget(m_window_controls, 0, use_native_macos_window_controls() ? Qt::AlignVCenter : row_alignment);
     add_ladybird_buttons();
     update_compact_field_width();
-    if (compact_top_bar_shown()) {
+    if (compact) {
         m_tab_bar_row_layout->addWidget(m_toolbar, 0, Qt::AlignVCenter);
         m_toolbar->show();
         m_tab_bar_row_layout->addSpacing(COMPACT_TOOLBAR_TABS_GAP);
     }
-    m_tab_bar_row_layout->addWidget(m_tab_bar, 0, Qt::AlignBottom);
+    // NB: A tab's title sits below the middle of the tab, so at the top of the row it lines up with the address field's.
+    m_tab_bar_row_layout->addWidget(m_tab_bar, 0, compact ? Qt::AlignTop : Qt::AlignBottom);
     m_tab_bar_row_layout->addSpacing(new_tab_button_room);
     m_tab_bar_row_layout->addStretch(1);
     if (!window_controls_on_left())
-        m_tab_bar_row_layout->addWidget(m_window_controls, 0, Qt::AlignBottom);
+        m_tab_bar_row_layout->addWidget(m_window_controls, 0, row_alignment);
     place_horizontal_new_tab_button();
 }
 
