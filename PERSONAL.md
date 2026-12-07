@@ -105,18 +105,18 @@ Changes to this list are their own commits and are not listed here.
 - **Test:** `Meta/personal/cookie-banners-test/run.sh` (local pages in an offscreen browser: reject, settings → save, pay wall → accept, Usercentrics shadow DOM, cross-origin Sourcepoint frame, unrelated "Ablehnen" untouched; both modes and off).
 
 ### YouTube options (like Untrap)
-- **Commits:** `c1875f0b`
+- **Commits:** `c1875f0b`, `84043251`
 - **What:** Settings → Content blocking has a "YouTube" section below "Roqu Browser", collapsible like the language-specific lists ("Show YouTube options"), with switches in groups, all off by default:
   - Shorts: hide Shorts (shelves, in feeds, search, channel tab, sidebar); open Shorts as normal videos (`/shorts/ID` → `/watch?v=ID`).
   - Home: hide recommendations, topic chips, extra shelves (news, posts …); open Subscriptions instead of Home.
   - Video page: hide suggested videos, end screen (incl. autoplay countdown), info cards + watermark, comments, description, merch/tickets, Join button, information panels; turn off autoplay.
-  - Live streams: hide the live chat (also chat replays).
+  - Live streams: hide the live chat (also chat replays; in theater mode with its column beside the player, `#panels-full-bleed-container`).
   - Everywhere: hide mixes, extra shelves in search ("People also watched" …), Playables (games), Explore/More from YouTube in the sidebar, the notifications bell.
 - **How:** Built-in script `Base/res/ladybird/youtube-options.js` (`@match *://*.youtube.com/*`), loaded like the cookie banner script only while at least one option is on; the browser fills in the chosen options. Hiding is CSS (`display: none`), one rule per selector, so one broken selector doesn't take the others down. Redirects catch clicks before YouTube's own handler and `yt-navigate-finish` after its page moves; autoplay: its switch in the player is clicked off whenever it shows on.
 - **Storage:** `Settings.json`: `contentBlockers.youtubeOptions` (array of option names).
 - **Files:** `Base/res/ladybird/youtube-options.js` (new), `UI/cmake/ResourceFiles.cmake`, `Libraries/LibWebView/Settings.{h,cpp}` (`youtube_options`, `set_youtube_option`), `Libraries/LibWebView/WebUI/SettingsUI.{h,cpp}` (`setYouTubeOption`), `Libraries/LibWebView/Application.cpp` (`youtube_options_script`), `Base/res/ladybird/about-pages/settings.html` (section, `.youtube-option-group`) + `settings/blocking.js` (`YOUTUBE_OPTION_GROUPS`, `loadYouTubeOptions`), `Meta/personal/youtube-options-test/`.
 - **Adding an option:** an entry in `YOUTUBE_OPTION_GROUPS` (`blocking.js`) and its selectors under the same name in `HIDDEN` (or in `BEHAVIOURS`) in the script; the test checks both know the same names.
-- **Updating:** When YouTube renames its elements, an option stops working: fix its selectors in `HIDDEN` at the top of the script.
+- **Updating:** When YouTube renames its elements, an option stops working: fix its selectors in `HIDDEN` at the top of the script. The profile's `youtube-debug.user.js` (not in the repo) helps: Alt+Shift+D copies, among other things, `layout`: the watch page's attributes, its containers and what lies across the player's row, with ancestors.
 - **Limits:** Untrap's exact option list isn't public (store page behind a consent wall), so the options are our own pick from its areas; no content filters by keyword/channel, presets or schedules. Selectors from YouTube's markup as known on 2026-12-07, only checked against the stand-in page, not live YouTube. The redirects reload the page instead of YouTube's in-page move. Hiding suggested videos leaves their column empty (the player doesn't grow).
 - **Test:** `Meta/personal/youtube-options-test/run.sh` (stand-in page on a local server in an offscreen browser: everything hidden with all options on, nothing without, autoplay off, both redirects, settings page and script know the same options).
 
