@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<!-- A login form. Once the saved login is filled in, the page picks the other account from the list with the arrow keys
+     and Enter, and reports what the fields held before and after, and whether the list showed. -->
+<title>Login test</title>
+<form>
+    <input id="username" type="email" autocomplete="username webauthn" />
+    <input id="password" type="password" autocomplete="current-password" />
+    <button>Log in</button>
+</form>
+<script>
+    const username = document.querySelector("#username");
+    const password = document.querySelector("#password");
+    const key = name => username.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
+    const report = result => fetch(`/result?${encodeURIComponent(JSON.stringify(result))}`);
+    const waitForFill = setInterval(() => {
+        if (!password.value) return;
+        clearInterval(waitForFill);
+        const filled = [username.value, password.value];
+        username.focus();
+        const listShown = document.querySelector("roqu-login-picker") !== null;
+        key("ArrowDown");
+        key("ArrowDown");
+        key("Enter");
+        const listClosed = document.querySelector("roqu-login-picker") === null;
+        report({ filled, listShown, chosen: [username.value, password.value], listClosed });
+    }, 100);
+    setTimeout(() => report({ filled: null }), 6000);
+</script>

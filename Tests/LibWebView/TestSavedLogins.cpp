@@ -65,19 +65,44 @@ TEST_CASE(fill_script)
 {
     auto logins = TRY_OR_FAIL(WebView::parse_login_csv(zen_csv));
 
-    // The account used last wins, and the password is escaped as a JSON string.
+    // Both accounts are listed, the one used last first, and the password is escaped as a JSON string.
     auto script = WebView::saved_login_fill_script(logins, url("https://example.com/login"sv));
     EXPECT(script.has_value());
-    EXPECT(script->contains("\"username\":\"new\""sv));
+    auto newer = script->find_byte_offset("\"username\":\"new\""sv);
+    auto older = script->find_byte_offset("\"username\":\"old\""sv);
+    EXPECT(newer.has_value() && older.has_value() && *newer < *older);
     EXPECT(script->contains("\"password\":\"p\\\"w,2\\nline\""sv));
-    EXPECT(!script->contains("pw1"sv));
+    EXPECT(script->contains("\"host\":\"example.com\""sv));
 
     // http logins fill https pages of the same host, not the other way around.
     EXPECT(WebView::saved_login_fill_script(logins, url("https://legacy.test:8080/"sv)).has_value());
     EXPECT(!WebView::saved_login_fill_script(logins, url("http://example.com/"sv)).has_value());
 
-    // No other origin gets a login, not even a subdomain.
-    EXPECT(!WebView::saved_login_fill_script(logins, url("https://evil.example.com/"sv)).has_value());
+    // The other hosts of a site share its logins (accounts.example.com logs in for www.example.com), other sites don't.
+    EXPECT(WebView::saved_login_fill_script(logins, url("https://accounts.example.com/"sv)).has_value());
+    EXPECT(!WebView::saved_login_fill_script(logins, url("https://example.org/"sv)).has_value());
     EXPECT(!WebView::saved_login_fill_script(logins, url("https://auth.test/"sv)).has_value());
     EXPECT(!WebView::saved_login_fill_script(logins, url("about:blank"sv)).has_value());
+}
+
+TEST_CASE(submitted_login_change)
+{
+    auto logins = TRY_OR_FAIL(WebView::parse_login_csv(zen_csv));
+    using Kind = WebView::SubmittedLoginChange::Kind;
+
+    // A saved login changes nothing, also on another host of its site.
+    EXPECT_EQ(WebView::submitted_login_change(logins, url("https://example.com/"sv), "old"sv, "pw1"sv).kind, Kind::None);
+    EXPECT_EQ(WebView::submitted_login_change(logins, url("https://accounts.example.com/"sv), "old"sv, "pw1"sv).kind, Kind::None);
+
+    // Another password for a saved username updates that login.
+    auto change = WebView::submitted_login_change(logins, url("https://example.com/"sv), "old"sv, "changed"sv);
+    EXPECT_EQ(change.kind, Kind::Update);
+    EXPECT_EQ(change.updated_index, 0u);
+
+    // Another username is a new account.
+    EXPECT_EQ(WebView::submitted_login_change(logins, url("https://example.com/"sv), "third"sv, "pw"sv).kind, Kind::New);
+
+    // Its site is what logins are shared within.
+    EXPECT_EQ(WebView::saved_login_site(url("https://accounts.bahn.de/auth"sv)), "bahn.de"sv);
+    EXPECT_EQ(WebView::saved_login_site(url("http://192.168.1.1:8080/"sv)), "192.168.1.1:8080"sv);
 }

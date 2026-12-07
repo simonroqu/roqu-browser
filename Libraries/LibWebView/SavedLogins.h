@@ -33,7 +33,28 @@ WEBVIEW_API void merge_saved_logins(Vector<SavedLogin>& logins, Vector<SavedLogi
 WEBVIEW_API String serialize_saved_logins(Vector<SavedLogin> const&);
 WEBVIEW_API ErrorOr<Vector<SavedLogin>> parse_saved_logins(StringView json);
 
-// A script for the top-level document of url that fills its login forms, if a login is saved for its origin.
+// The indices of the logins that belong to the page at url (its site), best first: those of its own host, then by
+// when they were used last.
+WEBVIEW_API Vector<size_t> matching_saved_logins(Vector<SavedLogin> const&, URL::URL const&);
+
+// What a login submitted on the page at url changes: nothing (it's saved), a new account for the site, or a new
+// password for the saved login at updated_index.
+struct SubmittedLoginChange {
+    enum class Kind : u8 {
+        None,
+        New,
+        Update,
+    };
+    Kind kind { Kind::None };
+    size_t updated_index { 0 };
+};
+WEBVIEW_API SubmittedLoginChange submitted_login_change(Vector<SavedLogin> const&, URL::URL const&, StringView username, StringView password);
+
+// The site of url that its logins are shared within: its registrable domain, or its host where it has none.
+WEBVIEW_API String saved_login_site(URL::URL const&);
+
+// A script for the top-level document of url that fills its login forms with the best login of its site, and lets
+// the user pick another one from a list at the fields, if any login belongs to it.
 WEBVIEW_API Optional<String> saved_login_fill_script(Vector<SavedLogin> const&, URL::URL const&);
 
 }
