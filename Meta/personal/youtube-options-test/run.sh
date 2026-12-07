@@ -47,6 +47,8 @@ check(not missed, f"all options: everything hidden{'' if not missed else ', stil
 wrong = [name for name in report["hidden"] if name.startswith("none:")]
 check(not wrong, f"all options: the rest stays{'' if not wrong else ', hidden: ' + ', '.join(wrong)}")
 check(report["autoplay"] == "false", "all options: autoplay turned off")
+columns = report["columns"]
+check(columns == {"primary": 1000, "secondary": 0}, f"all options: the emptied column folds and the video's takes its room ({columns})")
 known = set(report["names"])
 check(known == offered, f"settings page and script know the same options (only page: {sorted(offered - known)}, only script: {sorted(known - offered)})")
 sys.exit(0 if ok else 1)
@@ -57,8 +59,18 @@ load "[]" "/watch/"
 python3 - "$(result)" <<'EOF' || failed=1
 import json, sys
 report = json.loads(sys.argv[1]) if sys.argv[1] else None
-ok = report is not None and not report["hidden"] and report["autoplay"] == "true" and not report["names"]
+ok = report is not None and not report["hidden"] and report["autoplay"] == "true" and not report["names"] and report["columns"] == {"primary": 600, "secondary": 400}
 print(("ok   " if ok else "FAIL ") + "no options: nothing hidden or changed")
+sys.exit(0 if ok else 1)
+EOF
+
+# A column that gets something to show again opens again.
+load '["related"]' "/watch/?playlist"
+python3 - "$(result)" <<'EOF' || failed=1
+import json, sys
+report = json.loads(sys.argv[1]) if sys.argv[1] else None
+ok = report is not None and report["columns"] == {"primary": 600, "secondary": 400}
+print(("ok   " if ok else "FAIL ") + f"a column with a playlist opens again ({report and report['columns']})")
 sys.exit(0 if ok else 1)
 EOF
 

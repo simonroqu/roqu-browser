@@ -60,10 +60,26 @@
         <div id="player-full-bleed-container" data-option="none">Theater player</div>
         <div id="panels-full-bleed-container" data-option="liveChat">Theater chat column</div>
     </div>
-    <div id="related" data-option="related">Related videos</div>
+    <!-- The video's column and the one beside it, as YouTube lays them out. -->
+    <div id="columns" style="display: flex; width: 1000px">
+        <div id="primary" style="flex: 1; max-width: 600px">Video column</div>
+        <div id="secondary" style="width: 400px">
+            <div id="secondary-inner"><div id="related" data-option="related">Related videos</div></div>
+        </div>
+    </div>
 </ytd-watch-flexy>
 
 <script>
+    // With "?playlist", a playlist comes into the column beside the video after the suggestions are gone, as YouTube
+    // fills it in after loading.
+    if (location.search.includes("playlist")) {
+        setTimeout(() => {
+            const playlist = document.createElement("div");
+            playlist.textContent = "Playlist";
+            document.querySelector("#secondary-inner").append(playlist);
+        }, 500);
+    }
+
     // The autoplay switch turns off when clicked, as YouTube's does.
     const toggle = document.querySelector(".ytp-autonav-toggle-button");
     toggle.addEventListener("click", () => toggle.setAttribute("aria-checked", "false"));
@@ -75,7 +91,9 @@
             const name = `${element.dataset.option}:${element.textContent.trim()}`;
             (element.getClientRects().length === 0 ? hidden : shown).push(name);
         }
+        const width = selector => Math.round(document.querySelector(selector).getBoundingClientRect().width);
         const report = {
+            columns: { primary: width("#primary"), secondary: width("#secondary") },
             hidden,
             shown,
             autoplay: toggle.getAttribute("aria-checked"),

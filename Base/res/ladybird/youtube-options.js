@@ -109,13 +109,21 @@
         ],
     };
 
+    // A column of the watch page that has nothing left to show is folded to no width, and the video's column takes its
+    // room. It isn't hidden, so what comes into it later (a playlist, the chat) still has a height to be noticed by.
+    const EMPTY_COLUMN_CSS = [
+        "ytd-watch-flexy #secondary[roqu-empty] { width: 0 !important; min-width: 0 !important; max-width: 0 !important; flex: 0 0 0 !important; padding: 0 !important; margin: 0 !important; overflow: hidden !important; }",
+        "ytd-watch-flexy:has(#secondary[roqu-empty]) #primary { max-width: none !important; flex: 1 1 auto !important; }",
+    ];
+
     // Options that change what YouTube does rather than what it shows.
     const BEHAVIOURS = ["shortsAsVideos", "homeToSubscriptions", "noAutoplay"];
 
     // How often a watch page is checked for autoplay switching itself back on.
     const AUTOPLAY_CHECK_INTERVAL_MS = 1000;
-    // How often the page is checked for a new player, as YouTube replaces it between some of its pages.
-    const PLAYER_CHECK_INTERVAL_MS = 1000;
+    // How often the page is checked for a new player, as YouTube replaces it between some of its pages, and for a
+    // column that has become empty or has something to show again.
+    const LAYOUT_CHECK_INTERVAL_MS = 1000;
 
     const css = [
         ...Object.entries(HIDDEN)
@@ -124,6 +132,7 @@
         ...Object.entries(RESTYLED)
             .filter(([name]) => OPTIONS.has(name))
             .flatMap(([, rules]) => rules),
+        ...EMPTY_COLUMN_CSS,
     ].join("\n");
 
     // NB: At document start the page may have no root element yet, which the style waits for.
@@ -183,19 +192,29 @@
         window.addEventListener("yt-navigate-finish", redirectIfNeeded);
     }
 
-    // YouTube fits the video to its player when the window resizes, not when the player does, as it does once the chat's
-    // column is gone. So the player growing or shrinking is passed on as a resize of the window.
-    if (OPTIONS.has("liveChat")) {
-        let observedPlayer = null;
-        const observer = new ResizeObserver(() => window.dispatchEvent(new Event("resize")));
-        setInterval(() => {
-            const player = document.getElementById("movie_player");
-            if (!player || player === observedPlayer) return;
-            observer.disconnect();
-            observer.observe(player);
-            observedPlayer = player;
-        }, PLAYER_CHECK_INTERVAL_MS);
-    }
+    // Whether everything in a column is hidden or empty: nothing in it takes up any height.
+    const isEmptyColumn = column => {
+        const inner = column.querySelector(":scope > #secondary-inner") ?? column;
+        return [...inner.children].every(child => child.getBoundingClientRect().height < 1);
+    };
+
+    // YouTube fits the video to its player when the window resizes, not when the player does, as it does once a column
+    // beside it is gone. So the player growing or shrinking is passed on as a resize of the window.
+    let observedPlayer = null;
+    const playerObserver = new ResizeObserver(() => window.dispatchEvent(new Event("resize")));
+    setInterval(() => {
+        // NB: Only once the suggestions are hidden can the column be empty for good, rather than not filled yet.
+        const secondary = OPTIONS.has("related") ? document.querySelector("ytd-watch-flexy #secondary") : null;
+        if (secondary) {
+            const empty = isEmptyColumn(secondary);
+            if (secondary.hasAttribute("roqu-empty") !== empty) secondary.toggleAttribute("roqu-empty", empty);
+        }
+        const player = document.getElementById("movie_player");
+        if (!player || player === observedPlayer) return;
+        playerObserver.disconnect();
+        playerObserver.observe(player);
+        observedPlayer = player;
+    }, LAYOUT_CHECK_INTERVAL_MS);
 
     // YouTube remembers autoplay as a switch in its player, which is turned off whenever it shows on.
     if (OPTIONS.has("noAutoplay")) {
