@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
+#include <AK/NeverDestroyed.h>
 #include <AK/Utf16String.h>
 #include <LibFetch/Loader/ContentBlocker.h>
 #include <LibJS/Runtime/NativeFunction.h>
@@ -22,8 +23,8 @@ namespace Web {
 
 static Vector<String>& user_scripts()
 {
-    static Vector<String> scripts;
-    return scripts;
+    static NeverDestroyed<Vector<String>> scripts;
+    return *scripts;
 }
 
 void set_user_scripts(Vector<String> scripts)
