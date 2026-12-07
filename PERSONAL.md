@@ -16,7 +16,7 @@ Changes to this list are their own commits and are not listed here.
 ## Features
 
 ### User scripts (document-start)
-- **Commits:** `18a6fd64`, `90e6b986`, `229d388f`
+- **Commits:** `18a6fd64`, `90e6b986`, `229d388f`, `21f6935a`
 - **What:** Loads `*.user.js` from `~/.config/Ladybird/Profiles/<profile>/UserScripts/` (own build: profile `developer`) and runs every script whose `@match`/`@include` matches the URL in the page's realm, before the page's scripts start (like Tampermonkey with `@run-at document-start`, `@grant none`).
 - **Real click:** While the user scripts start, there is `window.ladybirdTrustedClick(element)`: it clicks the middle of the element through the page's normal input, so the events are `isTrusted` (YouTube ignores other clicks). Afterwards it is deleted again; scripts have to keep hold of it in a function (a top-level `const` would be global and visible to the page). Only in the top-level document, not in iframes.
 - **For:** Twitch ad blocking with `vaft.user.js` from `pixeltris/TwitchAdSolutions`.
@@ -176,6 +176,7 @@ Changes to this list are their own commits and are not listed here.
 - **Off in these builds:** Ladybird's update check and Sparkle (`-DLADYBIRD_ENABLE_UPDATE_CHECK=OFF -DLADYBIRD_ENABLE_SPARKLE=OFF`), because they would offer Ladybird's releases and, on macOS, replace Roqu with Ladybird.
 - **Changed for Roqu:** `Meta/package-appimage.sh` (file name `roqu-browser-…`, AppImageUpdate looks in Roqu's GitHub releases), `Meta/generate-licenses.py` (LGPL source links from `THIRD_PARTY_SOURCES_URL`, which the workflow sets to the release; Roqu's repo as the source code), README (download section). `.github/dependabot.yml` removed (weekly PRs for Ladybird's actions).
 - **Caching:** vcpkg's binary cache (Qt, Skia, FFmpeg …) is saved right after configuring, even if the build fails, so a rerun after a timeout (6 h per job) starts from there.
+- **Clang:** The release builds use Clang, the local build GCC. Clang adds `-Wexit-time-destructors` for the libraries (errors, like every warning): use `NeverDestroyed` for function-local statics there. Check changed files with Clang before tagging a release.
 - **Limits:** No Windows (Ladybird doesn't release for Windows yet), no Linux arm64, no Intel Mac, no .deb/.rpm (they would clash with Ladybird's packages). Ladybird's own workflows stay in the repo but only run in Ladybird's repository.
 
 ## Local build fixes
