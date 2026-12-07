@@ -169,6 +169,14 @@ Changes to this list are their own commits and are not listed here.
 - **What:** The New Tab button ("+") below the vertical tabs shows its plus in the middle of the row instead of on the left, where tabs have their icon. Collapsed, it was already centered.
 - **Files:** `UI/Qt/TabBar.cpp` (`NewTabButton::paintEvent`, `icon_rect`).
 
+### Compact top bar
+- **Commits:** `d1714b8b`
+- **What:** With "Tabs on top", Settings → Appearance has a "Compact mode" switch below the layouts. When on, there is only one row: Roqu button (+ tab search), Back/Forward/Reload, a narrow address field (18% of the window width, at least 200 px) with its buttons, then the tabs and "+". No toolbar row below. Like Helium's compact mode. Ctrl+L still opens the floating address field in the middle; its place in the row stays empty meanwhile. The other layouts ignore the switch.
+- **Switch:** `Settings.json`: `tabs.compactTopBar` (bool, default off). Also takes effect right away when switched.
+- **Files:** `Libraries/LibWebView/Settings.{h,cpp}` (`compact_top_bar`), `Base/res/ladybird/about-pages/settings.html` + `settings/tabs.js` (switch, only shown with tabs on top), `UI/Qt/BrowserWindow.cpp` (passes it on), `UI/Qt/TabBar.{cpp,h}` (`set_compact_top_bar`, toolbar in the tab strip row in `rebuild_layout_for_horizontal_tabs`, no toolbar row in the page column, room for it in `update_tab_layout`), `UI/Qt/WindowToolbar.{cpp,h}` (`set_compact_field_width`: fixed field width, `inTabStrip` property: no background or bottom line; the field's panel rests on the strip's color), `UI/Qt/ChromeStyle.cpp` (style for `inTabStrip`).
+- **Tunable:** `COMPACT_FIELD_WIDTH_FRACTION`, `COMPACT_FIELD_MINIMUM_WIDTH`, `COMPACT_TOOLBAR_TABS_GAP` at the top of `TabBar.cpp`.
+- **Limits:** The row is a little taller than the normal tab strip (the toolbar's 40 px instead of 35 px). The welcome page and the window's "Tab Layout" menu don't offer the switch. Narrow windows give the tabs little room, as the field keeps its 200 px.
+
 ### Releases with installers (GitHub Actions)
 - **Commits:** `320458fa`, `07fa100d`, `e2b26d28`
 - **What:** `.github/workflows/roqu-release.yml` builds Roqu Browser on GitHub's own (free) runners: Linux x86_64 as an AppImage (built in an Ubuntu 24.04 container, so it runs on that glibc and newer), macOS arm64 as a `.dmg` (signed ad hoc only, not notarized: first start needs "Open Anyway" in System Settings). With the packages go the source archives of the LGPL libraries in them.
