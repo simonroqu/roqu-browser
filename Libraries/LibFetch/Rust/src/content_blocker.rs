@@ -35,19 +35,23 @@ pub struct ContentBlockerEngine {
 //   - 1 byte: whether there are cosmetic rules
 //   - 3 bytes: zero
 //   - 4 bytes: the length of the selector lists, little endian
+//   - 4 bytes: the length of the scriptlet resources, little endian (personal)
+//   - 4 bytes: zero
 //   - the selector lists of the generic rules, one per line
+//   - the scriptlet resources, as JSON (personal)
 //   - zero bytes up to a multiple of 8 bytes
 //   - the serialized engine
-const COMPILED_RULES_HEADER_LENGTH: usize = 8;
+const COMPILED_RULES_HEADER_LENGTH: usize = 16;
 
 // The engine reads its rule data in place only where the serialized engine is aligned to 8 bytes. Otherwise it makes its
 // own copy.
 const SERIALIZED_ENGINE_ALIGNMENT: usize = 8;
 
 /// Where the serialized engine begins in the compiled rules, or none where that is past any possible end.
-fn serialized_engine_offset(selector_lists_length: usize) -> Option<usize> {
+fn serialized_engine_offset(selector_lists_length: usize, resources_length: usize) -> Option<usize> {
     COMPILED_RULES_HEADER_LENGTH
         .checked_add(selector_lists_length)?
+        .checked_add(resources_length)?
         .checked_next_multiple_of(SERIALIZED_ENGINE_ALIGNMENT)
 }
 
@@ -221,10 +225,10 @@ fn selector_key_from_start(selector: &str) -> Option<SelectorKey> {
 }
 
 impl GenericSelectorListRules {
-    fn from_rules(rules: &str) -> Self {
+    fn from_rules(rule_lists: &[&str]) -> Self {
         let mut selector_list_rules = Self::default();
 
-        for line in rules.lines() {
+        for line in rule_lists.iter().flat_map(|rules| rules.lines()) {
             let trimmed_line = line.trim();
             if trimmed_line.is_empty() || trimmed_line.starts_with('!') || trimmed_line.starts_with('[') {
                 continue;
@@ -561,15 +565,72 @@ fn adds_policy_with_reports(line: &str) -> bool {
         })
 }
 
-fn network_and_cosmetic_filters(rules: &str) -> FilterSet {
-    let mut allowed_rules = String::with_capacity(rules.len());
-    for line in rules.lines().filter(|line| !adds_policy_with_reports(line)) {
-        allowed_rules.push_str(line);
-        allowed_rules.push('\n');
+/// personal: the permission that uBlock Origin's trusted scriptlets need, which only its own lists have.
+const UBO_TRUSTED: adblock::resources::PermissionMask = adblock::resources::PermissionMask::from_bits(1);
+
+/// personal: the first line that Roqu writes before the rules, "! roqu:layout <trusted> <resources>": the rules start
+/// with `trusted` bytes of uBlock Origin's lists, and end with `resources` bytes of scriptlet resources (JSON). As only
+/// the first line counts, a list can't make itself trusted.
+const LAYOUT_PREFIX: &str = "! roqu:layout ";
+
+/// The rules of the trusted lists, the other rules, and the scriptlet resources (empty where there are none).
+fn split_layout(rules: &str) -> (&str, &str, &str) {
+    let untouched = ("", rules, "");
+    let Some(rest) = rules.strip_prefix(LAYOUT_PREFIX) else {
+        return untouched;
+    };
+    let Some((line, body)) = rest.split_once('\n') else {
+        return untouched;
+    };
+    let mut lengths = line.split(' ').map(|length| length.parse::<usize>().ok());
+    let (Some(Some(trusted_length)), Some(Some(resources_length)), None) =
+        (lengths.next(), lengths.next(), lengths.next())
+    else {
+        return untouched;
+    };
+    let Some(resources_start) = body.len().checked_sub(resources_length) else {
+        return untouched;
+    };
+    match (
+        body.get(..trusted_length),
+        body.get(trusted_length..resources_start),
+        body.get(resources_start..),
+    ) {
+        (Some(trusted), Some(other), Some(resources)) if trusted_length <= resources_start => {
+            (trusted, other, resources)
+        }
+        _ => untouched,
     }
+}
+
+fn network_and_cosmetic_filters(trusted_rules: &str, rules: &str) -> FilterSet {
     let mut filter_set = FilterSet::new(false);
-    filter_set.add_filter_list(allowed_rules, ParseOptions::default());
+    for (rules, permissions) in [(trusted_rules, UBO_TRUSTED), (rules, Default::default())] {
+        let mut allowed_rules = String::with_capacity(rules.len());
+        for line in rules.lines().filter(|line| !adds_policy_with_reports(line)) {
+            allowed_rules.push_str(line);
+            allowed_rules.push('\n');
+        }
+        filter_set.add_filter_list(
+            allowed_rules,
+            ParseOptions {
+                permissions,
+                ..Default::default()
+            },
+        );
+    }
     filter_set
+}
+
+/// personal: the scriptlets in `resources` (JSON), or none where it is empty.
+fn scriptlet_resources(resources: &str) -> Vec<Resource> {
+    if resources.is_empty() {
+        return Vec::new();
+    }
+    serde_json::from_str(resources).unwrap_or_else(|error| {
+        eprintln!("Content blocker: unusable scriptlet resources: {error}");
+        Vec::new()
+    })
 }
 
 /// The compiled form of `rules`, which C++ frees with `rust_content_blocker_free_string`. Empty where the rules are not
@@ -581,7 +642,9 @@ pub extern "C" fn rust_content_blocker_compile(rules: ak::Span<'_, u8>) -> Conte
             return ContentBlockerString::default();
         };
 
-        let generic_selector_list_rules = GenericSelectorListRules::from_rules(rules);
+        let (trusted_rules, rules, resources) = split_layout(rules);
+
+        let generic_selector_list_rules = GenericSelectorListRules::from_rules(&[trusted_rules, rules]);
         let mut selector_lists = String::new();
         for selector in generic_selector_list_rules.selector_lists() {
             selector_lists.push_str(selector);
@@ -590,18 +653,27 @@ pub extern "C" fn rust_content_blocker_compile(rules: ak::Span<'_, u8>) -> Conte
         let Ok(selector_lists_length) = u32::try_from(selector_lists.len()) else {
             return ContentBlockerString::default();
         };
-        let Some(serialized_engine_offset) = serialized_engine_offset(selector_lists.len()) else {
+        let Ok(resources_length) = u32::try_from(resources.len()) else {
+            return ContentBlockerString::default();
+        };
+        let Some(serialized_engine_offset) = serialized_engine_offset(selector_lists.len(), resources.len()) else {
             return ContentBlockerString::default();
         };
 
-        let filter_set = network_and_cosmetic_filters(rules);
+        let filter_set = network_and_cosmetic_filters(trusted_rules, rules);
         let serialized_engine = adblock::engine::Engine::new_with_filter_set(filter_set).serialize();
 
         let mut compiled_rules = Vec::with_capacity(serialized_engine_offset + serialized_engine.len());
-        let has_cosmetic_rules = rules.split('\n').any(line_looks_like_supported_cosmetic_rule);
+        let has_cosmetic_rules = [trusted_rules, rules]
+            .iter()
+            .flat_map(|rules| rules.split('\n'))
+            .any(line_looks_like_supported_cosmetic_rule);
         compiled_rules.extend_from_slice(&[u8::from(has_cosmetic_rules), 0, 0, 0]);
         compiled_rules.extend_from_slice(&selector_lists_length.to_le_bytes());
+        compiled_rules.extend_from_slice(&resources_length.to_le_bytes());
+        compiled_rules.extend_from_slice(&[0; 4]);
         compiled_rules.extend_from_slice(selector_lists.as_bytes());
+        compiled_rules.extend_from_slice(resources.as_bytes());
         compiled_rules.resize(serialized_engine_offset, 0);
         compiled_rules.extend_from_slice(&serialized_engine);
         bytes_to_ffi(compiled_rules)
@@ -639,14 +711,22 @@ pub unsafe extern "C" fn rust_content_blocker_create(
         };
         let has_cosmetic_rules = header[0] != 0;
         let selector_lists_length = u32::from_le_bytes([header[4], header[5], header[6], header[7]]) as usize;
+        let resources_length = u32::from_le_bytes([header[8], header[9], header[10], header[11]]) as usize;
         let Some(selector_lists) = rest
             .get(..selector_lists_length)
             .and_then(|bytes| std::str::from_utf8(bytes).ok())
         else {
             return std::ptr::null_mut();
         };
+        let Some(resources) = rest[selector_lists_length..]
+            .get(..resources_length)
+            .and_then(|bytes| std::str::from_utf8(bytes).ok())
+            .map(scriptlet_resources)
+        else {
+            return std::ptr::null_mut();
+        };
         let generic_selector_list_rules = GenericSelectorListRules::from_selector_lists(selector_lists);
-        let Some(serialized_engine_offset) = serialized_engine_offset(selector_lists_length) else {
+        let Some(serialized_engine_offset) = serialized_engine_offset(selector_lists_length, resources_length) else {
             return std::ptr::null_mut();
         };
         if serialized_engine_offset > length {
@@ -659,7 +739,7 @@ pub unsafe extern "C" fn rust_content_blocker_create(
         if unsafe { engine.deserialize_from_owner(compiled_rules) }.is_err() {
             return std::ptr::null_mut();
         }
-        engine.use_resources(redirect_resources());
+        engine.use_resources(redirect_resources().into_iter().chain(resources));
         Box::into_raw(Box::new(ContentBlockerEngine {
             engine,
             generic_selector_list_rules,
@@ -813,6 +893,32 @@ pub extern "C" fn rust_content_blocker_has_generic_cosmetic_selectors(
     })
 }
 
+/// personal: uBlock Origin's scriptlets expect the `scriptletGlobals` that its own injection declares around them. In a
+/// function of their own, they also leave no globals behind that the page could find.
+fn wrap_injected_script(script: String) -> String {
+    if script.is_empty() {
+        return script;
+    }
+    format!("(function() {{\nconst scriptletGlobals = {{}};\n{script}\n}})();\n")
+}
+
+/// personal: the scriptlets that the filters inject into the page at `url`, as one script, or an empty string.
+/// C++ frees the returned string with `rust_content_blocker_free_string`.
+#[unsafe(no_mangle)]
+pub extern "C" fn rust_content_blocker_injected_script(
+    engine: Option<&ContentBlockerEngine>,
+    url: ak::Span<'_, u8>,
+) -> ContentBlockerString {
+    abort_on_panic(|| {
+        let (Some(engine), Some(url)) = (engine, as_str(url)) else {
+            return string_to_ffi(String::new());
+        };
+        string_to_ffi(wrap_injected_script(
+            engine.engine.url_cosmetic_resources(url).injected_script,
+        ))
+    })
+}
+
 /// # Safety
 /// - `data` and `length` must match a string returned by the content blocker
 #[unsafe(no_mangle)]
@@ -826,9 +932,8 @@ pub unsafe extern "C" fn rust_content_blocker_free_string(data: *mut u8, length:
 
 #[cfg(test)]
 mod tests {
-    use super::{adds_policy_with_reports, is_cosmetic_rule_allowed, redirect_resources};
+    use super::*;
     use adblock::engine::Engine;
-    use adblock::lists::FilterSet;
     use adblock::request::Request;
 
     #[test]
@@ -922,5 +1027,78 @@ mod tests {
             let body = data.strip_prefix(&format!("data:{mime};base64,")).unwrap();
             assert_eq!(body.is_empty(), mime != "image/gif");
         }
+    }
+
+    fn ffi_string(string: ContentBlockerString) -> String {
+        if string.data.is_null() {
+            return String::new();
+        }
+        // SAFETY: The string came from string_to_ffi.
+        String::from_utf8(
+            unsafe { Box::from_raw(std::ptr::slice_from_raw_parts_mut(string.data, string.length)) }.into_vec(),
+        )
+        .unwrap()
+    }
+
+    /// An engine that reads the compiled form of `rules`, as every process does.
+    fn engine_for(rules: &str) -> *mut ContentBlockerEngine {
+        unsafe extern "C" fn release(_: *mut c_void) {}
+        let compiled = rust_content_blocker_compile(ak::Span::new(rules.as_bytes()));
+        // NB: The engine wants its data aligned to 8 bytes. The test never frees it.
+        let aligned = vec![0_u64; compiled.length.div_ceil(8)].leak().as_mut_ptr().cast::<u8>();
+        // SAFETY: Both are valid for this many bytes, and the compiled rules are never freed or changed.
+        unsafe {
+            std::ptr::copy_nonoverlapping(compiled.data, aligned, compiled.length);
+            rust_content_blocker_create(aligned, compiled.length, std::ptr::null_mut(), release)
+        }
+    }
+
+    #[test]
+    fn splits_the_layout() {
+        assert_eq!(
+            split_layout("! roqu:layout 4 2\nabc\ndef\n[]"),
+            ("abc\n", "def\n", "[]")
+        );
+        assert_eq!(split_layout("! roqu:layout 0 0\nrules"), ("", "rules", ""));
+        // Without the first line, or with lengths that don't fit, nothing is trusted.
+        assert_eq!(
+            split_layout("abc\n! roqu:layout 1 0\n"),
+            ("", "abc\n! roqu:layout 1 0\n", "")
+        );
+        assert_eq!(
+            split_layout("! roqu:layout 9 0\nabc"),
+            ("", "! roqu:layout 9 0\nabc", "")
+        );
+        assert_eq!(
+            split_layout("! roqu:layout 2 2\nabc"),
+            ("", "! roqu:layout 2 2\nabc", "")
+        );
+    }
+
+    #[test]
+    fn injects_trusted_scriptlets_only_from_trusted_lists() {
+        let resources = r#"[{"name":"trusted-demo.js","kind":{"mime":"application/javascript"},"content":"ZnVuY3Rpb24gdHJ1c3RlZERlbW8oKXt9","permission":1},{"name":"demo.js","kind":{"mime":"application/javascript"},"content":"ZnVuY3Rpb24gZGVtbygpe30="}]"#;
+        let trusted = "a.example##+js(trusted-demo)\n";
+        let other = "b.example##+js(trusted-demo)\nc.example##+js(demo)\n";
+        let rules = format!(
+            "! roqu:layout {} {}\n{trusted}{other}{resources}",
+            trusted.len(),
+            resources.len()
+        );
+        let engine = engine_for(&rules);
+        let script = |url: &str| {
+            // SAFETY: The engine was just created.
+            ffi_string(rust_content_blocker_injected_script(
+                unsafe { engine.as_ref() },
+                ak::Span::new(url.as_bytes()),
+            ))
+        };
+        assert!(script("https://a.example/").contains("trustedDemo"));
+        assert!(!script("https://b.example/").contains("trustedDemo"));
+        assert!(script("https://c.example/").contains("function demo"));
+        assert!(script("https://c.example/").starts_with("(function() {\nconst scriptletGlobals = {};"));
+        assert!(script("https://d.example/").is_empty());
+        // SAFETY: The engine was created above.
+        unsafe { rust_content_blocker_free(engine) };
     }
 }

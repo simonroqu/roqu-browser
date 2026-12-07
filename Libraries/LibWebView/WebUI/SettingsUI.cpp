@@ -122,6 +122,9 @@ void SettingsUI::register_interfaces()
     register_interface("setCookieBanners"sv, [this](auto const& data) {
         set_cookie_banners(data);
     });
+    register_interface("setUboScriptletsEnabled"sv, [this](auto const& data) {
+        set_ubo_scriptlets_enabled(data);
+    });
     register_interface("setFilterListUpdatesEnabled"sv, [this](auto const& data) {
         set_filter_list_updates_enabled(data);
     });
@@ -919,6 +922,15 @@ void SettingsUI::set_response_rewrites_enabled(JsonValue const& enabled)
 
     Application::settings().set_response_rewrites_enabled(enabled.as_bool());
     Application::request_server_manager().response_rewrites_changed();
+    broadcast_settings_change();
+}
+
+void SettingsUI::set_ubo_scriptlets_enabled(JsonValue const& enabled)
+{
+    if (!enabled.is_bool())
+        return;
+
+    Application::settings().set_ubo_scriptlets_enabled(enabled.as_bool());
     broadcast_settings_change();
 }
 

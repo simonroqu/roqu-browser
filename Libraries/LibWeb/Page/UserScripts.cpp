@@ -5,6 +5,7 @@
  */
 
 #include <AK/Utf16String.h>
+#include <LibFetch/Loader/ContentBlocker.h>
 #include <LibWeb/DOM/Document.h>
 #include <LibWeb/DOM/Element.h>
 #include <LibWeb/HTML/LocalNavigable.h>
@@ -95,8 +96,23 @@ bool web_user_scripts_trusted_click(DOM::Element& element)
     return true;
 }
 
+// The scriptlets that the content blocker's filters (uBlock Origin's `##+js(...)`) inject into the document.
+static void run_content_blocker_scriptlets(DOM::Document& document)
+{
+    if (!document.content_blocking_enabled())
+        return;
+    auto source = ContentBlocker::the().injected_script_for_url(document.url());
+    if (source.is_empty())
+        return;
+    auto& settings = document.relevant_settings_object();
+    auto script = HTML::ClassicScript::create("scriptlets"sv, move(source), settings, settings.api_base_url());
+    (void)script->run();
+}
+
 void run_user_scripts(DOM::Document& document)
 {
+    run_content_blocker_scriptlets(document);
+
     if (user_scripts().is_empty())
         return;
 
