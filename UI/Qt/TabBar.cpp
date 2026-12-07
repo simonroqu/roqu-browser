@@ -89,6 +89,11 @@ namespace Ladybird {
 
 static constexpr auto LADYBIRD_TAB_MIME_TYPE = "application/x-ladybird-tab";
 static constexpr int HORIZONTAL_TAB_STRIP_HEIGHT = 35;
+// personal: In the compact top bar, the address field takes this part of the window's width, and the tabs follow it
+//           after this gap.
+static constexpr qreal COMPACT_FIELD_WIDTH_FRACTION = 0.18;
+static constexpr int COMPACT_FIELD_MINIMUM_WIDTH = 200;
+static constexpr int COMPACT_TOOLBAR_TABS_GAP = 6;
 // Horizontal tabs reach the bottom of the strip, where the selected tab joins the toolbar below it. What belongs to the
 // tabs, such as their contents and the new tab button, is centered on the middle of the selected tab, 20 px down the
 // strip. What belongs to the window, such as the window controls and the Ladybird button, is centered on the traffic
@@ -3870,6 +3875,28 @@ void TabWidget::set_everything_in_sidebar(bool everything_in_sidebar)
     rebuild_layout();
 }
 
+void TabWidget::set_compact_top_bar(bool compact_top_bar)
+{
+    if (m_compact_top_bar == compact_top_bar)
+        return;
+    m_compact_top_bar = compact_top_bar;
+    rebuild_layout();
+}
+
+bool TabWidget::compact_top_bar_shown() const
+{
+    return m_compact_top_bar && m_tab_bar->tab_layout() == TabLayout::Horizontal;
+}
+
+void TabWidget::update_compact_field_width()
+{
+    if (!compact_top_bar_shown()) {
+        m_toolbar->set_compact_field_width(0);
+        return;
+    }
+    m_toolbar->set_compact_field_width(max(COMPACT_FIELD_MINIMUM_WIDTH, static_cast<int>(width() * COMPACT_FIELD_WIDTH_FRACTION)));
+}
+
 // With everything in the sidebar, the open sidebar holds the toolbar. The collapsed sidebar leaves it across the top of
 // the window, as without.
 bool TabWidget::toolbar_is_in_sidebar() const
@@ -4481,6 +4508,7 @@ bool TabWidget::eventFilter(QObject* watched, QEvent* event)
 void TabWidget::resizeEvent(QResizeEvent* event)
 {
     QWidget::resizeEvent(event);
+    update_compact_field_width();
     update_tab_layout();
     slide_page_with_toggling_sidebar();
 }
@@ -4808,7 +4836,14 @@ void TabWidget::rebuild_layout()
         }
     } else {
         rebuild_layout_for_horizontal_tabs();
-        rebuild_page_column();
+        // personal: The compact top bar holds the toolbar, so the page column has no row for it.
+        if (compact_top_bar_shown()) {
+            m_toolbar_follows_page_column = false;
+            m_toolbar_placeholder->hide();
+            add_page_to_page_column();
+        } else {
+            rebuild_page_column();
+        }
 
         m_main_layout->addWidget(m_tab_bar_row);
         m_main_layout->addWidget(m_page_column, 1);
@@ -4863,6 +4898,12 @@ void TabWidget::rebuild_layout_for_horizontal_tabs()
     if (window_controls_on_left())
         m_tab_bar_row_layout->addWidget(m_window_controls, 0, use_native_macos_window_controls() ? Qt::AlignVCenter : Qt::AlignBottom);
     add_ladybird_buttons();
+    update_compact_field_width();
+    if (compact_top_bar_shown()) {
+        m_tab_bar_row_layout->addWidget(m_toolbar, 0, Qt::AlignVCenter);
+        m_toolbar->show();
+        m_tab_bar_row_layout->addSpacing(COMPACT_TOOLBAR_TABS_GAP);
+    }
     m_tab_bar_row_layout->addWidget(m_tab_bar, 0, Qt::AlignBottom);
     m_tab_bar_row_layout->addSpacing(new_tab_button_room);
     m_tab_bar_row_layout->addStretch(1);
@@ -5651,6 +5692,9 @@ void TabWidget::update_tab_layout()
     auto margins = m_tab_bar_row_layout->contentsMargins();
     auto controls_width = margins.left() + margins.right() + HORIZONTAL_NEW_TAB_BUTTON_GAP - HORIZONTAL_TAB_END_ROOM + HORIZONTAL_NEW_TAB_BUTTON_SIZE + horizontal_tab_strip_drag_space();
     controls_width += m_ladybird_buttons->sizeHint().width() + LADYBIRD_BUTTONS_TRAILING_GAP - HORIZONTAL_TAB_END_ROOM;
+    // personal: The compact top bar's toolbar sits before the tabs.
+    if (compact_top_bar_shown())
+        controls_width += m_toolbar->sizeHint().width() + COMPACT_TOOLBAR_TABS_GAP;
     // NB: This is the room the window controls need, and not their width, which shrinks along with a strip that is too
     //     narrow for them. The minimum width below would then follow it down.
     if (!m_window_controls->isHidden())

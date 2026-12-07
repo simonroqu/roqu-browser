@@ -369,6 +369,8 @@ public:
     void update_window_button_icons();
     void set_vertical_tabs_enabled(bool);
     void set_everything_in_sidebar(bool);
+    // personal: With the tabs along the top, the toolbar sits in the tab strip, before the tabs.
+    void set_compact_top_bar(bool);
     void set_vertical_tabs_expanded(bool);
     void set_vertical_tabs_expand_on_hover(bool);
     Function<void()> on_vertical_tabs_toggle_requested;
@@ -528,6 +530,9 @@ private:
     bool m_window_controls_visible { true };
     bool m_vertical_tabs_enabled { false };
     bool m_everything_in_sidebar { false };
+    bool m_compact_top_bar { false };
+    bool compact_top_bar_shown() const;
+    void update_compact_field_width();
     bool m_vertical_tabs_expanded { true };
     bool m_vertical_tabs_toggle_shows_expanded { true };
     bool m_vertical_tabs_expand_on_hover { false };

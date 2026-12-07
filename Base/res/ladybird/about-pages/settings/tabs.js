@@ -1,6 +1,7 @@
 const tabLayoutGroup = document.querySelector("#tab-layout-group");
 const tabLayoutInputs = tabLayoutGroup.querySelectorAll('input[name="tab-layout"]');
 const verticalTabsExpandOnHover = document.querySelector("#vertical-tabs-expand-on-hover");
+const compactTopBar = document.querySelector("#compact-top-bar");
 const verticalTabsPosition = document.querySelector("#vertical-tabs-position");
 const showSidebarButtonGroup = document.querySelector("#show-sidebar-button-group");
 const showBookmarksBar = document.querySelector("#show-bookmarks-bar");
@@ -12,6 +13,8 @@ let TAB_SETTINGS = {};
 const updateVerticalTabsDependentSettings = () => {
     const verticalTabsEnabled = !!TAB_SETTINGS.verticalTabsEnabled && !tabLayoutGroup.classList.contains("hidden");
     verticalTabsExpandOnHover.parentElement.classList.toggle("hidden", !verticalTabsEnabled);
+    // personal: Compact mode only applies to tabs on top.
+    compactTopBar.parentElement.classList.toggle("hidden", !!TAB_SETTINGS.verticalTabsEnabled);
     showSidebarButtonGroup.classList.toggle("hidden", !verticalTabsEnabled);
     // personal: The sidebar can be on either side, also with everything in it.
     verticalTabsPosition.parentElement.classList.toggle("hidden", !verticalTabsEnabled);
@@ -42,6 +45,7 @@ const loadSettings = settings => {
     const layout = tabLayout();
     for (const input of tabLayoutInputs) input.checked = input.value === layout;
     verticalTabsExpandOnHover.checked = !!TAB_SETTINGS.verticalTabsExpandOnHover;
+    compactTopBar.checked = !!TAB_SETTINGS.compactTopBar;
     verticalTabsPosition.value = TAB_SETTINGS.verticalTabsPosition || "left";
     const discardMinutes = String(TAB_SETTINGS.discardHiddenTabsAfterMinutes ?? 120);
     // A value set outside this page, such as in the settings file, gets an option of its own, so the menu shows it.
@@ -66,6 +70,11 @@ for (const input of tabLayoutInputs) {
         saveTabSettings();
     });
 }
+
+compactTopBar.addEventListener("change", () => {
+    TAB_SETTINGS.compactTopBar = compactTopBar.checked;
+    saveTabSettings();
+});
 
 verticalTabsExpandOnHover.addEventListener("change", () => {
     TAB_SETTINGS.verticalTabsExpandOnHover = verticalTabsExpandOnHover.checked;

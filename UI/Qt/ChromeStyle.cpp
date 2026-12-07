@@ -315,7 +315,8 @@ QWidget#LadybirdToolbarContainer[verticalTabs="true"] {{
     border-bottom-color: transparent;
 }}
 
-QWidget#LadybirdToolbarContainer[inSidebar="true"] {{
+QWidget#LadybirdToolbarContainer[inSidebar="true"],
+QWidget#LadybirdToolbarContainer[inTabStrip="true"] {{
     background: transparent;
     border-bottom: 0;
 }}

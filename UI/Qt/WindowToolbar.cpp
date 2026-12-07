@@ -838,6 +838,15 @@ public:
         update();
     }
 
+    // personal: In the compact top bar, the field rests on the tab strip.
+    void set_in_tab_strip(bool in_tab_strip)
+    {
+        if (m_in_tab_strip == in_tab_strip)
+            return;
+        m_in_tab_strip = in_tab_strip;
+        update();
+    }
+
     void set_suggestions_area(QWidget& suggestions_area) { m_suggestions_area = &suggestions_area; }
 
     void round_corners()
@@ -869,7 +878,10 @@ private:
         // At rest, the panel is the toolbar or the sidebar under the field.
         auto const& chrome = Theme::chrome(*this);
         if (!m_expanded) {
-            painter.fillRect(rect(), m_in_sidebar ? chrome.sidebar : chrome.toolbar);
+            auto background = m_in_sidebar ? chrome.sidebar : chrome.toolbar;
+            if (m_in_tab_strip)
+                background = chrome.strip;
+            painter.fillRect(rect(), background);
             return;
         }
 #if defined(AK_OS_MACOS)
@@ -889,6 +901,7 @@ private:
 
     bool m_expanded { false };
     bool m_in_sidebar { false };
+    bool m_in_tab_strip { false };
     QPointer<QWidget> m_shadow;
     QPointer<QWidget> m_suggestions_area;
 #if defined(USE_DIRECTX)
@@ -1515,7 +1528,7 @@ void WindowToolbar::lay_out_as_row()
     }
 
     host_field_in_panel();
-    layout()->setContentsMargins(0, 0, 0, TOOLBAR_BOTTOM_LINE_HEIGHT);
+    layout()->setContentsMargins(0, 0, 0, property("inTabStrip").toBool() ? 0 : TOOLBAR_BOTTOM_LINE_HEIGHT);
 }
 
 // In the open sidebar, the address field takes the sidebar's width below its top row, which holds the navigation buttons.
@@ -1648,6 +1661,7 @@ void WindowToolbar::update_field_panel()
     }
 
     m_field_panel->set_in_sidebar(m_arrangement == ToolbarArrangement::Sidebar);
+    m_field_panel->set_in_tab_strip(property("inTabStrip").toBool());
     m_suggestions_area->setVisible(expanded && m_location_edit->property("autocompleteOpen").toBool());
 
     // NB: The slot keeps the field's place in the toolbar.
@@ -1770,6 +1784,31 @@ void WindowToolbar::set_arrangement(ToolbarArrangement arrangement, bool window_
     style()->polish(this);
     updateGeometry();
     update();
+}
+
+void WindowToolbar::set_compact_field_width(int width)
+{
+    auto& slot = field_slot();
+    auto in_tab_strip = width > 0;
+    if (in_tab_strip) {
+        slot.setFixedWidth(width);
+        setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    } else {
+        slot.setMinimumWidth(0);
+        slot.setMaximumWidth(QWIDGETSIZE_MAX);
+        setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+    }
+    if (property("inTabStrip").toBool() != in_tab_strip) {
+        // The tab strip's background shows through, and the strip has no line below the toolbar.
+        setProperty("inTabStrip", in_tab_strip);
+        if (m_arrangement == ToolbarArrangement::Row)
+            layout()->setContentsMargins(0, 0, 0, in_tab_strip ? 0 : TOOLBAR_BOTTOM_LINE_HEIGHT);
+        style()->unpolish(this);
+        style()->polish(this);
+        update();
+        update_field_panel();
+    }
+    updateGeometry();
 }
 
 int WindowToolbar::height_in_row() const

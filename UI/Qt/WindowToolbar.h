@@ -82,6 +82,9 @@ public:
     void update_window_control_icons();
     void set_vertical_tabs_enabled(bool);
     void set_bookmarks_bar_below(bool);
+    // personal: In the compact top bar, the toolbar sits in the tab strip with an address field of this width. Zero gives
+    //           the field back the toolbar's free width.
+    void set_compact_field_width(int);
 
     ToolbarArrangement arrangement() const { return m_arrangement; }
     // The sidebar's own margin plus the given inset keeps the toolbar's contents clear of the sidebar's edges.

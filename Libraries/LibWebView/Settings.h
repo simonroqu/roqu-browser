@@ -115,6 +115,9 @@ struct TabSettings {
     // With vertical tabs, the open sidebar also holds the navigation buttons, the address field and the toolbar's other
     // buttons, and there is no toolbar row. (personal: The sidebar can then be on either side.)
     bool everything_in_sidebar { false };
+    // personal: With the tabs along the top, the navigation buttons and a narrow address field sit in the tab strip, and
+    //           there is no toolbar row.
+    bool compact_top_bar { false };
     Optional<u16> vertical_tabs_expanded_width;
     // A tab that was hidden for this many minutes is discarded, unless it does something the user would notice. Zero
     // means that tabs are kept however long they are hidden.
