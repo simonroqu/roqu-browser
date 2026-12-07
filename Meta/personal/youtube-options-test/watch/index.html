@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<!-- A stand-in for YouTube with one element for each option that hides something. Each such element has data-option
+     with the option that should hide it; elements with data-option="none" must stay. After loading, the page reports
+     which of them are hidden, the option names the script knows, and whether it turned autoplay off. -->
+<title>YouTube options test</title>
+<ytd-browse page-subtype="home">
+    <ytd-feed-filter-chip-bar-renderer data-option="homeChips">Chips</ytd-feed-filter-chip-bar-renderer>
+    <ytd-rich-grid-renderer data-option="homeFeed">
+        <ytd-rich-item-renderer data-option="homeFeed">Home video</ytd-rich-item-renderer>
+    </ytd-rich-grid-renderer>
+    <ytd-rich-section-renderer data-option="homeShelves">News shelf</ytd-rich-section-renderer>
+</ytd-browse>
+
+<div id="feed">
+    <ytd-reel-shelf-renderer data-option="hideShorts">Shorts shelf</ytd-reel-shelf-renderer>
+    <ytd-rich-item-renderer data-option="hideShorts"><a href="/shorts/abc">A Short</a></ytd-rich-item-renderer>
+    <ytd-video-renderer data-option="hideShorts"><a href="/shorts/def">A Short in search</a></ytd-video-renderer>
+    <yt-lockup-view-model data-option="hideShorts"><a href="/shorts/ghi">A Short lockup</a></yt-lockup-view-model>
+    <ytm-shorts-lockup-view-model data-option="hideShorts">Shorts lockup</ytm-shorts-lockup-view-model>
+    <yt-tab-shape tab-title="Shorts" data-option="hideShorts">Shorts tab</yt-tab-shape>
+    <ytd-guide-entry-renderer data-option="hideShorts"><a title="Shorts">Shorts</a></ytd-guide-entry-renderer>
+    <ytd-video-renderer data-option="none"><a href="/watch?v=normal">A normal video</a></ytd-video-renderer>
+    <ytd-rich-item-renderer data-option="mixes"><a href="/watch?v=a&list=RDa&start_radio=1">A mix</a></ytd-rich-item-renderer>
+    <ytd-radio-renderer data-option="mixes">Radio</ytd-radio-renderer>
+    <ytd-rich-item-renderer data-option="playables"><a href="/playables/game">A game</a></ytd-rich-item-renderer>
+</div>
+
+<ytd-guide-section-renderer data-option="explore"><a href="/feed/trending">Trending</a></ytd-guide-section-renderer>
+<ytd-guide-section-renderer data-option="explore"><a href="/premium">Premium</a></ytd-guide-section-renderer>
+<ytd-guide-section-renderer data-option="none"><a href="/feed/subscriptions">Subscriptions</a></ytd-guide-section-renderer>
+<ytd-guide-entry-renderer data-option="playables"><a href="/playables">Playables</a></ytd-guide-entry-renderer>
+<ytd-notification-topbar-button-renderer data-option="notifications">Bell</ytd-notification-topbar-button-renderer>
+
+<ytd-search>
+    <ytd-shelf-renderer data-option="searchShelves">People also watched</ytd-shelf-renderer>
+    <ytd-horizontal-card-list-renderer data-option="searchShelves">Searches</ytd-horizontal-card-list-renderer>
+</ytd-search>
+
+<ytd-watch-flexy>
+    <div class="html5-video-player">
+        <div class="ytp-cards-teaser" data-option="cards">Teaser</div>
+        <div class="iv-branding" data-option="cards">Watermark</div>
+        <div class="ytp-ce-element" data-option="endScreen">End card</div>
+        <div class="html5-endscreen" data-option="endScreen">End screen</div>
+        <button class="ytp-autonav-toggle-button" aria-checked="true">Autoplay</button>
+    </div>
+    <ytd-watch-metadata>
+        <div id="description" data-option="description">Description</div>
+        <div id="sponsor-button" data-option="joinButton">Join</div>
+    </ytd-watch-metadata>
+    <ytd-merch-shelf-renderer data-option="merch">Merch</ytd-merch-shelf-renderer>
+    <div id="clarify-box" data-option="infoPanels">Context</div>
+    <div id="comments" data-option="comments">Comments</div>
+    <div id="chat" data-option="liveChat">Live chat</div>
+    <div id="related" data-option="related">Related videos</div>
+</ytd-watch-flexy>
+
+<script>
+    // The autoplay switch turns off when clicked, as YouTube's does.
+    const toggle = document.querySelector(".ytp-autonav-toggle-button");
+    toggle.addEventListener("click", () => toggle.setAttribute("aria-checked", "false"));
+
+    setTimeout(() => {
+        const hidden = [];
+        const shown = [];
+        for (const element of document.querySelectorAll("[data-option]")) {
+            const name = `${element.dataset.option}:${element.textContent.trim()}`;
+            (element.getClientRects().length === 0 ? hidden : shown).push(name);
+        }
+        const report = {
+            hidden,
+            shown,
+            autoplay: toggle.getAttribute("aria-checked"),
+            names: window.roquYouTubeOptionNames ?? [],
+        };
+        fetch(`/result?${encodeURIComponent(JSON.stringify(report))}`);
+    }, 2500);
+</script>

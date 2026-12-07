@@ -544,6 +544,15 @@
                 margin-bottom: 20px;
             }
 
+            .youtube-option-group {
+                margin: 16px 0 6px 0;
+                font-weight: 600;
+            }
+
+            .youtube-option-group:first-child {
+                margin-top: 0;
+            }
+
             @media (max-width: 600px) {
                 .form-row {
                     align-items: stretch;
@@ -1484,6 +1493,16 @@
                             Roqu's own blocking, on its own switches. Changes apply from the next page load.
                         </p>
                         <div id="roqu-blocking" class="boxed-list"></div>
+                    </div>
+                    <div class="card-group list-section">
+                        <div class="list-heading"><span>YouTube</span></div>
+                        <p class="description">
+                            Hide parts of YouTube and change how it behaves. Changes apply from the next page load.
+                        </p>
+                        <details class="expandable-list">
+                            <summary>Show YouTube options</summary>
+                            <div id="roqu-youtube"></div>
+                        </details>
                     </div>
                     <div class="card-group list-section">
                         <div class="list-heading">

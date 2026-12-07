@@ -270,6 +270,7 @@ struct WEBVIEW_API SettingsData {
     bool m_cookie_banners_enabled { true };
     bool m_cookie_banners_accept_all { false };
     bool m_ubo_scriptlets_enabled { true };
+    HashTable<String> m_youtube_options;
 
     DNSSettings m_dns_settings { SystemDNS() };
 
@@ -415,6 +416,9 @@ public:
     // personal: uBlock Origin's scriptlets for `##+js(...)` filters, and its lists, which alone may use trusted ones.
     bool ubo_scriptlets_enabled() const { return m_ubo_scriptlets_enabled; }
     void set_ubo_scriptlets_enabled(bool);
+    // personal: what Roqu hides or changes on YouTube, by the option names of youtube-options.js. All off by default.
+    HashTable<String> const& youtube_options() const { return m_youtube_options; }
+    void set_youtube_option(String name, bool enabled);
     static constexpr Array ubo_list_identifiers { "uboFilters"sv, "uboQuickFixes"sv, "uboPrivacy"sv, "uboBadware"sv, "uboUnbreak"sv };
 
     static DNSSettings parse_dns_settings(JsonValue const&);

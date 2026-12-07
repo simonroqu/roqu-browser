@@ -16,6 +16,7 @@ const saveCustomFilters = document.querySelector("#save-custom-content-blocker-f
 const customFiltersStatus = document.querySelector("#custom-content-blocker-filters-status");
 const enableContentBlocking = document.querySelector("#enable-content-blocking");
 const roquBlocking = document.querySelector("#roqu-blocking");
+const roquYouTube = document.querySelector("#roqu-youtube");
 
 const maximumCustomFilterSize = 4 * 1024 * 1024;
 
@@ -122,6 +123,75 @@ function loadRoquBlocking(settings) {
     roquBlocking.replaceChildren(...rows);
 }
 
+// personal: the options of Roqu's YouTube script (Base/res/ladybird/youtube-options.js), by the names it knows them by.
+const YOUTUBE_OPTION_GROUPS = [
+    {
+        name: "Shorts",
+        options: [
+            { id: "hideShorts", label: "Hide Shorts", description: "Shorts shelves and Shorts in feeds, search, channels and the sidebar" },
+            { id: "shortsAsVideos", label: "Open Shorts as normal videos", description: "Shorts play in the normal player, with its controls" },
+        ],
+    },
+    {
+        name: "Home",
+        options: [
+            { id: "homeFeed", label: "Hide recommendations", description: "The home page shows no videos" },
+            { id: "homeChips", label: "Hide topic chips", description: "The row of topics above the home page's videos" },
+            { id: "homeShelves", label: "Hide extra shelves", description: "News, posts and other shelves between the home page's videos" },
+            { id: "homeToSubscriptions", label: "Open Subscriptions instead of Home", description: "The logo and the home page lead to your subscriptions" },
+        ],
+    },
+    {
+        name: "Video page",
+        options: [
+            { id: "related", label: "Hide suggested videos", description: "The videos next to or below the player" },
+            { id: "endScreen", label: "Hide the end screen", description: "Suggestions, end cards and the autoplay countdown at the end of a video" },
+            { id: "cards", label: "Hide info cards", description: "Cards and the channel's watermark over the video" },
+            { id: "noAutoplay", label: "Turn off autoplay", description: "The next video doesn't start by itself" },
+            { id: "comments", label: "Hide comments", description: "" },
+            { id: "description", label: "Hide the description", description: "" },
+            { id: "merch", label: "Hide merch and tickets", description: "Shopping and ticket shelves below the video" },
+            { id: "joinButton", label: "Hide the Join button", description: "Channel memberships" },
+            { id: "infoPanels", label: "Hide information panels", description: "Context and fact-check boxes below the video" },
+        ],
+    },
+    {
+        name: "Live streams",
+        options: [{ id: "liveChat", label: "Hide the live chat", description: "Also the chat replay of past streams" }],
+    },
+    {
+        name: "Everywhere",
+        options: [
+            { id: "mixes", label: "Hide mixes", description: "Playlists YouTube puts together, everywhere" },
+            { id: "searchShelves", label: "Hide extra shelves in search", description: "\"People also watched\", \"For you\" and the like" },
+            { id: "playables", label: "Hide Playables", description: "YouTube's games, in the sidebar and on the home page" },
+            { id: "explore", label: "Hide Explore and More from YouTube", description: "Those sidebar sections: trending, music, gaming, Premium and the like" },
+            { id: "notifications", label: "Hide notifications", description: "The bell and its count in the top bar" },
+        ],
+    },
+];
+
+function loadYouTubeOptions(contentBlockers) {
+    const enabled = new Set(contentBlockers.youtubeOptions ?? []);
+    const children = [];
+    for (const group of YOUTUBE_OPTION_GROUPS) {
+        const heading = document.createElement("div");
+        heading.className = "youtube-option-group";
+        heading.textContent = group.name;
+        const list = document.createElement("div");
+        list.className = "boxed-list";
+        list.append(
+            ...group.options.map(option =>
+                createRoquRow(`roqu-youtube-${option.id}`, option.label, option.description, enabled.has(option.id), on =>
+                    ladybird.sendMessage("setYouTubeOption", { name: option.id, enabled: on })
+                )
+            )
+        );
+        children.push(heading, list);
+    }
+    roquYouTube.replaceChildren(...children);
+}
+
 function createDisabledSiteRow(site) {
     const row = document.createElement("div");
 
@@ -156,6 +226,7 @@ function loadSettings(settings) {
     if (Object.hasOwn(settings, "contentBlockers")) {
         const contentBlockers = settings.contentBlockers;
         enableContentBlocking.checked = contentBlockers.enabled;
+        loadYouTubeOptions(contentBlockers);
 
         if (customFilters.value === savedCustomFilters) {
             customFilters.value = contentBlockers.customFilters;

@@ -121,6 +121,9 @@ void SettingsUI::register_interfaces()
     register_interface("setCookieBanners"sv, [this](auto const& data) {
         set_cookie_banners(data);
     });
+    register_interface("setYouTubeOption"sv, [this](auto const& data) {
+        set_youtube_option(data);
+    });
     register_interface("setUboScriptletsEnabled"sv, [this](auto const& data) {
         set_ubo_scriptlets_enabled(data);
     });
@@ -923,6 +926,20 @@ void SettingsUI::set_ubo_scriptlets_enabled(JsonValue const& enabled)
         return;
 
     Application::settings().set_ubo_scriptlets_enabled(enabled.as_bool());
+    broadcast_settings_change();
+}
+
+void SettingsUI::set_youtube_option(JsonValue const& value)
+{
+    if (!value.is_object())
+        return;
+    auto name = value.as_object().get_string("name"sv);
+    auto enabled = value.as_object().get_bool("enabled"sv);
+    if (!name.has_value() || !enabled.has_value())
+        return;
+
+    Application::settings().set_youtube_option(*name, *enabled);
+    Application::the().user_script_settings_changed();
     broadcast_settings_change();
 }
 

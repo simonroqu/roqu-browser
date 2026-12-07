@@ -113,6 +113,7 @@ static constexpr auto RESPONSE_REWRITES_KEY = "responseRewrites"sv;
 static constexpr auto COOKIE_BANNERS_KEY = "cookieBanners"sv;
 static constexpr auto UBO_SCRIPTLETS_KEY = "uboScriptlets"sv;
 static constexpr auto COOKIE_BANNERS_ACCEPT_ALL_KEY = "cookieBannersAcceptAll"sv;
+static constexpr auto YOUTUBE_OPTIONS_KEY = "youtubeOptions"sv;
 
 static constexpr auto DNS_SETTINGS_KEY = "dnsSettings"sv;
 
@@ -636,6 +637,12 @@ void Settings::load_from_json(JsonValue const& json_value)
             m_cookie_banners_accept_all = *accept_all;
         if (auto ubo_scriptlets = content_blockers->get_bool(UBO_SCRIPTLETS_KEY); ubo_scriptlets.has_value())
             m_ubo_scriptlets_enabled = *ubo_scriptlets;
+        if (auto options = content_blockers->get_array(YOUTUBE_OPTIONS_KEY); options.has_value()) {
+            options->for_each([&](JsonValue const& entry) {
+                if (entry.is_string())
+                    m_youtube_options.set(entry.as_string());
+            });
+        }
     }
 
     if (auto dns_settings = json.get(DNS_SETTINGS_KEY); dns_settings.has_value())
@@ -1041,6 +1048,10 @@ JsonValue Settings::serialize_json() const
     content_blockers.set(COOKIE_BANNERS_KEY, m_cookie_banners_enabled);
     content_blockers.set(COOKIE_BANNERS_ACCEPT_ALL_KEY, m_cookie_banners_accept_all);
     content_blockers.set(UBO_SCRIPTLETS_KEY, m_ubo_scriptlets_enabled);
+    JsonArray youtube_options;
+    for (auto const& name : m_youtube_options)
+        youtube_options.must_append(name);
+    content_blockers.set(YOUTUBE_OPTIONS_KEY, move(youtube_options));
     settings.set(CONTENT_BLOCKERS_KEY, move(content_blockers));
 
     // dnsSettings :: ({ mode: "system" } | { mode: "custom", server: string, port: u16, type: "udp" | "tls", forciblyEnabled: bool, dnssec: bool })
@@ -1721,6 +1732,13 @@ void Settings::set_content_blocker_enabled(bool enabled)
 void Settings::set_user_script_enabled(String file_name, bool enabled)
 {
     auto changed = enabled ? m_disabled_user_scripts.remove(file_name) : m_disabled_user_scripts.set(move(file_name)) == HashSetResult::InsertedNewEntry;
+    if (changed)
+        persist_settings();
+}
+
+void Settings::set_youtube_option(String name, bool enabled)
+{
+    auto changed = enabled ? m_youtube_options.set(move(name)) == HashSetResult::InsertedNewEntry : m_youtube_options.remove(name);
     if (changed)
         persist_settings();
 }

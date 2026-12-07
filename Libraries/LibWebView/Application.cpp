@@ -1312,10 +1312,30 @@ static Optional<String> cookie_banner_script()
     return MUST(source.value().replace("ROQU_COOKIE_MODE"sv, mode, ReplaceMode::FirstOnly));
 }
 
+// personal: the built-in script that tidies up YouTube, with the chosen options filled in. Without any, it isn't loaded.
+static Optional<String> youtube_options_script()
+{
+    auto const& options = Application::settings().youtube_options();
+    if (options.is_empty())
+        return {};
+    auto resource = Core::Resource::load_from_uri("resource://ladybird/youtube-options.js"sv);
+    if (resource.is_error())
+        return {};
+    auto source = String::from_utf8(resource.value()->data());
+    if (source.is_error())
+        return {};
+    JsonArray names;
+    for (auto const& name : options)
+        names.must_append(name);
+    return MUST(source.value().replace("/*ROQU_YOUTUBE_OPTIONS*/[]"sv, names.serialized(), ReplaceMode::FirstOnly));
+}
+
 static Vector<String> load_user_scripts()
 {
     Vector<String> scripts;
     if (auto script = cookie_banner_script(); script.has_value())
+        scripts.append(script.release_value());
+    if (auto script = youtube_options_script(); script.has_value())
         scripts.append(script.release_value());
     for (auto& script : Application::user_script_files()) {
         if (Application::settings().user_script_enabled(script.file_name))
