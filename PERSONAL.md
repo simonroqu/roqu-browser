@@ -10,7 +10,7 @@ Changes to this list are their own commits and are not listed here.
 ## Own repo
 - **GitHub:** https://github.com/simonroqu/roqu-browser (public, not a GitHub fork, but with Ladybird's full history), branch `personal` → `main` there.
 - **Remotes:** `origin` = own repo, `upstream` = LadybirdBrowser/ladybird (full history, no longer shallow).
-- **Pulling in the newest upstream changes:** only when there is a new release, onto its tag: `git fetch upstream --tags && git rebase <newest release tag>` (newest: `gh release list --repo LadybirdBrowser/ladybird --limit 1`), then `git push --force-with-lease origin personal:main` (the rebase rewrites history).
+- **Pulling in the newest upstream changes:** only when there is a new release, onto its tag: `git fetch upstream --tags && git rebase <newest release tag>` (newest: `gh release list --repo LadybirdBrowser/ladybird --limit 1`), then `git push --force-with-lease origin personal:main` (the rebase rewrites history). Ladybird tags its releases on weekly `release/<year>.<week>` branches cut from master, so a new tag can be older than the current base: rebase only if `git merge-base --is-ancestor <current base> <tag>` succeeds, otherwise wait for the next release.
 - **Commit address:** In this repo, git commits with the GitHub noreply address, so the private email doesn't become public.
 
 ## Features
