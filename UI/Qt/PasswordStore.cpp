@@ -313,21 +313,65 @@ static void save_offered_login(QPointer<BrowserWindow> window_pointer, WebView::
         "Close", "Try Again", [window_pointer, login] { save_offered_login(window_pointer, login); });
 }
 
+// The username submitted alone in the first step of a login in two steps, for the password of the next step.
+struct UsernameStep {
+    String site;
+    String username;
+    UnixDateTime time;
+};
+static Optional<UsernameStep> s_username_step;
+// How long a username submitted alone waits for its password.
+static constexpr auto USERNAME_STEP_LIFETIME = AK::Duration::from_seconds(600);
+
 void offer_to_save(BrowserWindow& window, URL::URL const& url, String username, String password)
 {
-    // Only asked for a site with nothing saved yet, and not before the keyring has answered, so nothing gets lost.
+    // Not before the keyring has answered, so nothing gets lost.
     if (!s_loaded || (url.scheme() != "https"sv && url.scheme() != "http"sv))
         return;
-    if (WebView::saved_login_fill_script(s_logins, url).has_value())
-        return;
 
+    auto site = WebView::saved_login_site(url);
+    auto now = UnixDateTime::now();
+    if (password.is_empty()) {
+        s_username_step = UsernameStep { move(site), move(username), now };
+        return;
+    }
+    // A password alone, as in the second step of a login, belongs to the username of the first step on its site.
+    if (username.is_empty() && s_username_step.has_value() && s_username_step->site == site && now - s_username_step->time < USERNAME_STEP_LIFETIME)
+        username = s_username_step->username;
+    s_username_step.clear();
+
+    auto change = WebView::submitted_login_change(s_logins, url, username, password);
     auto host = qstring_from_ak_string(MUST(String::from_utf8(url.serialized_host())));
-    auto body = username.is_empty() ? QString("Without a username.") : QString("As %1.").arg(qstring_from_ak_string(username));
     QPointer<BrowserWindow> window_pointer = &window;
-    WebView::SavedLogin login { url.origin().serialize(), move(username), move(password), UnixDateTime::now().milliseconds_since_epoch() };
-    show_message(window, QString("Save password for %1?").arg(host), body, "Not Now", "Save", [window_pointer, login = move(login)] {
-        save_offered_login(window_pointer, login);
-    });
+    switch (change.kind) {
+    case WebView::SubmittedLoginChange::Kind::None:
+        // ponytail: the use counts for the order of the accounts only until the browser restarts, as writing the keyring
+        //           on every login would block the window; it's written with the next saved login.
+        for (auto& login : s_logins) {
+            if (login.username == username && login.password == password)
+                login.last_used_ms = now.milliseconds_since_epoch();
+        }
+        return;
+    case WebView::SubmittedLoginChange::Kind::New: {
+        auto body = username.is_empty() ? QString("Without a username.") : QString("As %1.").arg(qstring_from_ak_string(username));
+        WebView::SavedLogin login { url.origin().serialize(), move(username), move(password), now.milliseconds_since_epoch() };
+        show_message(window, QString("Save password for %1?").arg(host), body, "Not Now", "Save", [window_pointer, login = move(login)] {
+            save_offered_login(window_pointer, login);
+        });
+        return;
+    }
+    case WebView::SubmittedLoginChange::Kind::Update: {
+        // The saved login keeps its place, with the new password.
+        auto login = s_logins[change.updated_index];
+        login.password = move(password);
+        login.last_used_ms = now.milliseconds_since_epoch();
+        auto body = login.username.is_empty() ? QString("The one saved without a username.") : QString("For %1.").arg(qstring_from_ak_string(login.username));
+        show_message(window, QString("Update password for %1?").arg(host), body, "Not Now", "Update", [window_pointer, login = move(login)] {
+            save_offered_login(window_pointer, login);
+        });
+        return;
+    }
+    }
 }
 
 }

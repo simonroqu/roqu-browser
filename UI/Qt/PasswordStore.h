@@ -26,7 +26,8 @@ void load();
 // Asks which browser to import from, explains how to export its passwords as CSV, and adds them to the keyring.
 void import_csv(BrowserWindow&);
 
-// Asks whether to save the login that the user just submitted on url, if nothing is saved for that site yet.
+// Asks whether to save the login that the user just submitted on url as a new account of its site, or to update the
+// password of the saved one. A username alone (an empty password) waits for the password of the login's next step.
 void offer_to_save(BrowserWindow&, URL::URL const&, String username, String password);
 
 // Fills the login forms of the page that view_id just loaded from url, once the keyring has answered.

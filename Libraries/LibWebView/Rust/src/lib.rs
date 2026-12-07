@@ -23,4 +23,5 @@ pub mod flow;
 pub mod hybrid;
 pub mod passkey_vault;
 pub mod qr_code;
+pub mod saved_logins;
 pub mod security_key;

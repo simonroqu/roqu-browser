@@ -1,0 +1,7 @@
+<!DOCTYPE html>
+<!-- The first step of a login in two steps: the username alone. -->
+<title>Two-step login test</title>
+<form><input id="username" type="text" autocomplete="username webauthn" /><button>Next</button></form>
+<script>
+    setTimeout(() => fetch(`/result?${encodeURIComponent(JSON.stringify({ username: document.querySelector("#username").value }))}`), 3000);
+</script>

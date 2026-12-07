@@ -689,7 +689,7 @@ pub(crate) fn submit_form(
 }
 
 /// Tells the browser the login that the user submits with `form`, if it has a filled password field, so it can offer
-/// to save it.
+/// to save it. (personal: Or the username alone, from the first step of a login in two steps, with an empty password.)
 // ponytail: only logins submitted through a form; script logins without a form element are not seen.
 fn report_submitted_login(main_thread: &mut MainThread<'_>, form: NodeRef) {
     let Some(elements) = associated_elements(form) else {
@@ -706,7 +706,18 @@ fn report_submitted_login(main_thread: &mut MainThread<'_>, form: NodeRef) {
             state,
             INPUT_TYPE_STATE_TEXT | INPUT_TYPE_STATE_EMAIL | INPUT_TYPE_STATE_TELEPHONE | INPUT_TYPE_STATE_PASSWORD
         ) {
-            fields.push((state, input_state::value(main_thread, element)));
+            let value = input_state::value(main_thread, element);
+            let autocomplete =
+                String::from_utf16_lossy(&crate::html::autocomplete::autocomplete(main_thread, element).to_utf16());
+            let is_username = state == INPUT_TYPE_STATE_EMAIL
+                || autocomplete
+                    .split_ascii_whitespace()
+                    .any(|token| matches!(token, "username" | "email"));
+            fields.push(LoginField {
+                state,
+                value,
+                is_username,
+            });
         }
     }
     if let Some((username, password)) = submitted_login(fields) {
@@ -714,23 +725,39 @@ fn report_submitted_login(main_thread: &mut MainThread<'_>, form: NodeRef) {
     }
 }
 
-/// The username and password among the text, email, telephone and password `fields` of a form, as type state and
-/// value in tree order: the username is the last filled field before the first filled password field (or empty), the
-/// password the last filled password field (on a form that changes a password, the new one).
-fn submitted_login(fields: Vec<(u8, ak::Utf16String)>) -> Option<(ak::Utf16String, ak::Utf16String)> {
+/// A text, email, telephone or password field of a form that is submitted.
+struct LoginField {
+    state: u8,
+    value: ak::Utf16String,
+    /// Whether it says it holds a username: an email field, or one whose autocomplete has "username" or "email".
+    is_username: bool,
+}
+
+/// The username and password among the `fields` of a form, in tree order: the username is the last filled field
+/// before the first filled password field (or empty), the password the last filled password field (on a form that
+/// changes a password, the new one). (personal: Without a filled password field, the last filled field that says it
+/// holds a username comes with an empty password: the first step of a login in two steps. A search field doesn't.)
+fn submitted_login(fields: Vec<LoginField>) -> Option<(ak::Utf16String, ak::Utf16String)> {
     let mut username = None;
     let mut password = None;
-    for (state, value) in fields {
-        if value.is_empty() {
+    let mut username_alone = None;
+    for field in fields {
+        if field.value.is_empty() {
             continue;
         }
-        if state == INPUT_TYPE_STATE_PASSWORD {
-            password = Some(value);
+        if field.state == INPUT_TYPE_STATE_PASSWORD {
+            password = Some(field.value);
         } else if password.is_none() {
-            username = Some(value);
+            if field.is_username {
+                username_alone = Some(field.value.clone());
+            }
+            username = Some(field.value);
         }
     }
-    Some((username.unwrap_or_else(|| ak::Utf16String::from_ascii(b"")), password?))
+    match password {
+        Some(password) => Some((username.unwrap_or_else(|| ak::Utf16String::from_ascii(b"")), password)),
+        None => Some((username_alone?, ak::Utf16String::from_ascii(b""))),
+    }
 }
 
 /// The optional value of `element`, a submit button.
@@ -1551,8 +1578,12 @@ pub unsafe extern "C" fn rust_dom_supported_property_names(
 mod tests {
     use super::*;
 
-    fn field(state: u8, value: &str) -> (u8, ak::Utf16String) {
-        (state, ak::Utf16String::from_ascii(value.as_bytes()))
+    fn field(state: u8, value: &str) -> LoginField {
+        LoginField {
+            state,
+            value: ak::Utf16String::from_ascii(value.as_bytes()),
+            is_username: state == INPUT_TYPE_STATE_EMAIL,
+        }
     }
 
     #[test]
@@ -1591,5 +1622,18 @@ mod tests {
             ])
             .is_none()
         );
+
+        // The first step of a login in two steps: a username alone, with an empty password.
+        let (username, password) = submitted_login(vec![field(INPUT_TYPE_STATE_EMAIL, "me@example.com")]).unwrap();
+        assert_eq!(username, "me@example.com");
+        assert!(password.is_empty());
+        let username_field = LoginField {
+            is_username: true,
+            ..field(INPUT_TYPE_STATE_TEXT, "me")
+        };
+        assert_eq!(submitted_login(vec![username_field]).unwrap().0, "me");
+
+        // A search field alone is no username.
+        assert!(submitted_login(vec![field(INPUT_TYPE_STATE_TEXT, "train tickets")]).is_none());
     }
 }
