@@ -154,7 +154,8 @@ QColor chrome_control_border(QPalette const&)
 // The active tab shares the color of the toolbar below it.
 QColor chrome_active_tab_surface(QPalette const& palette)
 {
-    return Theme::chrome(palette).toolbar;
+    auto const& chrome = Theme::chrome(palette);
+    return chrome.selected.isValid() ? chrome.selected : chrome.toolbar;
 }
 
 QColor chrome_border(QPalette const& palette)

@@ -351,9 +351,8 @@ static bool s_liquid_glass = false;
 static constexpr float GLASS_WASH_DEPTH = 0.06f;
 static WebView::ColorTheme s_color_theme_id {};
 
-// The window is painted in one washed-out color (see paint_glass()), and the chrome's surfaces are clear over it, so that
-// the glass is alike everywhere. The toolbar's color, which also fills the active tab and buttons, turns into a light,
-// frosted pane.
+// The window is painted in one washed-out color (see paint_glass()), and the chrome's bars are clear over it, so that
+// the glass is alike everywhere. The active tab is a light, frosted pane on it.
 static void make_glass(ChromeColors& colors, QColor glass, QColor pane)
 {
     if (s_color_theme.tint.has_value())
@@ -361,7 +360,8 @@ static void make_glass(ChromeColors& colors, QColor glass, QColor pane)
     colors.glass = glass;
     colors.strip = Qt::transparent;
     colors.sidebar = Qt::transparent;
-    colors.toolbar = pane;
+    colors.toolbar = Qt::transparent;
+    colors.selected = pane;
     colors.divider = rgba(0, 0, 0, 0.15);
     // A fine light rim catches the light on the glass buttons: the selected tab and the address field.
     colors.active_tab_edge = rgba(255, 255, 255, 0.18);

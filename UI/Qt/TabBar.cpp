@@ -578,7 +578,7 @@ static void paint_selected_vertical_tab(QPainter& painter, QPalette const& palet
     painter.drawRoundedRect(shadow_rect, radius, radius);
     painter.setBrush(outline);
     painter.drawRoundedRect(shape_rect.adjusted(-1, -1, 1, 1), radius + 1, radius + 1);
-    painter.setBrush(Theme::chrome(palette).toolbar);
+    painter.setBrush(ChromeStyle::chrome_active_tab_surface(palette));
     painter.drawRoundedRect(shape_rect, radius, radius);
 }
 
@@ -2368,7 +2368,7 @@ QPixmap TabBar::render_tab_drag_pixmap(int index) const
         QPainterPath shape;
         shape.addRoundedRect(QRectF(QPointF(), tab_rect.size()), radius, radius);
         painter.setClipPath(shape);
-        painter.fillPath(shape, Theme::chrome(*this).toolbar);
+        painter.fillPath(shape, ChromeStyle::chrome_active_tab_surface(Theme::chrome_palette(*this)));
         const_cast<TabBar&>(*this).render(&painter, QPoint(), QRegion(tab_rect), QWidget::DrawChildren);
         painter.setClipping(false);
         painter.setPen(QPen(dark ? QColor(255, 255, 255, 26) : QColor(0, 0, 0, 36), 1));
