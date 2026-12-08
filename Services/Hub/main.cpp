@@ -13,6 +13,7 @@
 #include <LibCore/System.h>
 #include <LibMain/Main.h>
 #include <LibWebView/BrowserProcess.h>
+#include <LibWebView/Spelling.h>
 #if defined(AK_OS_WINDOWS)
 #    include <AK/Windows.h>
 #    include <LibCore/InheritedHandles.h>
@@ -80,6 +81,10 @@ static void install_ui_proxies(Application& application)
         application.set_translator(make<TranslatorInUI>());
     if (auto const* info = application.ui_info(); info && info->has_spell_checker)
         application.set_spell_checker(make<SpellCheckerInUI>(info->spell_checker_learns_for_every_tag, info->spell_checker_can_suggest));
+    // personal: where the UI has no spell checker of the system's (Linux, Windows), Roqu's own, with Hunspell's
+    // dictionaries.
+    else
+        application.set_spell_checker(make<WebView::DictionarySpellChecker>());
 }
 
 int hub_execute_application(Process* process, Service const* service)

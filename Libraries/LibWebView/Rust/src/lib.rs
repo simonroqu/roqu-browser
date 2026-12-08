@@ -30,3 +30,4 @@ mod saved_logins_macos;
 mod saved_logins_windows;
 pub mod security_key;
 pub mod web_extensions;
+pub mod spelling;

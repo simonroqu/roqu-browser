@@ -13,6 +13,7 @@ set(SOURCES
     AutocompleteRanker.cpp
     AutocompleteService.cpp
     SavedLogins.cpp
+    Spelling.cpp
     BlobURLStore.cpp
     BrowsingSession.cpp
     CameraServerControlClient.cpp
