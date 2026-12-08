@@ -190,6 +190,59 @@ filter.addEventListener("input", applyFilter);
 typeFilter.addEventListener("change", applyFilter);
 document.querySelector("#network-clear").addEventListener("click", clear);
 document.querySelector("#network-reload").addEventListener("click", () => ladybird.sendMessage("reloadPage"));
+
+// HAR 1.2, the format other browsers' DevTools and HAR viewers read, of the requests in the list.
+function harOf() {
+    const headers = pairs => (pairs ?? []).map(([name, value]) => ({ name, value }));
+    const entries = [...requests.values()].map(request => {
+        const total = duration(request) ?? -1;
+        const timing = request.timing;
+        const wait = timing && timing.responseStart > 0 && timing.requestStart > 0 ? (timing.responseStart - timing.requestStart) / 1000 : -1;
+        const receive = timing && timing.responseEnd > 0 && timing.responseStart > 0 ? (timing.responseEnd - timing.responseStart) / 1000 : -1;
+        let queryString = [];
+        try {
+            queryString = [...new URL(request.url).searchParams].map(([name, value]) => ({ name, value }));
+        } catch {}
+        const entry = {
+            startedDateTime: new Date(request.start ?? request.heardAt).toISOString(),
+            time: total,
+            request: {
+                method: request.method,
+                url: request.url,
+                httpVersion: "HTTP/1.1",
+                cookies: [],
+                headers: headers(request.requestHeaders),
+                queryString,
+                headersSize: -1,
+                bodySize: request.requestBodySize ?? 0,
+            },
+            response: {
+                status: request.status ?? 0,
+                statusText: request.statusText ?? "",
+                httpVersion: "HTTP/1.1",
+                cookies: [],
+                headers: headers(request.responseHeaders),
+                content: { size: request.size ?? 0, mimeType: mimeType(request) },
+                redirectURL: header(request.responseHeaders, "location") ?? "",
+                headersSize: -1,
+                bodySize: request.transferSize ?? -1,
+            },
+            cache: {},
+            timings: { send: 0, wait, receive },
+        };
+        if (request.requestBody) entry.request.postData = { mimeType: header(request.requestHeaders, "content-type") ?? "", text: request.requestBody };
+        if (request.error) entry._error = request.error;
+        return entry;
+    });
+    return JSON.stringify({ log: { version: "1.2", creator: { name: "Roqu Browser", version: "1" }, pages: [], entries } }, null, 2);
+}
+
+document.querySelector("#network-har").addEventListener("click", event => {
+    ladybird.sendMessage("copyText", harOf());
+    const button = event.currentTarget;
+    button.textContent = "Copied";
+    setTimeout(() => (button.textContent = "Copy all as HAR"), 1500);
+});
 document.querySelector("#network-details-close").addEventListener("click", () => {
     selectedId = null;
     details.hidden = true;
@@ -393,6 +446,7 @@ document.addEventListener("WebUIMessage", event => {
     } else if (message === "responseBody") {
         showBody(data);
     } else if (message === "navigationStarted") {
+        if (document.querySelector("#network-preserve").checked) return;
         // A new page starts a new list; its own document request can have come in before.
         const kept = [...requests.values()].filter(request => request.isNavigation && request.url === data);
         clear();

@@ -441,6 +441,14 @@ function showRules(entries) {
             if (declaration.isValid === false) line.classList.add("invalid");
             const important = declaration.priority ? ` !${declaration.priority}` : "";
             line.append(span("attribute-name", declaration.name), ": ", `${declaration.value}${important};`);
+            // A declaration of the page's own rule changes in the page's style sheet (double click).
+            if (rule.type !== 100 && !entry.isSystem && rule.selectors?.length) {
+                line.title = "Double click to change this declaration";
+                line.addEventListener("dblclick", event => {
+                    event.stopPropagation();
+                    editDeclaration(line, rule, declaration);
+                });
+            }
             block.append(line);
         }
         block.append("}");
@@ -475,6 +483,68 @@ function editInlineStyle(block) {
     });
     input.addEventListener("blur", () => finish(true));
 }
+
+// Changes a declaration of a rule in the page's style sheets, by running a small script in the page: the rule is
+// found by its selector (and its sheet's URL), and its property set. Sheets of other origins can't be changed so.
+function editDeclaration(line, rule, declaration) {
+    const initial = `${declaration.name}: ${declaration.value}${declaration.priority ? ` !${declaration.priority}` : ""}`;
+    const input = Object.assign(document.createElement("input"), { type: "text", className: "inline-edit", value: initial, spellcheck: false });
+    line.replaceChildren(input);
+    input.focus();
+    input.select();
+    let done = false;
+    const finish = commit => {
+        if (done) return;
+        done = true;
+        const text = input.value.trim().replace(/;$/, "");
+        if (!commit || text === initial) {
+            if (selectedId !== null) select(selectedId);
+            return;
+        }
+        const colon = text.indexOf(":");
+        const name = colon > 0 ? text.slice(0, colon).trim() : declaration.name;
+        let value = colon > 0 ? text.slice(colon + 1).trim() : "";
+        const important = /!important$/i.test(value);
+        value = value.replace(/!important$/i, "").trim();
+        const selector = rule.selectors.join(", ");
+        const href = rule.ruleId?.url ?? null;
+        const code = `(() => {
+            const selector = ${JSON.stringify(selector)}, href = ${JSON.stringify(href)};
+            const walk = list => {
+                for (const rule of list) {
+                    if (rule.selectorText === selector) {
+                        if (${JSON.stringify(name)} !== ${JSON.stringify(declaration.name)}) rule.style.removeProperty(${JSON.stringify(declaration.name)});
+                        if (${JSON.stringify(value)}) rule.style.setProperty(${JSON.stringify(name)}, ${JSON.stringify(value)}, ${important ? '"important"' : '""'});
+                        else rule.style.removeProperty(${JSON.stringify(name)});
+                        return true;
+                    }
+                    if (rule.cssRules && walk(rule.cssRules)) return true;
+                }
+                return false;
+            };
+            for (const sheet of document.styleSheets) {
+                if (href && sheet.href !== href) continue;
+                let rules;
+                try { rules = sheet.cssRules; } catch { continue; }
+                if (walk(rules)) return true;
+            }
+            return false;
+        })()`;
+        ladybird.sendMessage("evaluate", { code, tag: "editDeclaration" });
+    };
+    input.addEventListener("keydown", event => {
+        if (event.key === "Enter") finish(true);
+        else if (event.key === "Escape") finish(false);
+    });
+    input.addEventListener("blur", () => finish(true));
+}
+
+document.addEventListener("WebUIMessage", event => {
+    const { name, data } = event.detail;
+    if (name !== "evaluatedFor" || data.tag !== "editDeclaration") return;
+    if (data.error || data.value?.value === false) showEditError(data.error ?? "The rule couldn't be changed (its style sheet may come from another site).");
+    if (selectedId !== null) select(selectedId);
+});
 
 function showComputed() {
     const query = computedFilter.value.trim().toLowerCase();
@@ -564,10 +634,58 @@ const attributeInput = document.querySelector("#attribute-input");
 const htmlEditor = document.querySelector("#html-editor");
 const htmlInput = document.querySelector("#html-input");
 
+// Undo: before a change, the HTML of the changed node's parent is kept, with where the parent is in the tree (by the
+// index of each step from the document, as the parent's ID goes once its HTML is put back). Ctrl+Z puts it back.
+const undoStack = [];
+const MAX_UNDO = 50;
+let pendingUndo = null; // { parentId, path, run }
+
+function pathOf(id) {
+    const path = [];
+    for (let entry = nodes.get(id); entry?.parent; entry = nodes.get(entry.parent.id)) path.unshift(entry.parent.children.indexOf(entry.node));
+    return path;
+}
+
+function nodeAt(path) {
+    let node = tree;
+    for (const index of path) node = node?.children?.[index];
+    return node ?? null;
+}
+
 function edit(action, id, fields = {}) {
     editStatus.hidden = true;
-    ladybird.sendMessage("editNode", { action, id, ...fields });
+    const send = () => ladybird.sendMessage("editNode", { action, id, ...fields });
+    const parent = nodes.get(id)?.parent;
+    // Reading HTML for the editor changes nothing; the root element's parent (the document) can't be put back.
+    if (action === "getOuterHtml" || !parent || parent.type !== "element") {
+        send();
+        return;
+    }
+    pendingUndo = { parentId: parent.id, path: pathOf(parent.id), run: send };
+    ladybird.sendMessage("editNode", { action: "getOuterHtml", id: parent.id });
 }
+
+function undo() {
+    const entry = undoStack.pop();
+    if (!entry) {
+        showEditError("There is nothing to undo.");
+        return;
+    }
+    const node = nodeAt(entry.path);
+    if (!node) {
+        showEditError("The element to undo in is gone.");
+        return;
+    }
+    pendingPosition = { parentId: nodes.get(node.id)?.parent?.id, index: nodes.get(node.id)?.parent ? shownChildren(nodes.get(node.id).parent).findIndex(child => child.id === node.id) : 0, oldId: node.id };
+    ladybird.sendMessage("editNode", { action: "setOuterHtml", id: node.id, value: entry.html });
+}
+
+document.addEventListener("keydown", event => {
+    if (!visible || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "z" || event.shiftKey) return;
+    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
+    event.preventDefault();
+    undo();
+});
 
 // Attributes as typed in HTML (name="value" other='x' flag), read by the HTML parser as the page would read them.
 function parseAttributes(text) {
@@ -690,6 +808,16 @@ document.querySelector("#delete-node").addEventListener("click", () => {
 document.addEventListener("WebUIMessage", event => {
     const { name, data } = event.detail;
     if (name === "outerHtml") {
+        if (pendingUndo && pendingUndo.parentId === data.id) {
+            const { path, run } = pendingUndo;
+            pendingUndo = null;
+            if (!data.error) {
+                undoStack.push({ path, html: data.html });
+                if (undoStack.length > MAX_UNDO) undoStack.shift();
+            }
+            run();
+            return;
+        }
         if (Number(htmlEditor.dataset.id) !== data.id) return;
         htmlInput.placeholder = "";
         if (data.error) {
