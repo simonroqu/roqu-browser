@@ -126,7 +126,7 @@
     ];
 
     // Options that change what YouTube does rather than what it shows.
-    const BEHAVIOURS = ["shortsAsVideos", "homeToSubscriptions", "noAutoplay"];
+    const BEHAVIOURS = ["shortsAsVideos", "homeToSubscriptions", "noAutoplay", "resumeSaved"];
 
     // How often a watch page is checked for autoplay switching itself back on.
     const AUTOPLAY_CHECK_INTERVAL_MS = 1000;
@@ -245,6 +245,19 @@
             const toggle = document.querySelector('.ytp-autonav-toggle-button[aria-checked="true"]');
             if (toggle) toggle.click();
         }, AUTOPLAY_CHECK_INTERVAL_MS);
+    }
+
+    // A video opened from a thumbnail has the position of back then in its address (&t=…s), which a reload would jump to
+    // instead of the one YouTube saved since. Once the video plays from there, the time leaves the address; YouTube's
+    // own state of the page stays.
+    if (OPTIONS.has("resumeSaved")) {
+        setInterval(() => {
+            if (!location.pathname.startsWith("/watch")) return;
+            const url = new URL(location.href);
+            if (!url.searchParams.has("t") || !(document.querySelector("video")?.currentTime > 0)) return;
+            url.searchParams.delete("t");
+            history.replaceState(history.state, "", url);
+        }, LAYOUT_CHECK_INTERVAL_MS);
     }
 
     // NB: For the test, which checks that the settings page and this script know the same options.
