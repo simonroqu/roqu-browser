@@ -2686,6 +2686,7 @@ void BrowserWindow::appearance_changed()
     auto const& appearance = Application::settings().appearance();
     SystemAppearance::the().apply_interface_theme(appearance.interface_theme);
     SystemAppearance::the().apply_color_theme(appearance.color_theme);
+    SystemAppearance::the().apply_liquid_glass(appearance.liquid_glass);
 
     update_menu_bar_visibility();
     m_tabs_container->update_toolbar_button_visibility();
@@ -2813,14 +2814,15 @@ void BrowserWindow::paintEvent(QPaintEvent* event)
     QMainWindow::paintEvent(event);
 
     QPainter painter(this);
+    // personal: Liquid glass leaves the window's background to the desktop, which the chrome's translucent colors tint.
+    auto background = Theme::is_liquid_glass() ? QBrush(Theme::chrome(Theme::chrome_palette(*this)).glass) : QBrush(window_background());
     if (!should_draw_window_border()) {
 #if !defined(AK_OS_MACOS)
-        painter.fillRect(rect(), window_background());
+        painter.fillRect(rect(), background);
 #endif
         return;
     }
 
-    auto background = window_background();
     if (testAttribute(Qt::WA_OpaquePaintEvent))
         painter.fillRect(rect(), background);
     painter.setRenderHint(QPainter::Antialiasing);

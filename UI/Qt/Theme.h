@@ -46,6 +46,9 @@ struct ChromeColors {
     // With increased contrast, the address field and the active tab are outlined. Otherwise these are transparent.
     QColor field_edge;
     QColor active_tab_edge;
+
+    // personal: With liquid glass, the translucent tint of the whole window, under the chrome's transparent surfaces.
+    QColor glass {};
 };
 
 // The colors of menus, popovers, dialogs and the other surfaces that float over the chrome or the page.
@@ -84,6 +87,10 @@ void set_interface_theme(WebView::ThemePreference);
 void set_color_theme(WebView::ColorTheme);
 
 ChromeColors const& chrome();
+
+// personal: Liquid glass: translucent chrome, which the desktop's compositor blurs what is behind through.
+void set_liquid_glass(bool);
+bool is_liquid_glass();
 
 // A private window's chrome is violet-dark in either appearance, so it never looks like a normal window. The chrome
 // inside a window marked as private takes its colors from a palette marked as private.
