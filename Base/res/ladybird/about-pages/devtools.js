@@ -470,7 +470,8 @@ const panelChoices = [...document.querySelectorAll('input[name="panel"]')];
 function showPanel(name) {
     for (const choice of panelChoices) choice.checked = choice.value === name;
     // Each panel is #<name>-panel, and its tools in the toolbar have the class <name>-only.
-    document.querySelectorAll(".panel").forEach(panel => (panel.hidden = panel.id !== `${name}-panel`));
+    // NB: The console in the drawer stays shown below the other panels.
+    document.querySelectorAll("#main-area > .panel").forEach(panel => (panel.hidden = panel.id !== `${name}-panel`));
     document.querySelectorAll("[data-panel-tools]").forEach(tools => (tools.hidden = tools.dataset.panelTools !== name));
     document.dispatchEvent(new CustomEvent("devtools-panel", { detail: name }));
     if (name === "console") input.focus();

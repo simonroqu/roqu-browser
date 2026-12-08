@@ -356,6 +356,66 @@
                 display: none !important;
             }
 
+            /* The panels fill what the drawer leaves; the drawer holds the console under another panel (Esc). */
+            #main-area {
+                flex: 1;
+                display: flex;
+                flex-direction: column;
+                min-height: 0;
+            }
+
+            #drawer {
+                display: flex;
+                flex-direction: column;
+                height: 35%;
+                min-height: 80px;
+                border-top: 1px solid var(--separator);
+            }
+
+            #drawer[hidden] {
+                display: none;
+            }
+
+            #drawer > .panel {
+                flex: 1;
+            }
+
+            .panel-toolbar {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                flex-wrap: wrap;
+                padding: 4px 8px;
+                border-bottom: 1px solid var(--separator);
+                background: var(--surface);
+            }
+
+            /* A border to drag: between panes side by side, or above the drawer. */
+            .resizer {
+                flex: none;
+                width: 5px;
+                margin: 0 -2px;
+                cursor: col-resize;
+                position: relative;
+                z-index: 2;
+            }
+
+            .resizer.horizontal {
+                width: auto;
+                height: 5px;
+                margin: -2px 0;
+                cursor: row-resize;
+            }
+
+            .resizer:hover,
+            .resizer.dragging {
+                background: color-mix(in srgb, var(--link) 40%, transparent);
+            }
+
+            .resizer[hidden] {
+                display: none;
+            }
+
             .panel {
                 flex: 1;
                 display: flex;
@@ -1360,18 +1420,6 @@
             </div>
         </div>
         <div class="toolbar subtoolbar">
-            <span data-panel-tools="console">
-                <button id="clear" class="secondary-button" title="Clear the console (Ctrl+L)">Clear</button>
-                <input id="filter" type="search" placeholder="Filter messages" spellcheck="false" />
-                <span id="levels" role="group" aria-label="Kinds of messages">
-                    <button class="chip" data-level="error" aria-pressed="true"><span class="dot error"></span>Errors <span class="count"></span></button>
-                    <button class="chip" data-level="warn" aria-pressed="true"><span class="dot warn"></span>Warnings <span class="count"></span></button>
-                    <button class="chip" data-level="info" aria-pressed="true"><span class="dot info"></span>Info <span class="count"></span></button>
-                    <button class="chip" data-level="log" aria-pressed="true"><span class="dot log"></span>Logs <span class="count"></span></button>
-                    <button class="chip" data-level="debug" aria-pressed="true"><span class="dot debug"></span>Debug <span class="count"></span></button>
-                </span>
-                <label class="check"><input id="preserve-log" type="checkbox" />Preserve log</label>
-            </span>
             <span data-panel-tools="elements" hidden>
                 <button id="pick" class="secondary-button" aria-pressed="false" title="Pick an element in the page">
                     Pick element
@@ -1400,7 +1448,20 @@
             </span>
         </div>
 
+        <div id="main-area">
         <div id="console-panel" class="panel">
+                <div class="panel-toolbar console-tools">
+                    <button id="clear" class="secondary-button" title="Clear the console (Ctrl+L)">Clear</button>
+                    <input id="filter" type="search" placeholder="Filter messages" spellcheck="false" />
+                    <span id="levels" role="group" aria-label="Kinds of messages">
+                        <button class="chip" data-level="error" aria-pressed="true"><span class="dot error"></span>Errors <span class="count"></span></button>
+                        <button class="chip" data-level="warn" aria-pressed="true"><span class="dot warn"></span>Warnings <span class="count"></span></button>
+                        <button class="chip" data-level="info" aria-pressed="true"><span class="dot info"></span>Info <span class="count"></span></button>
+                        <button class="chip" data-level="log" aria-pressed="true"><span class="dot log"></span>Logs <span class="count"></span></button>
+                        <button class="chip" data-level="debug" aria-pressed="true"><span class="dot debug"></span>Debug <span class="count"></span></button>
+                    </span>
+                    <label class="check"><input id="preserve-log" type="checkbox" />Preserve log</label>
+                </div>
             <div id="messages" role="log" aria-live="polite">
                 <p id="empty">Messages of the page show here. Type JavaScript below to run it in the page.</p>
             </div>
@@ -1423,6 +1484,7 @@
                 <div id="dom-tree" role="tree" aria-label="Elements of the page" tabindex="0"></div>
                 <nav id="breadcrumbs" aria-label="Path to the selected element"></nav>
             </div>
+            <div class="resizer" data-resize="node-sidebar" data-side="after"></div>
             <div id="node-sidebar">
                 <p id="no-node" class="description">Select an element to see its box and styles.</p>
                 <section id="node-details" hidden>
@@ -1479,6 +1541,7 @@
                 </div>
                 <div id="network-summary" class="description"></div>
             </div>
+            <div class="resizer" data-resize="network-details" data-side="after" data-follows="network-details"></div>
             <div id="network-details" hidden>
                 <div class="details-toolbar">
                     <div id="network-detail-tabs" class="segmented" role="radiogroup" aria-label="Request details">
@@ -1498,6 +1561,7 @@
                 <button class="storage-kind" data-kind="session"><span class="dot session"></span>Session storage</button>
                 <button class="storage-kind" data-kind="indexeddb"><span class="dot indexeddb"></span>IndexedDB</button>
             </nav>
+            <div class="resizer" data-resize="storage-kinds" data-side="before"></div>
             <div id="storage-main">
                 <div class="details-toolbar">
                     <span class="storage-tools">
@@ -1517,10 +1581,12 @@
                 <input id="source-filter" type="search" placeholder="Filter scripts" spellcheck="false" />
                 <div id="source-list" role="listbox" aria-label="Scripts of the page"></div>
             </div>
+            <div class="resizer" data-resize="source-list-pane" data-side="before"></div>
             <div id="source-view-pane">
                 <div id="source-title" class="description">Choose a script to see its code.</div>
                 <div id="source-view" tabindex="0" aria-label="The script's code"><div id="source-lines"></div></div>
             </div>
+            <div class="resizer" data-resize="debugger-pane" data-side="after"></div>
             <div id="debugger-pane">
                 <div id="debugger-controls">
                     <button id="debug-resume" class="debug-button" title="Pause (F8)" aria-label="Pause">⏸</button>
@@ -1540,7 +1606,11 @@
                 <div id="scopes"><p class="description">Not paused.</p></div>
             </div>
         </div>
+        </div>
+        <div id="drawer-resizer" class="resizer horizontal" data-resize="drawer" hidden></div>
+        <div id="drawer" hidden></div>
         <script src="resource://ladybird/about-pages/devtools.js" type="module"></script>
+        <script src="resource://ladybird/about-pages/devtools-layout.js" type="module"></script>
         <script src="resource://ladybird/about-pages/devtools-sources.js" type="module"></script>
         <script src="resource://ladybird/about-pages/devtools-storage.js" type="module"></script>
         <script src="resource://ladybird/about-pages/devtools-network.js" type="module"></script>
