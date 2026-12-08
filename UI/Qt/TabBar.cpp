@@ -3880,6 +3880,34 @@ void TabWidget::set_everything_in_sidebar(bool everything_in_sidebar)
     rebuild_layout();
 }
 
+void TabWidget::set_layout_spec(ChromeLayoutSpec const& spec)
+{
+    if (m_layout_spec == spec)
+        return;
+    m_layout_spec = spec;
+
+    auto vertical = spec.has_sidebar();
+    if (m_vertical_tabs_enabled != vertical) {
+        m_vertical_tabs_enabled = vertical;
+        if (!vertical)
+            set_vertical_tabs_hover_expanded(false);
+        m_toolbar->set_vertical_tabs_enabled(vertical);
+    }
+    auto position = spec.sidebar_on_right ? WebView::VerticalTabsPosition::Right : WebView::VerticalTabsPosition::Left;
+    if (m_vertical_tabs_position != position) {
+        m_vertical_tabs_position = position;
+        set_vertical_tabs_hover_expanded(false);
+    }
+    auto everything_in_sidebar_changed = m_everything_in_sidebar != spec.toolbar_in_sidebar();
+    m_everything_in_sidebar = spec.toolbar_in_sidebar();
+    m_compact_top_bar = spec.toolbar_in_tab_strip();
+    m_toolbar->set_layout_spec(spec);
+    // NB: The sidebar's top row holds other things with everything in it, which may need more room.
+    if (everything_in_sidebar_changed)
+        apply_vertical_tabs_expanded_width(m_vertical_tabs_expanded_width);
+    rebuild_layout();
+}
+
 void TabWidget::set_compact_top_bar(bool compact_top_bar)
 {
     if (m_compact_top_bar == compact_top_bar)
@@ -4788,6 +4816,8 @@ void TabWidget::rebuild_layout()
     m_vertical_tabs_expanded_width = clamp(m_vertical_tabs_expanded_width, minimum_vertical_tabs_expanded_width(), VERTICAL_TABS_MAX_EXPANDED_WIDTH);
     update_toolbar_window_controls_visibility();
     m_toolbar->set_arrangement(toolbar_is_in_sidebar() ? ToolbarArrangement::Sidebar : ToolbarArrangement::Row, window_controls_are_on_left(), SIDEBAR_CONTENT_INSET - vertical_tabs_side_margin(true));
+    // personal: Only the compact tab strip narrows the field; every other layout gives it back its width.
+    update_compact_field_width();
 
     // Keep room for the All Tabs button while a picture stands in for it during a sidebar animation.
     auto all_tabs_button_size_policy = m_all_tabs_button->sizePolicy();
@@ -4899,23 +4929,34 @@ void TabWidget::rebuild_layout_for_horizontal_tabs()
     auto row_alignment = compact ? Qt::AlignVCenter : Qt::AlignBottom;
     m_ladybird_button->set_tile_vertical_offset(compact ? 0 : HORIZONTAL_WINDOW_ITEM_CENTER - HORIZONTAL_TAB_TOP_INSET - (m_ladybird_button->sizeHint().height() / 2));
     m_ladybird_buttons->show();
-    auto add_ladybird_buttons = [&] {
-        m_tab_bar_row_layout->addWidget(m_ladybird_buttons, 0, row_alignment);
-        m_tab_bar_row_layout->addSpacing(LADYBIRD_BUTTONS_TRAILING_GAP - HORIZONTAL_TAB_END_ROOM);
-    };
     if (window_controls_on_left())
         m_tab_bar_row_layout->addWidget(m_window_controls, 0, use_native_macos_window_controls() ? Qt::AlignVCenter : row_alignment);
-    add_ladybird_buttons();
     update_compact_field_width();
-    if (compact) {
-        m_tab_bar_row_layout->addWidget(m_toolbar, 0, Qt::AlignVCenter);
-        m_toolbar->show();
-        m_tab_bar_row_layout->addSpacing(COMPACT_TOOLBAR_TABS_GAP);
+    // personal: The strip holds what the layout lists for it, in that order.
+    for (auto element : m_layout_spec.tab_strip) {
+        switch (element) {
+        case ChromeElement::RoquButtons:
+            m_tab_bar_row_layout->addWidget(m_ladybird_buttons, 0, row_alignment);
+            m_tab_bar_row_layout->addSpacing(LADYBIRD_BUTTONS_TRAILING_GAP - HORIZONTAL_TAB_END_ROOM);
+            break;
+        case ChromeElement::Toolbar:
+            m_tab_bar_row_layout->addWidget(m_toolbar, 0, Qt::AlignVCenter);
+            m_toolbar->show();
+            m_tab_bar_row_layout->addSpacing(COMPACT_TOOLBAR_TABS_GAP);
+            break;
+        case ChromeElement::Tabs:
+            // NB: A tab's title sits below the middle of the tab, so at the top of the row it lines up with the address
+            //     field's.
+            m_tab_bar_row_layout->addWidget(m_tab_bar, 0, compact ? Qt::AlignTop : Qt::AlignBottom);
+            m_tab_bar_row_layout->addSpacing(new_tab_button_room);
+            break;
+        case ChromeElement::Stretch:
+            m_tab_bar_row_layout->addStretch(1);
+            break;
+        default:
+            break;
+        }
     }
-    // NB: A tab's title sits below the middle of the tab, so at the top of the row it lines up with the address field's.
-    m_tab_bar_row_layout->addWidget(m_tab_bar, 0, compact ? Qt::AlignTop : Qt::AlignBottom);
-    m_tab_bar_row_layout->addSpacing(new_tab_button_room);
-    m_tab_bar_row_layout->addStretch(1);
     if (!window_controls_on_left())
         m_tab_bar_row_layout->addWidget(m_window_controls, 0, row_alignment);
     place_horizontal_new_tab_button();

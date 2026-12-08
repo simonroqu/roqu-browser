@@ -11,6 +11,7 @@
 #include <LibWebView/FileDownloader.h>
 #include <LibWebView/Forward.h>
 #include <LibWebView/Settings.h>
+#include <UI/Qt/ChromeLayoutSpec.h>
 #include <UI/Qt/Menu.h>
 #include <UI/Qt/RemoteDownloads.h>
 
@@ -86,6 +87,9 @@ public:
     //           the field back the toolbar's free width.
     void set_compact_field_width(int);
 
+    // personal: Lays the toolbar's row and the sidebar footer out as the layout lists them (see ChromeLayoutSpec).
+    void set_layout_spec(ChromeLayoutSpec const&);
+
     ToolbarArrangement arrangement() const { return m_arrangement; }
     // The sidebar's own margin plus the given inset keeps the toolbar's contents clear of the sidebar's edges.
     void set_arrangement(ToolbarArrangement, bool window_controls_on_left, int sidebar_inset = 0);
@@ -152,6 +156,8 @@ private:
     QPointer<Tab> m_history_menu_tab;
 
     ToolbarArrangement m_arrangement { ToolbarArrangement::Row };
+    ChromeLayoutSpec m_layout_spec;
+    void add_elements(QBoxLayout&, Vector<ChromeElement> const&);
     QWidget* m_toolbar { nullptr };
     QWidget* m_navigation_buttons { nullptr };
     QWidget* m_location_edit_container { nullptr };

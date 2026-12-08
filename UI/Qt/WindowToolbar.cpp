@@ -1583,14 +1583,8 @@ void WindowToolbar::lay_out_as_row()
         if constexpr (!use_native_macos_window_controls())
             toolbar_layout->addWidget(m_window_controls_separator, 0, Qt::AlignVCenter);
     }
-    toolbar_layout->addWidget(m_sidebar_slot, 0, Qt::AlignVCenter);
-    toolbar_layout->addWidget(m_navigation_buttons, 0, Qt::AlignVCenter);
+    add_elements(*toolbar_layout, m_layout_spec.toolbar_row);
     m_navigation_buttons->show();
-    toolbar_layout->addWidget(&field_slot(), 1);
-    toolbar_layout->addWidget(m_downloads_button, 0, Qt::AlignVCenter);
-    if (m_feedback_button)
-        toolbar_layout->addWidget(m_feedback_button, 0, Qt::AlignVCenter);
-    toolbar_layout->addWidget(m_trailing_sidebar_slot, 0, Qt::AlignVCenter);
     if (!m_window_controls_on_left) {
         toolbar_layout->addWidget(m_window_controls_separator, 0, Qt::AlignVCenter);
         toolbar_layout->addWidget(m_window_controls, 0, Qt::AlignVCenter);
@@ -1625,9 +1619,7 @@ void WindowToolbar::lay_out_in_sidebar()
     m_window_controls_separator->hide();
 
     auto* footer_layout = static_cast<QBoxLayout*>(m_sidebar_footer->layout());
-    footer_layout->addWidget(m_downloads_button, 0, Qt::AlignVCenter);
-    if (m_feedback_button)
-        footer_layout->addWidget(m_feedback_button, 0, Qt::AlignVCenter);
+    add_elements(*footer_layout, m_layout_spec.sidebar_footer);
     footer_layout->setContentsMargins(m_sidebar_footer_leading_room, 0, m_sidebar_inset, 0);
 
     layout()->setContentsMargins(0, 0, 0, 0);
@@ -1854,6 +1846,51 @@ void WindowToolbar::set_arrangement(ToolbarArrangement arrangement, bool window_
     style()->polish(this);
     updateGeometry();
     update();
+}
+
+void WindowToolbar::set_layout_spec(ChromeLayoutSpec const& spec)
+{
+    if (m_layout_spec == spec)
+        return;
+    m_layout_spec = spec;
+    // NB: Deleting the layout leaves the widgets it held in place, ready for the next one.
+    delete m_toolbar->layout();
+    if (m_arrangement == ToolbarArrangement::Row)
+        lay_out_as_row();
+    else
+        lay_out_in_sidebar();
+}
+
+// Puts the toolbar's elements in a row or the sidebar footer, in the order the layout lists them.
+void WindowToolbar::add_elements(QBoxLayout& layout, Vector<ChromeElement> const& elements)
+{
+    struct Placement {
+        ChromeElement element;
+        QWidget* widget;
+        int stretch;
+    };
+    Array<Placement, 6> const placements { {
+        { ChromeElement::LeadingSidebarSlot, m_sidebar_slot, 0 },
+        { ChromeElement::NavigationButtons, m_navigation_buttons, 0 },
+        { ChromeElement::AddressField, &field_slot(), 1 },
+        { ChromeElement::Downloads, m_downloads_button, 0 },
+        { ChromeElement::Feedback, m_feedback_button, 0 },
+        { ChromeElement::TrailingSidebarSlot, m_trailing_sidebar_slot, 0 },
+    } };
+    for (auto element : elements) {
+        if (element == ChromeElement::Stretch) {
+            layout.addStretch(1);
+            continue;
+        }
+        for (auto const& placement : placements) {
+            if (placement.element != element || !placement.widget)
+                continue;
+            if (placement.stretch)
+                layout.addWidget(placement.widget, placement.stretch);
+            else
+                layout.addWidget(placement.widget, 0, Qt::AlignVCenter);
+        }
+    }
 }
 
 void WindowToolbar::set_compact_field_width(int width)
