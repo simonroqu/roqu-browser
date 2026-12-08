@@ -396,6 +396,87 @@ pub unsafe extern "C" fn webview_check_user_password(password: FfiBytes) -> bool
     abort_on_panic(|| check_user_password(unsafe { password.as_slice() }))
 }
 
+/// The logins as the password CSV that Chromium exports (`name,url,username,password,note`), which Chromium and its
+/// forks, Firefox and its forks, Bitwarden and Roqu import. Logins without a web origin are left out.
+pub fn login_csv(logins: &[Login<'_>]) -> String {
+    // RFC 4180: every field quoted, a quote doubled.
+    let field = |value: &str| format!("\"{}\"", value.replace('"', "\"\""));
+    let mut csv = String::from("name,url,username,password,note\n");
+    for login in logins {
+        if !matches!(login.place.scheme, "http" | "https") || login.place.host_and_port.is_empty() {
+            continue;
+        }
+        let url = format!("{}://{}/", login.place.scheme, login.place.host_and_port);
+        csv += &[login.place.host_and_port, &url, login.username, login.password, ""]
+            .map(field)
+            .join(",");
+        csv.push('\n');
+    }
+    csv
+}
+
+/// Writes `bytes` to a new file in `directory` that only the user can read, named `<stem>.<extension>`, or
+/// `<stem> (2).<extension>` and so on if that exists. Never replaces a file.
+pub fn write_new_private_file(
+    directory: &std::path::Path,
+    stem: &str,
+    extension: &str,
+    bytes: &[u8],
+) -> std::io::Result<std::path::PathBuf> {
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    for number in 1.. {
+        let name = match number {
+            1 => format!("{stem}.{extension}"),
+            _ => format!("{stem} ({number}).{extension}"),
+        };
+        let path = directory.join(name);
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(&path)
+        {
+            Ok(mut file) => {
+                file.write_all(bytes)?;
+                return Ok(path);
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => return Err(error),
+        }
+    }
+    unreachable!()
+}
+
+/// Writes the logins as a password CSV (see `login_csv()`) to a new file in `directory` that only the user can read,
+/// and gives `on_path` its path. Returns whether that worked.
+///
+/// # Safety
+/// As for `webview_matching_saved_logins()`; the directory's bytes are valid for the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn webview_export_saved_logins_csv(
+    logins: *const FfiLogin,
+    login_count: usize,
+    directory: FfiBytes,
+    context: *mut c_void,
+    on_path: unsafe extern "C" fn(context: *mut c_void, path: FfiBytes),
+) -> bool {
+    abort_on_panic(|| {
+        // SAFETY: The caller says so.
+        let strings = unsafe { login_strings(logins, login_count) };
+        // SAFETY: The caller says so.
+        let directory = unsafe { directory.to_string_lossy() };
+        let csv = login_csv(&logins_from(&strings));
+        let Ok(path) = write_new_private_file(directory.as_ref(), "Roqu Browser passwords", "csv", csv.as_bytes()) else {
+            return false;
+        };
+        let path = path.to_string_lossy();
+        // SAFETY: The callback takes the context, and the bytes live for the call.
+        unsafe { on_path(context, FfiBytes::from_slice(path.as_bytes())) };
+        true
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -476,6 +557,35 @@ mod tests {
             submitted_login_change(&page, &logins, "me", "old"),
             SubmittedLoginChange::New
         );
+    }
+
+    #[test]
+    fn writes_a_password_csv() {
+        let logins = [
+            login(place("https", "accounts.bahn.de", "bahn.de"), "me", "a\"b,c\nd", 0),
+            login(place("http", "192.168.1.1:8080", ""), "", "router", 0),
+            login(place("", "", ""), "broken", "x", 0),
+        ];
+        assert_eq!(
+            login_csv(&logins),
+            "name,url,username,password,note\n\
+             \"accounts.bahn.de\",\"https://accounts.bahn.de/\",\"me\",\"a\"\"b,c\nd\",\"\"\n\
+             \"192.168.1.1:8080\",\"http://192.168.1.1:8080/\",\"\",\"router\",\"\"\n"
+        );
+    }
+
+    #[test]
+    fn writes_new_private_files_only() {
+        use std::os::unix::fs::PermissionsExt;
+        let directory = std::env::temp_dir().join(format!("roqu-saved-logins-test-{}", std::process::id()));
+        std::fs::create_dir_all(&directory).unwrap();
+        let first = write_new_private_file(&directory, "logins", "csv", b"one").unwrap();
+        let second = write_new_private_file(&directory, "logins", "csv", b"two").unwrap();
+        assert_eq!(first.file_name().unwrap(), "logins.csv");
+        assert_eq!(second.file_name().unwrap(), "logins (2).csv");
+        assert_eq!(std::fs::read(&first).unwrap(), b"one");
+        assert_eq!(std::fs::metadata(&second).unwrap().permissions().mode() & 0o777, 0o600);
+        std::fs::remove_dir_all(&directory).unwrap();
     }
 
     #[test]

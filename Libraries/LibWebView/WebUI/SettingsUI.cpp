@@ -12,6 +12,7 @@
 #include <LibCore/EventLoop.h>
 #include <LibCore/GeolocationProvider.h>
 #include <LibCore/Promise.h>
+#include <LibCore/StandardPaths.h>
 #include <LibThreading/Thread.h>
 #include <LibURL/Parser.h>
 #include <LibWebCommon/HTML/AutoplayPolicy.h>
@@ -138,6 +139,12 @@ void SettingsUI::register_interfaces()
     });
     register_interface("deleteSavedLogin"sv, [this](auto const& data) {
         delete_saved_login(data);
+    });
+    register_interface("addSavedLogin"sv, [this](auto const& data) {
+        add_saved_login(data);
+    });
+    register_interface("exportSavedLogins"sv, [this](auto const&) {
+        export_saved_logins();
     });
     register_interface("setYouTubeOption"sv, [this](auto const& data) {
         set_youtube_option(data);
@@ -1059,7 +1066,9 @@ void SettingsUI::unlock_saved_logins(JsonValue const& data)
                 }
                 self->m_saved_logins_unlocked_until = MonotonicTime::now_coarse() + SAVED_LOGINS_UNLOCK_DURATION;
                 self->async_send_message("savedLoginsUnlocked"sv, JsonValue {});
-                if (request.has_value())
+                if (request.has_value() && request->get_string("action"sv) == "export"sv)
+                    self->export_saved_logins();
+                else if (request.has_value())
                     self->send_saved_login_password(*request);
             });
             return 0;
@@ -1115,6 +1124,64 @@ void SettingsUI::delete_saved_login(JsonValue const& data)
     }
     Application::the().saved_logins_changed();
     load_saved_logins();
+}
+
+// Adding needs no unlock, as it shows nothing; so it never replaces a saved login, which would be an edit.
+void SettingsUI::add_saved_login(JsonValue const& data)
+{
+    if (!data.is_object())
+        return;
+    auto const& object = data.as_object();
+    auto origin = saved_login_origin_of(object.get_string("site"sv).value_or({}));
+    auto username = object.get_string("username"sv);
+    auto password = object.get_string("password"sv);
+    if (!origin.has_value()) {
+        async_send_message("savedLoginFailed"sv, "Enter the address of the site, e.g. example.com."_string);
+        return;
+    }
+    if (!username.has_value() || !password.has_value() || password->is_empty()) {
+        async_send_message("savedLoginFailed"sv, "Enter the password to save."_string);
+        return;
+    }
+    auto logins = read_saved_logins_from_keyring();
+    if (logins.is_error()) {
+        async_send_message("savedLoginFailed"sv, "Roqu Browser could not read the saved passwords from the keyring."_string);
+        return;
+    }
+    if (logins.value().find_first_index_if([&](auto const& login) { return login.origin == *origin && login.username == *username; }).has_value()) {
+        async_send_message("savedLoginFailed"sv, "A password for this username on this site is saved already. Edit that one instead."_string);
+        return;
+    }
+    logins.value().append({ origin.release_value(), username.release_value(), password.release_value(), 0 });
+    if (write_saved_logins_to_keyring(logins.value()).is_error()) {
+        async_send_message("savedLoginFailed"sv, "Roqu Browser could not save the login to the keyring."_string);
+        return;
+    }
+    async_send_message("savedLoginAdded"sv, JsonValue {});
+    Application::the().saved_logins_changed();
+    load_saved_logins();
+}
+
+// Writes every password to a plain CSV in Downloads, so it is unlocked first, like showing one.
+void SettingsUI::export_saved_logins()
+{
+    if (!saved_logins_unlocked()) {
+        JsonObject request;
+        request.set("action"sv, "export"sv);
+        async_send_message("savedLoginsLocked"sv, move(request));
+        return;
+    }
+    auto logins = read_saved_logins_from_keyring();
+    if (logins.is_error()) {
+        async_send_message("savedLoginFailed"sv, "Roqu Browser could not read the saved passwords from the keyring."_string);
+        return;
+    }
+    auto path = export_saved_logins_csv(logins.value(), Core::StandardPaths::downloads_directory());
+    if (path.is_error()) {
+        async_send_message("savedLoginFailed"sv, MUST(String::formatted("Roqu Browser could not write the passwords to {}.", Core::StandardPaths::downloads_directory())));
+        return;
+    }
+    async_send_message("savedLoginsExported"sv, MUST(String::from_byte_string(path.value())));
 }
 
 void SettingsUI::set_youtube_option(JsonValue const& value)

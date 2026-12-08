@@ -67,6 +67,7 @@
             }
 
             .inline-container input[type="number"],
+            .inline-container input[type="password"],
             .inline-container input[type="text"],
             .inline-container input[type="url"],
             .inline-container textarea {
@@ -163,6 +164,7 @@
 
             input[type="number"],
             input[type="search"],
+            input[type="password"],
             input[type="text"],
             input[type="url"],
             textarea {
@@ -176,6 +178,7 @@
 
             input[type="number"],
             input[type="search"],
+            input[type="password"],
             input[type="text"],
             input[type="url"] {
                 height: 28px;
@@ -190,6 +193,7 @@
 
             input[type="number"]:focus-visible,
             input[type="search"]:focus-visible,
+            input[type="password"]:focus-visible,
             input[type="text"]:focus-visible,
             input[type="url"]:focus-visible,
             textarea:focus-visible {
@@ -209,12 +213,14 @@
             }
 
             input[type="number"].error,
+            input[type="password"].error,
             input[type="text"].error,
             input[type="url"].error {
                 box-shadow: inset 0 0 0 1px var(--error);
             }
 
             input[type="number"].error:focus-visible,
+            input[type="password"].error:focus-visible,
             input[type="text"].error:focus-visible,
             input[type="url"].error:focus-visible {
                 box-shadow:
@@ -1382,6 +1388,10 @@
                             </label>
                             <button id="saved-logins-show" class="secondary-button">Show…</button>
                         </div>
+                        <div id="saved-logins-actions" class="card-group saved-login-buttons" hidden>
+                            <button id="saved-logins-add" class="secondary-button">Add…</button>
+                            <button id="saved-logins-export" class="secondary-button">Export…</button>
+                        </div>
                         <div id="saved-logins-search-row" class="card-group" hidden>
                             <input id="saved-logins-search" type="search" placeholder="Search sites and usernames" />
                         </div>
@@ -1777,6 +1787,30 @@
             </form>
         </dialog>
 
+        <dialog id="saved-login-add-dialog" closedby="any">
+            <div class="dialog-header">
+                <h3 class="dialog-title">Add login</h3>
+                <button id="saved-login-add-close" class="close-button dialog-button">&times;</button>
+            </div>
+            <form id="saved-login-add-form" class="dialog-form">
+                <div class="form-group">
+                    <label for="saved-login-add-site">Site</label>
+                    <input id="saved-login-add-site" type="text" placeholder="example.com" autocomplete="off" spellcheck="false" />
+                </div>
+                <div class="form-group">
+                    <label for="saved-login-add-username">Username</label>
+                    <input id="saved-login-add-username" type="text" autocomplete="off" spellcheck="false" />
+                </div>
+                <div class="form-group">
+                    <label for="saved-login-add-password">Password</label>
+                    <input id="saved-login-add-password" type="password" autocomplete="off" />
+                </div>
+                <div class="dialog-controls">
+                    <button class="primary-button" type="submit">Add</button>
+                </div>
+            </form>
+        </dialog>
+
         <dialog id="search-dialog" closedby="any">
             <div class="dialog-header">
                 <h3 class="dialog-title">Search settings</h3>
@@ -2082,7 +2116,7 @@
 
             // A label names a field to type a new value into, so clicking it selects the field's text, and typing
             // replaces it.
-            const TEXT_FIELD_SELECTOR = 'input:is([type="text"], [type="url"], [type="number"], [type="search"])';
+            const TEXT_FIELD_SELECTOR = 'input:is([type="text"], [type="url"], [type="number"], [type="search"], [type="password"])';
 
             document.addEventListener("click", event => {
                 const field = event.target.closest?.("label[for]")?.control;
