@@ -105,10 +105,10 @@ Changes to this list are their own commits and are not listed here.
 - **Test:** `Meta/personal/cookie-banners-test/run.sh` (local pages in an offscreen browser: reject, settings → save, pay wall → accept, Usercentrics shadow DOM, cross-origin Sourcepoint frame, unrelated "Ablehnen" untouched; both modes and off).
 
 ### YouTube options (like Untrap)
-- **Commits:** `c1875f0b`, `84043251`, `3477c633`, `c672963a`, `f31a5841`
+- **Commits:** `c1875f0b`, `84043251`, `3477c633`, `c672963a`, `f31a5841`, `dea93303`
 - **What:** Settings → Content blocking has a "YouTube" section below "Roqu Browser", collapsible like the language-specific lists ("Show YouTube options"), with switches in groups, all off by default:
   - Shorts: hide Shorts (shelves, in feeds, search, channel tab, sidebar); open Shorts as normal videos (`/shorts/ID` → `/watch?v=ID`).
-  - Home: hide recommendations, topic chips, extra shelves (news, posts …); open Subscriptions instead of Home.
+  - Home: hide recommendations, topic chips (from the first frame: the script sets `html[roqu-home]` from the address at document start and on `yt-navigate-start`, as YouTube's `page-subtype="home"` comes only after the chips are drawn; YouTube's frosted glass behind the header then shrinks to the header's height via `RESTYLED.homeChips`, else its lower half covers the first row of videos), extra shelves (news, posts …); open Subscriptions instead of Home.
   - Video page: hide suggested videos (their column folds to no width once nothing in it has a height, and opens again when a playlist or the chat comes in; the video's column takes the room), end screen (incl. autoplay countdown), info cards + watermark, comments, description, merch/tickets, Join button, information panels; turn off autoplay.
   - Live streams: hide the live chat (also chat replays; in theater mode also the chat's column beside the player, `#panels-full-bleed-container` while the page has `live-chat-present-and-expanded`; the player takes its width, and a `ResizeObserver` on `#movie_player` passes its growing on as a window resize, so YouTube fits the video to it).
   - Everywhere: hide mixes, extra shelves in search ("People also watched" …), Playables (games), Explore/More from YouTube in the sidebar, the notifications bell.
