@@ -3,6 +3,7 @@ const showSidebarButton = document.querySelector("#show-sidebar-button");
 const showMenuBar = document.querySelector("#show-menu-bar");
 const alwaysShowScrollbars = document.querySelector("#always-show-scrollbars");
 const showPageFrame = document.querySelector("#show-page-frame");
+const liquidGlass = document.querySelector("#liquid-glass");
 const showMenuBarGroup = document.querySelector("#show-menu-bar-group");
 const windowDecorations = document.querySelector("#use-client-side-window-decorations");
 const windowDecorationsGroup = document.querySelector("#window-decorations-group");
@@ -47,6 +48,7 @@ const loadSettings = settings => {
     showMenuBar.checked = !!APPEARANCE.showMenuBar;
     alwaysShowScrollbars.checked = !!APPEARANCE.alwaysShowScrollbars;
     showPageFrame.checked = APPEARANCE.showPageFrame !== false;
+    liquidGlass.checked = !!APPEARANCE.liquidGlass;
     showBookmarksBar.value = APPEARANCE.showBookmarksBar || "never";
     setSegmentedValue(interfaceTheme, APPEARANCE.interfaceTheme || "system");
     setSegmentedValue(websiteColorScheme, APPEARANCE.websiteColorScheme || "system");
@@ -81,6 +83,11 @@ windowDecorations.addEventListener("change", () => {
 
 alwaysShowScrollbars.addEventListener("change", () => {
     APPEARANCE.alwaysShowScrollbars = alwaysShowScrollbars.checked;
+    saveAppearance();
+});
+
+liquidGlass.addEventListener("change", () => {
+    APPEARANCE.liquidGlass = liquidGlass.checked;
     saveAppearance();
 });
 

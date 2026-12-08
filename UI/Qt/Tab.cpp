@@ -1458,7 +1458,11 @@ void Tab::update_page_frame()
     auto is_framed = Application::settings().appearance().show_page_frame && !m_window->isFullScreen();
     auto width = is_framed ? PAGE_FRAME_WIDTH : 0;
     layout()->setContentsMargins(width, width, width, width);
-    m_view->set_corner_rounding(is_framed ? PAGE_CORNER_RADIUS : 0, page_frame_color(*this));
+    // NB: The page's corners can only be covered in the frame's color, not cut out, so they stay square over liquid
+    //     glass, which shows the desktop through the frame.
+    auto corner_color = page_frame_color(*this);
+    auto rounds_corners = is_framed && corner_color.alpha() == 255;
+    m_view->set_corner_rounding(rounds_corners ? PAGE_CORNER_RADIUS : 0, corner_color);
     update();
 }
 

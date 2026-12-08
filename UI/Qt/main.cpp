@@ -138,6 +138,7 @@ ErrorOr<int> ladybird_main(Main::Arguments arguments)
     if (auto const& browser_options = Ladybird::Application::browser_options(); !browser_options.headless_mode.has_value()) {
         Ladybird::SystemAppearance::the().apply_interface_theme(Ladybird::Application::settings().appearance().interface_theme);
         Ladybird::SystemAppearance::the().apply_color_theme(Ladybird::Application::settings().appearance().color_theme);
+        Ladybird::SystemAppearance::the().apply_liquid_glass(Ladybird::Application::settings().appearance().liquid_glass);
 
         app->on_open_file = [&](auto const& file_url) {
             if (auto* window = app->non_private_window_if_any()) {

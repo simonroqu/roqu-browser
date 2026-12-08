@@ -124,6 +124,15 @@ void SystemAppearance::apply_color_theme(WebView::ColorTheme theme)
     notify_widgets_of_palette_change();
 }
 
+void SystemAppearance::apply_liquid_glass(bool liquid_glass)
+{
+    if (liquid_glass == m_liquid_glass)
+        return;
+    m_liquid_glass = liquid_glass;
+    Theme::set_liquid_glass(liquid_glass);
+    notify_widgets_of_palette_change();
+}
+
 #if !defined(AK_OS_MACOS)
 bool SystemAppearance::query_system_prefers_dark() const
 {

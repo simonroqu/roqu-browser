@@ -343,13 +343,55 @@ static ChromeColors s_dark_chrome = dark_chrome;
 static PanelColors s_light_panel = light_panel;
 static PanelColors s_dark_panel = dark_panel;
 
+static bool s_liquid_glass = false;
+static WebView::ColorTheme s_color_theme_id {};
+
+// personal: How much of the desktop shows through liquid glass.
+static constexpr qreal LIGHT_GLASS_OPACITY = 0.6;
+static constexpr qreal DARK_GLASS_OPACITY = 0.6;
+
+// The window takes one translucent tint, and the chrome's surfaces are clear over it, so that the glass is alike
+// everywhere. The toolbar's color, which also fills the active tab and buttons, turns into a light, frosted pane.
+static void make_glass(ChromeColors& colors, QColor glass, QColor pane)
+{
+    if (s_color_theme.tint.has_value()) {
+        auto alpha = glass.alpha();
+        glass = QColor::fromHslF(s_color_theme.tint->hslHueF(), SURFACE_TINT_SATURATION, glass.lightnessF());
+        glass.setAlpha(alpha);
+    }
+    colors.glass = glass;
+    colors.strip = Qt::transparent;
+    colors.sidebar = Qt::transparent;
+    colors.toolbar = pane;
+    colors.divider = rgba(0, 0, 0, 0.15);
+    // A fine light rim catches the light on the glass buttons: the selected tab and the address field.
+    colors.active_tab_edge = rgba(255, 255, 255, 0.18);
+    colors.field_edge = rgba(255, 255, 255, glass.lightnessF() < 0.5f ? 0.12 : 0.6);
+}
+
+void set_liquid_glass(bool liquid_glass)
+{
+    s_liquid_glass = liquid_glass;
+    set_color_theme(s_color_theme_id);
+}
+
+bool is_liquid_glass()
+{
+    return s_liquid_glass;
+}
+
 void set_color_theme(WebView::ColorTheme theme)
 {
+    s_color_theme_id = theme;
     s_color_theme = color_theme_definition(theme);
     s_light_chrome = derive_chrome(light_chrome, s_color_theme.tint, SURFACE_TINT_SATURATION);
     s_dark_chrome = derive_chrome(dark_chrome, s_color_theme.tint, s_color_theme.dark_surface_saturation);
     s_light_panel = derive_panel(light_panel, s_color_theme.tint, SURFACE_TINT_SATURATION);
     s_dark_panel = derive_panel(dark_panel, s_color_theme.tint, s_color_theme.dark_surface_saturation);
+    if (is_liquid_glass()) {
+        make_glass(s_light_chrome, rgba(242, 242, 246, LIGHT_GLASS_OPACITY), rgba(255, 255, 255, 0.55));
+        make_glass(s_dark_chrome, rgba(26, 26, 30, DARK_GLASS_OPACITY), rgba(255, 255, 255, 0.10));
+    }
 }
 
 // NB: With increased contrast, the chrome stays neutral whatever the color theme.

@@ -78,6 +78,8 @@ struct Appearance {
     ShowBookmarksBar show_bookmarks_bar { ShowBookmarksBar::Never };
     // personal: A frame of the chrome's color with rounded corners around the page.
     bool show_page_frame { true };
+    // personal: Translucent chrome that the desktop blurs through.
+    bool liquid_glass { false };
     ThemePreference interface_theme { ThemePreference::System };
     ThemePreference website_color_scheme { ThemePreference::System };
     ColorTheme color_theme { ColorTheme::Neutral };

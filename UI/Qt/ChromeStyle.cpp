@@ -57,6 +57,16 @@ QColor mix(QColor const& from, QColor const& to, double amount)
 // The opaque color of a translucent color painted over an opaque one.
 static QColor over(QColor const& color, QColor const& background)
 {
+    // personal: Over a translucent background, such as liquid glass, the result stays translucent.
+    if (background.alpha() < 255) {
+        auto alpha = color.alphaF() + (background.alphaF() * (1 - color.alphaF()));
+        if (alpha <= 0)
+            return Qt::transparent;
+        auto channel = [&](float color_channel, float background_channel) {
+            return ((color_channel * color.alphaF()) + (background_channel * background.alphaF() * (1 - color.alphaF()))) / alpha;
+        };
+        return QColor::fromRgbF(channel(color.redF(), background.redF()), channel(color.greenF(), background.greenF()), channel(color.blueF(), background.blueF()), alpha);
+    }
     return mix(background, color, static_cast<double>(color.alphaF()));
 }
 

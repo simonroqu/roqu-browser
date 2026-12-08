@@ -36,6 +36,8 @@ public:
 
     void apply_interface_theme(WebView::ThemePreference);
     void apply_color_theme(WebView::ColorTheme);
+    // personal: Translucent chrome that the desktop blurs through.
+    void apply_liquid_glass(bool);
 
 #if defined(AK_OS_LINUX)
     // Takes in a setting that the desktop's settings portal reported.
@@ -65,6 +67,7 @@ private:
     bool m_prefers_dark { false };
     WebView::ThemePreference m_interface_theme { WebView::ThemePreference::System };
     WebView::ColorTheme m_color_theme { WebView::ColorTheme::Neutral };
+    bool m_liquid_glass { false };
 };
 
 }
