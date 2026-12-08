@@ -51,6 +51,8 @@ struct ChromeColors {
 
     // personal: With liquid glass, the color of the washed-out glass under the chrome's clear surfaces.
     QColor glass {};
+    // personal: The fill of the active tab, where it differs from the toolbar's color (with liquid glass).
+    QColor selected {};
 };
 
 // The colors of menus, popovers, dialogs and the other surfaces that float over the chrome or the page.
