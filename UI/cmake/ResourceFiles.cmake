@@ -37,6 +37,7 @@ set(ABOUT_PAGES
     devtools.js
     devtools-elements.js
     devtools-network.js
+    devtools-storage.js
     downloads.html
     history.html
     licenses.html
