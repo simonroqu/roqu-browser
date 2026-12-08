@@ -50,6 +50,7 @@
 #include <QMenu>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QPainterPath>
 #include <QPixmap>
 #include <QProgressBar>
 #include <QPushButton>
@@ -739,6 +740,8 @@ static constexpr int FLOATING_FIELD_RISE = 8;
 // personal: The floating field has this much room around it, and rounder corners than the field in the toolbar.
 static constexpr QMargins FLOATING_FIELD_PADDING { 14, 14, 14, 14 };
 static constexpr int FLOATING_FIELD_CORNER_RADIUS = 12;
+// personal: How much the page behind the open field shrinks, and so blurs, on liquid glass.
+static constexpr int FROSTED_GLASS_BLUR = 12;
 // A line inset this far from the surface's sides sets the suggestions apart from the field, and the list has this much
 // room around it.
 static constexpr int FIELD_PANEL_DIVIDER_INSET = 14;
@@ -849,6 +852,13 @@ public:
 
     void set_suggestions_area(QWidget& suggestions_area) { m_suggestions_area = &suggestions_area; }
 
+    // personal: On liquid glass, the open field is frosted glass over the page behind it.
+    void set_page_view(WebContentView* view)
+    {
+        m_page_view = view;
+        m_frosted_page = {};
+    }
+
     void round_corners()
     {
 #if defined(AK_OS_MACOS)
@@ -884,6 +894,9 @@ private:
             painter.fillRect(rect(), background);
             return;
         }
+        if (Theme::is_liquid_glass()) {
+            paint_frosted_glass(painter);
+        } else {
 #if defined(AK_OS_MACOS)
         // NB: The view rounds its corners itself (see round_corners()). Every pixel is painted, as one that isn't shows
         //     whatever was last drawn behind the native view.
@@ -895,13 +908,69 @@ private:
         auto radius = static_cast<qreal>(FLOATING_FIELD_CORNER_RADIUS);
         painter.drawRoundedRect(QRectF(rect()), radius, radius);
 #endif
+        }
         if (m_suggestions_area)
             painter.fillRect(QRect(FIELD_PANEL_DIVIDER_INSET, m_suggestions_area->y(), width() - (2 * FIELD_PANEL_DIVIDER_INSET), 1), Theme::panel().separator_soft);
+    }
+
+    // The page behind the panel, blurred until only its colors are left, under a tint of the glass.
+    void paint_frosted_glass(QPainter& painter)
+    {
+        auto dark = Theme::is_dark(*this);
+        auto radius = static_cast<qreal>(FLOATING_FIELD_CORNER_RADIUS);
+        QPainterPath shape;
+        shape.addRoundedRect(QRectF(rect()), radius, radius);
+        painter.save();
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setClipPath(shape);
+
+        // NB: Beyond the page, the panel floats over the chrome, which is the washed-out glass blurred.
+        auto glass = Theme::chrome(*this).glass;
+        painter.translate(-pos());
+        Theme::paint_glass(painter, QRectF(window()->rect()), glass);
+        painter.translate(pos());
+        if (m_page_view && m_page_view->isVisible()) {
+            auto behind = QRect(m_page_view->mapFrom(window(), geometry().topLeft()), size()) & m_page_view->rect();
+            if (m_frosted_page.isNull() || m_frosted_page_rect != behind) {
+                // NB: Shrinking the page a lot and stretching it back smoothly blurs it cheaply.
+                auto page = m_page_view->grab(behind).toImage();
+                auto small = page.scaled(max(1, page.width() / FROSTED_GLASS_BLUR), max(1, page.height() / FROSTED_GLASS_BLUR), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+                small = small.scaled(max(1, small.width() / 2), max(1, small.height() / 2), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+                m_frosted_page = small.scaled(page.size(), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+                m_frosted_page_rect = behind;
+            }
+            auto page_position = m_page_view->mapTo(window(), behind.topLeft()) - pos();
+            painter.drawImage(QRect(page_position, m_frosted_page.deviceIndependentSize().toSize()), m_frosted_page);
+            auto tint = glass;
+            tint.setAlphaF(dark ? 0.72f : 0.62f);
+            painter.fillRect(rect(), tint);
+        }
+        painter.restore();
+
+        auto pane = Theme::glass_pane(dark);
+        QLinearGradient sheen(rect().topLeft(), rect().bottomLeft());
+        sheen.setColorAt(0, pane.top);
+        sheen.setColorAt(0.35, Qt::transparent);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(sheen);
+        painter.drawRoundedRect(QRectF(rect()), radius, radius);
+        QLinearGradient rim(rect().topLeft(), rect().bottomLeft());
+        rim.setColorAt(0, pane.rim);
+        auto faded_rim = pane.rim;
+        faded_rim.setAlphaF(pane.rim.alphaF() * 0.3f);
+        rim.setColorAt(1, faded_rim);
+        painter.setPen(QPen(QBrush(rim), 1));
+        painter.setBrush(Qt::NoBrush);
+        painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), radius - 0.5, radius - 0.5);
     }
 
     bool m_expanded { false };
     bool m_in_sidebar { false };
     bool m_in_tab_strip { false };
+    QPointer<WebContentView> m_page_view;
+    QImage m_frosted_page;
+    QRect m_frosted_page_rect;
     QPointer<QWidget> m_shadow;
     QPointer<QWidget> m_suggestions_area;
 #if defined(USE_DIRECTX)
@@ -1612,6 +1681,7 @@ void WindowToolbar::create_field_panel()
     panel_layout->addWidget(m_suggestions_area);
     m_suggestions_area->hide();
     m_field_panel->set_suggestions_area(*m_suggestions_area);
+    m_field_panel->set_page_view(m_field_backdrop_view);
 
     m_field_slot = new QWidget(m_toolbar);
     m_field_slot->setProperty(WINDOW_DRAG_REGION_PROPERTY, true);
@@ -1967,6 +2037,8 @@ void WindowToolbar::set_field_backdrop_view(WebContentView* view)
     m_field_backdrop_view = view;
     if (view)
         view->add_floating_surface(*m_field_backdrop);
+    if (m_field_panel)
+        m_field_panel->set_page_view(view);
 }
 
 void WindowToolbar::bind(Tab* tab)

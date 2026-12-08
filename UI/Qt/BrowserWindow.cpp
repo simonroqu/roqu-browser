@@ -2567,8 +2567,18 @@ void BrowserWindow::paintEvent(QPaintEvent* event)
     QMainWindow::paintEvent(event);
 
     QPainter painter(this);
-    // personal: Liquid glass leaves the window's background to the desktop, which the chrome's translucent colors tint.
-    auto background = Theme::is_liquid_glass() ? QBrush(Theme::chrome(Theme::chrome_palette(*this)).glass) : palette().window();
+    auto background = palette().window();
+    // personal: With liquid glass, the chrome sits on washed-out glass.
+    if (Theme::is_liquid_glass()) {
+        if (should_draw_window_border()) {
+            QPainterPath outline;
+            outline.addRoundedRect(QRectF(rect()), WINDOW_CORNER_RADIUS, WINDOW_CORNER_RADIUS);
+            painter.setRenderHint(QPainter::Antialiasing);
+            painter.setClipPath(outline);
+        }
+        Theme::paint_glass(painter, QRectF(rect()), Theme::chrome(Theme::chrome_palette(*this)).glass);
+        background = Qt::transparent;
+    }
     if (!should_draw_window_border()) {
 #if !defined(AK_OS_MACOS)
         painter.fillRect(rect(), background);

@@ -11,6 +11,9 @@
 
 #include <QAccessibilityHints>
 #include <QGuiApplication>
+#include <QLinearGradient>
+#include <QPainter>
+#include <QRadialGradient>
 #include <QPalette>
 #include <QStyleHints>
 #include <QWidget>
@@ -344,21 +347,17 @@ static PanelColors s_light_panel = light_panel;
 static PanelColors s_dark_panel = dark_panel;
 
 static bool s_liquid_glass = false;
+// personal: How much lighter and deeper the washed-out glass gets toward its corners.
+static constexpr float GLASS_WASH_DEPTH = 0.06f;
 static WebView::ColorTheme s_color_theme_id {};
 
-// personal: How much of the desktop shows through liquid glass.
-static constexpr qreal LIGHT_GLASS_OPACITY = 0.6;
-static constexpr qreal DARK_GLASS_OPACITY = 0.6;
-
-// The window takes one translucent tint, and the chrome's surfaces are clear over it, so that the glass is alike
-// everywhere. The toolbar's color, which also fills the active tab and buttons, turns into a light, frosted pane.
+// The window is painted in one washed-out color (see paint_glass()), and the chrome's surfaces are clear over it, so that
+// the glass is alike everywhere. The toolbar's color, which also fills the active tab and buttons, turns into a light,
+// frosted pane.
 static void make_glass(ChromeColors& colors, QColor glass, QColor pane)
 {
-    if (s_color_theme.tint.has_value()) {
-        auto alpha = glass.alpha();
+    if (s_color_theme.tint.has_value())
         glass = QColor::fromHslF(s_color_theme.tint->hslHueF(), SURFACE_TINT_SATURATION, glass.lightnessF());
-        glass.setAlpha(alpha);
-    }
     colors.glass = glass;
     colors.strip = Qt::transparent;
     colors.sidebar = Qt::transparent;
@@ -380,6 +379,58 @@ bool is_liquid_glass()
     return s_liquid_glass;
 }
 
+GlassPane glass_pane(bool dark)
+{
+    if (dark)
+        return { rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.20), rgba(0, 0, 0, 0.25) };
+    return { rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.50), rgba(255, 255, 255, 0.95), rgba(0, 0, 0, 0.10) };
+}
+
+void paint_glass_pane(QPainter& painter, QRectF const& rect, qreal radius, bool dark)
+{
+    auto pane = glass_pane(dark);
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(pane.shadow);
+    painter.drawRoundedRect(rect.translated(0, 1), radius, radius);
+
+    QLinearGradient fill(rect.topLeft(), rect.bottomLeft());
+    fill.setColorAt(0, pane.top);
+    fill.setColorAt(1, pane.bottom);
+    painter.setBrush(fill);
+    painter.drawRoundedRect(rect, radius, radius);
+
+    // NB: The rim is brightest along the top, where the light catches it, and fades toward the bottom.
+    QLinearGradient rim(rect.topLeft(), rect.bottomLeft());
+    rim.setColorAt(0, pane.rim);
+    auto faded_rim = pane.rim;
+    faded_rim.setAlphaF(pane.rim.alphaF() * 0.25f);
+    rim.setColorAt(1, faded_rim);
+    painter.setPen(QPen(QBrush(rim), 1));
+    painter.setBrush(Qt::NoBrush);
+    painter.drawRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), radius - 0.5, radius - 0.5);
+    painter.restore();
+}
+
+// A soft, washed-out light falls across the glass from its top left: a little lighter there, a little deeper at the
+// bottom right, with a faint haze of light in between.
+void paint_glass(QPainter& painter, QRectF const& rect, QColor const& glass)
+{
+    auto lightness = glass.lightnessF();
+    auto shade = [&](float delta) { return QColor::fromHslF(glass.hslHueF(), glass.hslSaturationF(), clamp(lightness + delta, 0.f, 1.f)); };
+    QLinearGradient wash(rect.topLeft(), rect.bottomRight());
+    wash.setColorAt(0, shade(GLASS_WASH_DEPTH));
+    wash.setColorAt(0.45, glass);
+    wash.setColorAt(1, shade(-GLASS_WASH_DEPTH));
+    painter.fillRect(rect, wash);
+
+    QRadialGradient haze(rect.topLeft() + QPointF(rect.width() * 0.3, rect.height() * 0.25), max(rect.width(), rect.height()) * 0.6);
+    haze.setColorAt(0, QColor(255, 255, 255, lightness < 0.5f ? 26 : 70));
+    haze.setColorAt(1, QColor(255, 255, 255, 0));
+    painter.fillRect(rect, haze);
+}
+
 void set_color_theme(WebView::ColorTheme theme)
 {
     s_color_theme_id = theme;
@@ -389,8 +440,8 @@ void set_color_theme(WebView::ColorTheme theme)
     s_light_panel = derive_panel(light_panel, s_color_theme.tint, SURFACE_TINT_SATURATION);
     s_dark_panel = derive_panel(dark_panel, s_color_theme.tint, s_color_theme.dark_surface_saturation);
     if (is_liquid_glass()) {
-        make_glass(s_light_chrome, rgba(242, 242, 246, LIGHT_GLASS_OPACITY), rgba(255, 255, 255, 0.55));
-        make_glass(s_dark_chrome, rgba(26, 26, 30, DARK_GLASS_OPACITY), rgba(255, 255, 255, 0.10));
+        make_glass(s_light_chrome, rgb(0xe4e4e9), rgba(255, 255, 255, 0.55));
+        make_glass(s_dark_chrome, rgb(0x2a2a2e), rgba(255, 255, 255, 0.10));
     }
 }
 

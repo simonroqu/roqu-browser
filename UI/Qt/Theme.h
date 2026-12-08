@@ -12,6 +12,8 @@
 #include <QColor>
 #include <QPalette>
 
+class QPainter;
+class QRectF;
 class QWidget;
 
 namespace WebView {
@@ -47,7 +49,7 @@ struct ChromeColors {
     QColor field_edge;
     QColor active_tab_edge;
 
-    // personal: With liquid glass, the translucent tint of the whole window, under the chrome's transparent surfaces.
+    // personal: With liquid glass, the color of the washed-out glass under the chrome's clear surfaces.
     QColor glass {};
 };
 
@@ -88,9 +90,20 @@ void set_color_theme(WebView::ColorTheme);
 
 ChromeColors const& chrome();
 
-// personal: Liquid glass: translucent chrome, which the desktop's compositor blurs what is behind through.
+// personal: Liquid glass: the chrome sits on washed-out glass, and its buttons are frosted panes.
 void set_liquid_glass(bool);
 bool is_liquid_glass();
+// Paints the washed-out glass that the chrome sits on.
+void paint_glass(QPainter&, QRectF const&, QColor const& glass);
+// A frosted glass button on the glass: lit from above, with a fine light rim and a soft shadow.
+struct GlassPane {
+    QColor top;
+    QColor bottom;
+    QColor rim;
+    QColor shadow;
+};
+GlassPane glass_pane(bool dark);
+void paint_glass_pane(QPainter&, QRectF const&, qreal radius, bool dark);
 
 // A private window's chrome is violet-dark in either appearance, so it never looks like a normal window. The chrome
 // inside a window marked as private takes its colors from a palette marked as private.

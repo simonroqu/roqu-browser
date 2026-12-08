@@ -547,7 +547,27 @@ QString location_edit_style_sheet(QPalette const& palette)
     auto zoom_hover = style_sheet_color(over(panel.pressed, surface_color));
     auto zoom_pressed = style_sheet_color(over(panel.pressed, over(panel.control, surface_color)));
 
-    return qformatted(R"(
+    // personal: On liquid glass, the resting field is a frosted glass button.
+    QString glass_rules;
+    if (Theme::is_liquid_glass()) {
+        auto pane = Theme::glass_pane(Theme::is_dark(palette));
+        auto hovered_bottom = pane.bottom;
+        hovered_bottom.setAlphaF(min(1.f, hovered_bottom.alphaF() + 0.06f));
+        glass_rules = qformatted(R"(
+QLineEdit#LadybirdLocationEdit {{
+    background: qlineargradient(x1: 0, y1: 0, x2: 0, y2: 1, stop: 0 {0}, stop: 1 {1});
+    border-color: {2};
+}}
+
+QLineEdit#LadybirdLocationEdit[fieldHovered="true"] {{
+    background: qlineargradient(x1: 0, y1: 0, x2: 0, y2: 1, stop: 0 {0}, stop: 1 {3});
+    border-color: {2};
+}}
+)",
+            style_sheet_color(pane.top), style_sheet_color(pane.bottom), style_sheet_color(pane.rim), style_sheet_color(hovered_bottom));
+    }
+
+    auto style_sheet = qformatted(R"(
 QLineEdit#LadybirdLocationEdit {{
     color: {4};
     background: {0};
@@ -666,6 +686,7 @@ QLineEdit#LadybirdLocationEdit QToolButton {{
                style_sheet_color(chrome.hover), style_sheet_color(panel.pressed))
         + text_selection_style_sheet({ "QLineEdit#LadybirdLocationEdit" }, Theme::address_field_text_selection(palette, QPalette::Active),
             Theme::address_field_text_selection(palette, QPalette::Inactive));
+    return style_sheet + glass_rules;
 }
 
 QString bookmarks_bar_style_sheet(QPalette const& palette, int corner_radius)
