@@ -114,6 +114,7 @@ function makeRow(node, depth, { closing = false } = {}) {
     row.setAttribute("role", "treeitem");
     row.style.paddingLeft = `${depth * 14}px`;
     if (node.id === selectedId && !closing) row.classList.add("selected");
+    if (!closing && searchMatchSet.has(node.id)) row.classList.add("match");
     if (node.type === "element" && node.visible === false) row.classList.add("invisible-node");
 
     const twisty = span("twisty", "");
@@ -210,8 +211,84 @@ function select(id, { reveal: shouldReveal = false } = {}) {
     boxModel.replaceChildren();
     styleRules.replaceChildren();
     computedStyle.replaceChildren();
-    ladybird.sendMessage("selectNode", id);
+    updateBreadcrumbs();
+    ladybird.sendMessage("selectNode", { id, browserStyles: browserStyles.checked });
 }
+
+// The path from <html> to the selected element; a click selects one of them.
+const breadcrumbs = document.querySelector("#breadcrumbs");
+function updateBreadcrumbs() {
+    const path = [];
+    for (let entry = nodes.get(selectedId); entry; entry = entry.parent ? nodes.get(entry.parent.id) : null) {
+        if (entry.node.type === "element") path.unshift(entry.node);
+    }
+    breadcrumbs.replaceChildren(
+        ...path.map(node => {
+            const button = document.createElement("button");
+            button.className = node.id === selectedId ? "current" : "";
+            button.append(span("tag", node.name.toLowerCase()));
+            const id = node.attributes?.id;
+            if (id) button.append(span("crumb-id", `#${id}`));
+            const classes = (node.attributes?.class ?? "").split(/\s+/).filter(Boolean).slice(0, 3);
+            if (classes.length) button.append(span("crumb-class", classes.map(name => `.${name}`).join("")));
+            button.addEventListener("click", () => select(node.id, { reveal: true }));
+            return button;
+        })
+    );
+    breadcrumbs.querySelector(".current")?.scrollIntoView({ inline: "nearest" });
+}
+
+const browserStyles = document.querySelector("#browser-styles");
+browserStyles.addEventListener("change", () => {
+    if (selectedId !== null) select(selectedId);
+});
+
+// Find in elements: tag names, attributes and texts that hold what is typed; Enter goes to the next, Shift+Enter back.
+const domSearch = document.querySelector("#dom-search");
+const domSearchCount = document.querySelector("#dom-search-count");
+let searchMatches = [];
+let searchMatchSet = new Set();
+let searchIndex = -1;
+let searchTimer = null;
+
+function findMatches() {
+    const query = domSearch.value.trim().toLowerCase();
+    searchMatches = [];
+    searchIndex = -1;
+    if (query && tree) {
+        const visit = node => {
+            const haystack =
+                node.type === "element"
+                    ? `<${node.name} ${Object.entries(node.attributes ?? {}).map(([name, value]) => `${name}="${value}"`).join(" ")}>`
+                    : (node.text ?? node.data ?? "");
+            if (haystack.toLowerCase().includes(query)) searchMatches.push(node.id);
+            for (const child of node.children ?? []) visit(child);
+        };
+        visit(tree);
+    }
+    searchMatchSet = new Set(searchMatches);
+    domSearchCount.textContent = query ? `${searchMatches.length} found` : "";
+    render();
+}
+
+function goToMatch(step) {
+    if (!searchMatches.length) return;
+    searchIndex = (searchIndex + step + searchMatches.length) % searchMatches.length;
+    domSearchCount.textContent = `${searchIndex + 1} of ${searchMatches.length}`;
+    select(searchMatches[searchIndex], { reveal: true });
+}
+
+domSearch.addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(findMatches, 150);
+});
+domSearch.addEventListener("keydown", event => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    clearTimeout(searchTimer);
+    if (searchIndex === -1 && !searchMatches.length) findMatches();
+    goToMatch(event.shiftKey ? -1 : 1);
+});
 
 function showDetails(shown) {
     nodeDetails.hidden = !shown;
@@ -340,14 +417,19 @@ function ruleSource(rule) {
 }
 
 function showRules(entries) {
-    if (!Array.isArray(entries) || entries.length === 0) {
-        styleRules.replaceChildren(span("description", "No rules apply to this element."));
-        return;
-    }
+    if (!Array.isArray(entries)) entries = [];
+    // element.style always shows first, as in other browsers, so a style can be added to any element.
+    if (!entries.some(entry => entry.rule?.type === 100)) entries = [{ rule: { type: 100, declarations: [] } }, ...entries];
     const blocks = entries.map(entry => {
         const rule = entry.rule ?? {};
         const block = document.createElement("div");
         block.className = "style-rule mono";
+        if (entry.isSystem) block.classList.add("browser");
+        if (rule.type === 100) {
+            block.classList.add("inline-style");
+            block.title = "Double click to edit the element's style";
+            block.addEventListener("dblclick", () => editInlineStyle(block));
+        }
         const source = ruleSource(rule);
         if (source) block.append(span("rule-source", source));
         const selectors = rule.type === 100 ? "element.style" : (rule.selectors ?? []).join(", ");
@@ -365,6 +447,33 @@ function showRules(entries) {
         return block;
     });
     styleRules.replaceChildren(...blocks);
+}
+
+// The element's style attribute, edited as one line of declarations; Enter applies, Escape leaves it.
+function editInlineStyle(block) {
+    if (selectedId === null) return;
+    const id = selectedId;
+    const current = nodes.get(id)?.node.attributes?.style ?? "";
+    const input = Object.assign(document.createElement("input"), { type: "text", className: "inline-edit", value: current, spellcheck: false, placeholder: "color: red; margin: 0" });
+    block.replaceChildren(span("selector", "element.style {"), input, "}");
+    input.focus();
+    let done = false;
+    const finish = commit => {
+        if (done) return;
+        done = true;
+        if (!commit || input.value === current) {
+            select(id);
+            return;
+        }
+        const attributes = input.value.trim() ? [{ name: "style", value: input.value.trim() }] : [];
+        if (current === "") edit("addAttributes", id, { attributes });
+        else edit("replaceAttribute", id, { name: "style", attributes });
+    };
+    input.addEventListener("keydown", event => {
+        if (event.key === "Enter") finish(true);
+        else if (event.key === "Escape") finish(false);
+    });
+    input.addEventListener("blur", () => finish(true));
 }
 
 function showComputed() {

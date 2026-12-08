@@ -113,7 +113,8 @@ function updateRow(request) {
         cell("col-method", request.method),
         cell("col-type", mimeType(request) ? kind(request) : "", mimeType(request)),
         cell("col-size", request.cache === "cache" ? "(cache)" : formatSize(request.transferSize || request.size)),
-        cell("col-time", formatTime(duration(request)))
+        cell("col-time", formatTime(duration(request))),
+        waterfallCell(request)
     );
     row.classList.toggle("failed", Boolean(request.error) || request.status >= 400);
     row.classList.toggle("pending", request.finishedAt === undefined);
@@ -122,7 +123,44 @@ function updateRow(request) {
     empty.hidden = requests.size > 0;
 }
 
+// The waterfall spans from the first request to the last one's end, so it scales again as requests finish.
+let waterfallSpan = 1;
+function waterfallCell(request) {
+    const element = cell("col-waterfall", "");
+    const bar = document.createElement("span");
+    bar.className = `waterfall-bar ${kind(request)}`;
+    if (request.finishedAt === undefined) bar.classList.add("pending");
+    element.append(bar);
+    placeBar(request, bar);
+    return element;
+}
+
+function placeBar(request, bar) {
+    if (pageStart === null) return;
+    const start = request.heardAt - pageStart;
+    const end = (request.finishedAt ?? Date.now()) - pageStart;
+    bar.style.left = `${Math.max(0, (start / waterfallSpan) * 100)}%`;
+    bar.style.width = `${Math.max(0.3, ((end - start) / waterfallSpan) * 100)}%`;
+}
+
+let rescaleScheduled = false;
+function rescaleWaterfall() {
+    if (rescaleScheduled) return;
+    rescaleScheduled = true;
+    requestAnimationFrame(() => {
+        rescaleScheduled = false;
+        if (pageStart === null) return;
+        const ends = [...requests.values()].map(request => (request.finishedAt ?? request.heardAt) - pageStart);
+        waterfallSpan = Math.max(1, ...ends);
+        for (const request of requests.values()) {
+            const bar = request.row?.querySelector(".waterfall-bar");
+            if (bar) placeBar(request, bar);
+        }
+    });
+}
+
 function updateSummary() {
+    rescaleWaterfall();
     const all = [...requests.values()];
     const shown = all.filter(matches);
     const transferred = shown.reduce((total, request) => total + (request.transferSize || 0), 0);
@@ -191,6 +229,20 @@ function showDetails() {
     const tab = detailTabs.find(choice => choice.checked).value;
     detailBody.replaceChildren();
     if (tab === "headers") {
+        // Copying goes through the browser, as a page may only write the clipboard after a click of its own.
+        const copies = document.createElement("div");
+        copies.className = "copy-buttons";
+        const copyButton = (label, text) => {
+            const button = Object.assign(document.createElement("button"), { className: "secondary-button", textContent: label });
+            button.addEventListener("click", () => {
+                ladybird.sendMessage("copyText", text());
+                button.textContent = "Copied";
+                setTimeout(() => (button.textContent = label), 1500);
+            });
+            return button;
+        };
+        copies.append(copyButton("Copy URL", () => request.url), copyButton("Copy as cURL", () => curlOf(request)));
+        detailBody.append(copies);
         section("General");
         const general = [
             ["URL", request.url],
@@ -222,6 +274,16 @@ function showDetails() {
     } else {
         showTiming(request);
     }
+}
+
+// The request as a curl command line, with its headers and body, quoted for a POSIX shell.
+function curlOf(request) {
+    const quote = text => `'${String(text).replaceAll("'", "'\\''")}'`;
+    const parts = ["curl", quote(request.url)];
+    if (request.method !== "GET") parts.push("-X", request.method);
+    for (const [name, value] of request.requestHeaders ?? []) parts.push("-H", quote(`${name}: ${value}`));
+    if (request.requestBody) parts.push("--data-raw", quote(request.requestBody));
+    return parts.join(" ");
 }
 
 function showTiming(request) {
@@ -275,6 +337,17 @@ function showBody(data) {
         return;
     }
     if (data.truncated) note(`Only the first ${formatSize(data.size)} were kept.`);
+    if (data.text !== undefined) {
+        const copy = Object.assign(document.createElement("button"), { className: "secondary-button", textContent: "Copy response" });
+        copy.addEventListener("click", () => {
+            ladybird.sendMessage("copyText", data.text);
+            copy.textContent = "Copied";
+        });
+        const bar = document.createElement("div");
+        bar.className = "copy-buttons";
+        bar.append(copy);
+        detailBody.append(bar);
+    }
     if (data.dataURL) {
         const image = document.createElement("img");
         image.src = data.dataURL;

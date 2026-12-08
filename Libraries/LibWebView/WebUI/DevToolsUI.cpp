@@ -90,6 +90,11 @@ void DevToolsUI::register_interfaces()
     register_interface("debugger"sv, [this](auto const& data) {
         debugger_request(data);
     });
+    // NB: The browser puts it on the clipboard, which a page can't do without a click of its own.
+    register_interface("copyText"sv, [](auto const& data) {
+        if (data.is_string())
+            Application::the().set_clipboard_text(data.as_string());
+    });
     register_interface("complete"sv, [this](auto const& data) {
         complete(data);
     });
@@ -359,14 +364,19 @@ static Optional<Web::UniqueNodeID> node_id_of(JsonValue const& data)
 }
 
 // The answers come through the DOM properties listener, one message for each type.
+// {id, browserStyles}: with browserStyles, the browser's own rules show among the applied ones.
 void DevToolsUI::select_node(JsonValue const& data)
 {
-    auto node_id = node_id_of(data);
+    auto node_id = data.is_object() ? node_id_of(data.as_object().get("id"sv).value_or({})) : node_id_of(data);
     if (!m_tab_id.has_value() || !node_id.has_value())
         return;
     auto description = tab_description(*m_tab_id);
-    for (auto type : { DOMNodeProperties::Type::Layout, DOMNodeProperties::Type::AppliedStyleRules, DOMNodeProperties::Type::ComputedStyle })
-        delegate().inspect_dom_node(description, type, *node_id, {});
+    JsonObject rule_options;
+    if (data.is_object() && data.as_object().get_bool("browserStyles"sv).value_or(false))
+        rule_options.set("filter"sv, "ua"sv);
+    delegate().inspect_dom_node(description, DOMNodeProperties::Type::Layout, *node_id, {});
+    delegate().inspect_dom_node(description, DOMNodeProperties::Type::AppliedStyleRules, *node_id, {}, move(rule_options));
+    delegate().inspect_dom_node(description, DOMNodeProperties::Type::ComputedStyle, *node_id, {});
 }
 
 void DevToolsUI::highlight_node(JsonValue const& data)
