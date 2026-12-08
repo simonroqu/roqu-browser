@@ -10,8 +10,11 @@
 #include <AK/JsonValue.h>
 #include <AK/QuickSort.h>
 #include <AK/StringBuilder.h>
+#include <LibCore/EventLoop.h>
+#include <LibThreading/Thread.h>
 #include <LibURL/Parser.h>
 #include <LibURL/URL.h>
+#include <LibWebView/PlatformAuthenticatorBackend.h>
 #include <LibWebView/SavedLogins.h>
 
 #include <RustFFI.h>
@@ -487,6 +490,53 @@ bool can_check_user_password()
 bool check_user_password(StringView password)
 {
     return FFI::webview_check_user_password({ reinterpret_cast<u8 const*>(password.characters_without_null_termination()), password.length() });
+}
+
+#if defined(AK_OS_MACOS)
+// NB: The passkeys' backend, whose prompt is LocalAuthentication's. It lives as long as the browser, as its answer
+//     comes later.
+static PlatformAuthenticatorBackend* system_verifier()
+{
+    static auto backend = PlatformAuthenticatorBackend::create();
+    return backend.ptr();
+}
+#endif
+
+SavedLoginsUnlock saved_logins_unlock_method()
+{
+#if defined(AK_OS_MACOS)
+    auto* backend = system_verifier();
+    return backend && backend->can_verify_user() ? SavedLoginsUnlock::System : SavedLoginsUnlock::Unavailable;
+#elif defined(AK_OS_WINDOWS)
+    return SavedLoginsUnlock::System;
+#else
+    return can_check_user_password() ? SavedLoginsUnlock::LoginPassword : SavedLoginsUnlock::Unavailable;
+#endif
+}
+
+void verify_user_with_system(String action, Function<void(bool)> on_complete)
+{
+#if defined(AK_OS_MACOS)
+    if (auto* backend = system_verifier()) {
+        backend->verify_user(action, {}, move(on_complete));
+        return;
+    }
+#elif defined(AK_OS_WINDOWS)
+    // NB: Windows' dialog blocks until the user answers, so it waits on a thread of its own.
+    auto message = MUST(String::formatted("Roqu Browser is trying to {}. Enter your Windows password to allow this.", action));
+    auto thread = Threading::Thread::construct("Windows user check"sv,
+        [main_thread_event_loop = Core::EventLoop::current_weak(), message = move(message), on_complete = move(on_complete)]() mutable -> intptr_t {
+            auto verified = FFI::webview_verify_windows_user(ffi_bytes(message));
+            main_thread_event_loop->deferred_invoke([on_complete = move(on_complete), verified] mutable { on_complete(verified); });
+            return 0;
+        });
+    thread->start();
+    thread->detach();
+    return;
+#else
+    (void)action;
+#endif
+    Core::EventLoop::current().deferred_invoke([on_complete = move(on_complete)] mutable { on_complete(false); });
 }
 
 String saved_login_site(URL::URL const& url)

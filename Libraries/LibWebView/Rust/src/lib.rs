@@ -24,5 +24,9 @@ pub mod hybrid;
 pub mod passkey_vault;
 pub mod qr_code;
 pub mod saved_logins;
+#[cfg(target_os = "macos")]
+mod saved_logins_macos;
+#[cfg(windows)]
+mod saved_logins_windows;
 pub mod security_key;
 pub mod web_extensions;

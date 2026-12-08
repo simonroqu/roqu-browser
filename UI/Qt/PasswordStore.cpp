@@ -5,7 +5,9 @@
  */
 
 #include <AK/Time.h>
+#include <LibCore/EventLoop.h>
 #include <LibCore/File.h>
+#include <LibThreading/Thread.h>
 #include <LibURL/URL.h>
 #include <LibWebView/SavedLogins.h>
 #include <UI/Qt/BrowserWindow.h>
@@ -22,16 +24,12 @@
 #include <QGridLayout>
 #include <QLabel>
 #include <QPointer>
-#include <QProcess>
 #include <QPushButton>
 #include <QStandardPaths>
 #include <QTimer>
 #include <QVBoxLayout>
 
 namespace Ladybird::PasswordStore {
-
-// ponytail: talks to the keyring through libsecret's secret-tool instead of D-Bus; link libsecret if that's too slow.
-static QStringList const keyring_attributes { "application", "org.ladybird.Ladybird", "type", "saved-logins" };
 
 static Vector<WebView::SavedLogin> s_logins;
 static bool s_loaded { false };
@@ -57,39 +55,22 @@ static void finish_loading()
     s_pending_fills.clear();
 }
 
-static ErrorOr<Vector<WebView::SavedLogin>> logins_from_keyring_output(QProcess& process)
-{
-    if (process.exitStatus() != QProcess::NormalExit)
-        return Error::from_string_literal("secret-tool crashed");
-    auto output = process.readAllStandardOutput();
-    // secret-tool exits with 1 and says nothing when there's no item yet.
-    if (process.exitCode() != 0) {
-        if (output.isEmpty() && process.readAllStandardError().isEmpty())
-            return Vector<WebView::SavedLogin> {};
-        return Error::from_string_literal("secret-tool could not read the keyring");
-    }
-    return WebView::parse_saved_logins(StringView { output.constData(), static_cast<size_t>(output.size()) });
-}
-
 void load()
 {
-    auto* process = new QProcess;
-    QObject::connect(process, &QProcess::finished, [process] {
-        if (auto logins = logins_from_keyring_output(*process); logins.is_error())
-            warnln("Could not load saved logins: {}", logins.error());
-        else
-            s_logins = logins.release_value();
-        finish_loading();
-        process->deleteLater();
+    // NB: The keyring can take a while to answer (or ask to be unlocked), so it is read on a thread of its own.
+    auto thread = Threading::Thread::construct("Saved logins"sv, [main_thread_event_loop = Core::EventLoop::current_weak()]() -> intptr_t {
+        auto logins = WebView::read_saved_logins_from_keyring();
+        main_thread_event_loop->deferred_invoke([logins = move(logins)] mutable {
+            if (logins.is_error())
+                warnln("Could not load saved logins: {}", logins.error());
+            else
+                s_logins = logins.release_value();
+            finish_loading();
+        });
+        return 0;
     });
-    QObject::connect(process, &QProcess::errorOccurred, [process](QProcess::ProcessError error) {
-        if (error != QProcess::FailedToStart)
-            return;
-        warnln("Could not load saved logins: secret-tool is not installed (package libsecret)");
-        finish_loading();
-        process->deleteLater();
-    });
-    process->start("secret-tool", QStringList { "lookup" } + keyring_attributes);
+    thread->start();
+    thread->detach();
 }
 
 // Adds new_logins to the keyring.

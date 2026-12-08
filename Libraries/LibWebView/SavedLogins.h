@@ -8,6 +8,7 @@
 
 #include <AK/ByteString.h>
 #include <AK/Error.h>
+#include <AK/Function.h>
 #include <AK/Optional.h>
 #include <AK/String.h>
 #include <AK/Vector.h>
@@ -69,6 +70,20 @@ WEBVIEW_API ErrorOr<void> write_saved_logins_to_keyring(Vector<SavedLogin> const
 // wrong password takes PAM a moment, on purpose.
 WEBVIEW_API bool can_check_user_password();
 WEBVIEW_API bool check_user_password(StringView);
+
+// How the user unlocks the saved logins in Settings: with the password they log in with, which the page asks for and
+// check_user_password() checks (Linux and the BSDs); with the system's own prompt (macOS: Touch ID or the Mac's
+// password; Windows: its security dialog); or not at all, where the system has neither.
+enum class SavedLoginsUnlock : u8 {
+    LoginPassword,
+    System,
+    Unavailable,
+};
+WEBVIEW_API SavedLoginsUnlock saved_logins_unlock_method();
+
+// Asks the system's prompt to confirm the user for the action, which completes "Roqu Browser is trying to …". The answer
+// comes later, on the event loop that asked.
+WEBVIEW_API void verify_user_with_system(String action, Function<void(bool is_verified)> on_complete);
 
 // A script for the top-level document of url that fills its login forms with the best login of its site, and lets
 // the user pick another one from a list at the fields, if any login belongs to it.
