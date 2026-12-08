@@ -22,6 +22,7 @@
 #include <UI/Qt/Application.h>
 #include <UI/Qt/BookmarkPopover.h>
 #include <UI/Qt/BrowserWindow.h>
+#include <UI/Qt/ChromeLayoutSpec.h>
 #include <UI/Qt/ChromeStyle.h>
 #include <UI/Qt/HubConnection.h>
 #include <UI/Qt/Icon.h>
@@ -1442,12 +1443,18 @@ void Tab::update_tab_title()
     emit title_changed(tab_index(), title());
 }
 
-// The frame takes the color of the chrome beside the page: the sidebar's with vertical tabs, otherwise the toolbar's.
+// The frame takes the color of the bar the page meets, as the layout says.
 static QColor page_frame_color(QWidget const& widget)
 {
     auto palette = Theme::chrome_palette(widget);
-    if (Application::settings().tab_settings().vertical_tabs_enabled)
+    switch (chrome_layout_spec(Application::settings().tab_settings()).page_frame_surface) {
+    case ChromeSurface::TabStrip:
+        return ChromeStyle::chrome_tab_strip_background(palette);
+    case ChromeSurface::Sidebar:
         return ChromeStyle::chrome_sidebar_background(palette);
+    case ChromeSurface::Toolbar:
+        break;
+    }
     return ChromeStyle::chrome_background(palette);
 }
 
@@ -1456,8 +1463,9 @@ void Tab::update_page_frame()
     if (!m_view)
         return;
     auto is_framed = Application::settings().appearance().show_page_frame && !m_window->isFullScreen();
-    auto width = is_framed ? PAGE_FRAME_WIDTH : 0;
-    layout()->setContentsMargins(width, width, width, width);
+    auto edges = chrome_layout_spec(Application::settings().tab_settings()).page_frame;
+    auto width = [&](bool edge) { return is_framed && edge ? PAGE_FRAME_WIDTH : 0; };
+    layout()->setContentsMargins(width(edges.left), width(edges.top), width(edges.right), width(edges.bottom));
     // NB: Over liquid glass, the frame is clear and the glass's color shows in the page's corners.
     auto corner_color = page_frame_color(*this);
     if (corner_color.alpha() < 255)
