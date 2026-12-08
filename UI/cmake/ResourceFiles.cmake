@@ -54,6 +54,7 @@ set(ABOUT_PAGES
     devtools-network.js
     devtools-storage.js
     devtools-sources.js
+    devtools-layout.js
     downloads.html
     extensions.html
     history.html
