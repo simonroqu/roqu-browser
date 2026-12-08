@@ -254,10 +254,9 @@ document.addEventListener("WebUIMessage", event => {
 const panelChoices = [...document.querySelectorAll('input[name="panel"]')];
 function showPanel(name) {
     for (const choice of panelChoices) choice.checked = choice.value === name;
-    document.querySelector("#console-panel").hidden = name !== "console";
-    document.querySelector("#elements-panel").hidden = name !== "elements";
-    document.querySelectorAll(".console-only").forEach(element => (element.hidden = name !== "console"));
-    document.querySelectorAll(".elements-only").forEach(element => (element.hidden = name !== "elements"));
+    // Each panel is #<name>-panel, and its tools in the toolbar have the class <name>-only.
+    document.querySelectorAll(".panel").forEach(panel => (panel.hidden = panel.id !== `${name}-panel`));
+    document.querySelectorAll("[data-panel-tools]").forEach(tools => (tools.hidden = tools.dataset.panelTools !== name));
     document.dispatchEvent(new CustomEvent("devtools-panel", { detail: name }));
     if (name === "console") input.focus();
 }

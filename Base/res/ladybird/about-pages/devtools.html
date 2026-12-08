@@ -47,6 +47,19 @@
                 flex: 1;
             }
 
+            .toolbar button {
+                white-space: nowrap;
+            }
+
+            /* The inspected page's address gives way to the tools. */
+            #status {
+                min-width: 0;
+                flex-shrink: 1;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
             #messages {
                 flex: 1;
                 overflow-y: auto;
@@ -340,6 +353,173 @@
             .computed-row .value {
                 word-break: break-word;
             }
+
+            /* Network: the list of requests, and the selected one's details beside it. */
+            #network-main {
+                flex: 3;
+                display: flex;
+                flex-direction: column;
+                min-width: 0;
+            }
+
+            #network-table {
+                flex: 1;
+                overflow: auto;
+            }
+
+            #network-table,
+            #network-table *,
+            #network-detail-body .mono,
+            #network-detail-body .mono * {
+                font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+                font-size: 12px;
+                font-variant-ligatures: none;
+            }
+
+            .network-row {
+                display: grid;
+                grid-template-columns: minmax(160px, 1fr) 64px 64px 110px 80px 72px;
+                gap: 8px;
+                padding: 2px 10px;
+                border-bottom: 1px solid var(--separator-soft);
+                white-space: nowrap;
+                cursor: default;
+            }
+
+            .network-row > span {
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+
+            .network-head {
+                position: sticky;
+                top: 0;
+                background: var(--page);
+                color: var(--muted);
+                border-bottom: 1px solid var(--separator);
+            }
+
+            /* With the details open, the list keeps what matters most. */
+            #network-panel:has(#network-details:not([hidden])) .network-row {
+                grid-template-columns: minmax(120px, 1fr) 56px 72px 64px;
+            }
+
+            #network-panel:has(#network-details:not([hidden])) :is(.col-method, .col-type) {
+                display: none;
+            }
+
+            #network-rows .network-row:hover {
+                background: var(--hover-faint);
+            }
+
+            #network-rows .network-row.selected {
+                background: color-mix(in srgb, var(--link) 16%, transparent);
+            }
+
+            .network-row.failed {
+                color: var(--error);
+            }
+
+            .network-row.pending .col-status,
+            .network-row .col-size,
+            .network-row .col-time,
+            .network-row .col-type {
+                color: var(--muted);
+            }
+
+            .network-row .col-size,
+            .network-row .col-time {
+                text-align: right;
+            }
+
+            #network-empty {
+                padding: 10px;
+            }
+
+            #network-summary {
+                padding: 4px 10px;
+                border-top: 1px solid var(--separator);
+            }
+
+            #network-details {
+                flex: 2;
+                display: flex;
+                flex-direction: column;
+                min-width: 0;
+                border-left: 1px solid var(--separator);
+            }
+
+            #network-details[hidden] {
+                display: none;
+            }
+
+            .details-toolbar {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                padding: 6px 8px;
+                border-bottom: 1px solid var(--separator);
+            }
+
+            #network-detail-body {
+                flex: 1;
+                overflow: auto;
+                padding: 8px 12px;
+            }
+
+            #network-detail-body h4 {
+                margin: 10px 0 4px;
+                font-size: 12px;
+                font-weight: 600;
+                color: var(--muted);
+                text-transform: uppercase;
+                letter-spacing: 0.04em;
+            }
+
+            #network-detail-body h4:first-child {
+                margin-top: 0;
+            }
+
+            .header-row {
+                display: flex;
+                gap: 8px;
+                padding: 1px 0;
+            }
+
+            .header-row .name {
+                color: var(--warning);
+                flex: none;
+            }
+
+            .header-row .value {
+                word-break: break-all;
+            }
+
+            #network-detail-body pre {
+                white-space: pre-wrap;
+                word-break: break-all;
+                margin: 0;
+            }
+
+            #network-detail-body img {
+                max-width: 100%;
+                background: repeating-conic-gradient(var(--tile) 0% 25%, transparent 0% 50%) 50% / 16px 16px;
+            }
+
+            .timing-row {
+                display: grid;
+                grid-template-columns: 130px 1fr 80px;
+                gap: 8px;
+                align-items: center;
+                padding: 2px 0;
+            }
+
+            .timing-bar {
+                height: 8px;
+                border-radius: 4px;
+                background: var(--link);
+                min-width: 2px;
+            }
         </style>
     </head>
     <body>
@@ -347,14 +527,33 @@
             <div id="panels" class="segmented" role="radiogroup" aria-label="DevTools panel">
                 <label><input type="radio" name="panel" value="console" checked />Console</label>
                 <label><input type="radio" name="panel" value="elements" />Elements</label>
+                <label><input type="radio" name="panel" value="network" />Network</label>
             </div>
-            <span class="console-only">
+            <span data-panel-tools="console">
                 <button id="clear" class="secondary-button" title="Clear the console (Ctrl+L)">Clear</button>
                 <input id="filter" type="search" placeholder="Filter messages" spellcheck="false" />
             </span>
-            <span class="elements-only" hidden>
+            <span data-panel-tools="elements" hidden>
                 <button id="pick" class="secondary-button" aria-pressed="false" title="Pick an element in the page">
                     Pick element
+                </button>
+            </span>
+            <span data-panel-tools="network" hidden>
+                <button id="network-clear" class="secondary-button" title="Clear the list">Clear</button>
+                <input id="network-filter" type="search" placeholder="Filter by URL" spellcheck="false" />
+                <select id="network-type" aria-label="Type of requests">
+                    <option value="all">All</option>
+                    <option value="document">Documents</option>
+                    <option value="fetch">Fetch/XHR</option>
+                    <option value="script">Scripts</option>
+                    <option value="style">Styles</option>
+                    <option value="image">Images</option>
+                    <option value="font">Fonts</option>
+                    <option value="media">Media</option>
+                    <option value="other">Other</option>
+                </select>
+                <button id="network-reload" class="secondary-button" title="Reload the page to see all its requests">
+                    Reload page
                 </button>
             </span>
             <span class="spacer"></span>
@@ -393,7 +592,38 @@
                 </section>
             </div>
         </div>
+        <div id="network-panel" class="panel" hidden>
+            <div id="network-main">
+                <div id="network-table" role="grid" aria-label="Requests of the page">
+                    <div class="network-row network-head" role="row">
+                        <span class="col-name">Name</span>
+                        <span class="col-status">Status</span>
+                        <span class="col-method">Method</span>
+                        <span class="col-type">Type</span>
+                        <span class="col-size">Size</span>
+                        <span class="col-time">Time</span>
+                    </div>
+                    <div id="network-rows"></div>
+                    <p id="network-empty" class="description">
+                        Requests of the page show here while DevTools are open. Reload the page to see all of them.
+                    </p>
+                </div>
+                <div id="network-summary" class="description"></div>
+            </div>
+            <div id="network-details" hidden>
+                <div class="details-toolbar">
+                    <div id="network-detail-tabs" class="segmented" role="radiogroup" aria-label="Request details">
+                        <label><input type="radio" name="network-detail" value="headers" checked />Headers</label>
+                        <label><input type="radio" name="network-detail" value="response" />Response</label>
+                        <label><input type="radio" name="network-detail" value="timing" />Timing</label>
+                    </div>
+                    <button id="network-details-close" class="secondary-button" aria-label="Close the details">Close</button>
+                </div>
+                <div id="network-detail-body"></div>
+            </div>
+        </div>
         <script src="resource://ladybird/about-pages/devtools.js" type="module"></script>
+        <script src="resource://ladybird/about-pages/devtools-network.js" type="module"></script>
         <script src="resource://ladybird/about-pages/devtools-elements.js" type="module"></script>
     </body>
 </html>
