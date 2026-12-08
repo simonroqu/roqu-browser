@@ -81,6 +81,15 @@ void DevToolsUI::register_interfaces()
     register_interface("editStorage"sv, [this](auto const& data) {
         edit_storage(data);
     });
+    register_interface("loadSources"sv, [this](auto const&) {
+        load_sources();
+    });
+    register_interface("loadSource"sv, [this](auto const& data) {
+        load_source(data);
+    });
+    register_interface("debugger"sv, [this](auto const& data) {
+        debugger_request(data);
+    });
     register_interface("complete"sv, [this](auto const& data) {
         complete(data);
     });
@@ -298,6 +307,9 @@ void DevToolsUI::detach()
     delegate().stop_listening_for_inspect_element_requests(description);
     delegate().stop_listening_for_dom_mutations(description);
     delegate().stop_listening_for_dom_properties(description);
+    if (exchange(m_debugger_attached, false))
+        delegate().detach_debugger(description);
+    delegate().stop_listening_for_sources(description);
     delegate().stop_listening_for_console_messages(description);
     delegate().stop_listening_for_network_events(description);
     delegate().stop_listening_for_navigation_events(description);
@@ -865,10 +877,12 @@ void DevToolsUI::complete(JsonValue const& data)
 // The properties of an object the console shows, to expand it.
 void DevToolsUI::load_properties(JsonValue const& data)
 {
-    auto object_id = data.get_integer<u64>();
+    // A number names an object of the console; {objectId, pause: true} one of the paused debugger.
+    auto object_id = data.is_object() ? data.as_object().get_integer<u64>("objectId"sv) : data.get_integer<u64>();
+    auto scope = data.is_object() && data.as_object().get_bool("pause"sv).value_or(false) ? DebuggerObjectScope::Pause : DebuggerObjectScope::Console;
     if (!m_tab_id.has_value() || !object_id.has_value())
         return;
-    delegate().retrieve_debugger_object_properties(tab_description(*m_tab_id), *object_id, DebuggerObjectScope::Console,
+    delegate().retrieve_debugger_object_properties(tab_description(*m_tab_id), *object_id, scope,
         [weak_this = make_weak_ptr<DevToolsUI>(), id = *object_id](ErrorOr<DebuggerObjectProperties, String> result) {
             auto self = weak_this.strong_ref();
             if (!self)
@@ -894,6 +908,256 @@ void DevToolsUI::load_properties(JsonValue const& data)
             }
             self->async_send_message("properties"sv, move(reply));
         });
+}
+
+static JsonObject serialize_source(Web::HTML::ScriptRegistryDescription const& source)
+{
+    JsonObject object;
+    object.set("doc"sv, source.id.document_id.value());
+    object.set("script"sv, source.id.script_id);
+    if (source.url.has_value())
+        object.set("url"sv, source.url->to_string());
+    object.set("displayUrl"sv, source.display_url.to_utf8());
+    object.set("inline"sv, source.is_inline_source);
+    object.set("contentType"sv, source.content_type.to_utf8());
+    object.set("startLine"sv, source.source_start_line);
+    object.set("length"sv, source.source_length);
+    return object;
+}
+
+static Optional<Web::HTML::ScriptRegistryIdentifier> source_id_of(JsonObject const& object)
+{
+    auto document = object.get_integer<i64>("doc"sv);
+    auto script = object.get_integer<u64>("script"sv);
+    if (!document.has_value() || !script.has_value())
+        return {};
+    return Web::HTML::ScriptRegistryIdentifier { Web::UniqueNodeID { *document }, *script };
+}
+
+// The page's scripts, and new ones as they come.
+void DevToolsUI::load_sources()
+{
+    if (!m_tab_id.has_value())
+        return;
+    auto description = tab_description(*m_tab_id);
+    delegate().retrieve_sources(description, [weak_this = make_weak_ptr<DevToolsUI>()](auto result) {
+        auto self = weak_this.strong_ref();
+        if (!self)
+            return;
+        JsonArray sources;
+        if (!result.is_error()) {
+            for (auto const& source : result.value())
+                sources.must_append(serialize_source(source));
+        }
+        self->async_send_message("sources"sv, move(sources));
+    });
+    delegate().listen_for_sources(description, [weak_this = make_weak_ptr<DevToolsUI>()](Web::HTML::ScriptRegistryDescription source) {
+        if (auto self = weak_this.strong_ref())
+            self->async_send_message("sourceAdded"sv, serialize_source(source));
+    });
+}
+
+void DevToolsUI::load_source(JsonValue const& data)
+{
+    if (!m_tab_id.has_value() || !data.is_object())
+        return;
+    auto id = source_id_of(data.as_object());
+    if (!id.has_value())
+        return;
+    delegate().retrieve_source(tab_description(*m_tab_id), *id, [weak_this = make_weak_ptr<DevToolsUI>(), doc = id->document_id.value(), script = id->script_id](auto result) {
+        auto self = weak_this.strong_ref();
+        if (!self)
+            return;
+        JsonObject reply;
+        reply.set("doc"sv, doc);
+        reply.set("script"sv, script);
+        if (result.is_error()) {
+            reply.set("error"sv, MUST(String::formatted("{}", result.error())));
+        } else {
+            reply.set("contentType"sv, result.value().content_type.to_utf8());
+            reply.set("text"sv, result.value().text.to_utf8());
+        }
+        self->async_send_message("source"sv, move(reply));
+    });
+}
+
+static StringView pause_reason_name(DebuggerPauseReason reason)
+{
+    switch (reason) {
+    case DebuggerPauseReason::Breakpoint:
+        return "breakpoint"sv;
+    case DebuggerPauseReason::BreakpointConditionThrown:
+        return "breakpointConditionThrown"sv;
+    case DebuggerPauseReason::DebuggerStatement:
+        return "debuggerStatement"sv;
+    case DebuggerPauseReason::Entry:
+        return "entry"sv;
+    case DebuggerPauseReason::Exception:
+        return "exception"sv;
+    case DebuggerPauseReason::ResumeLimit:
+        return "step"sv;
+    }
+    VERIFY_NOT_REACHED();
+}
+
+static StringView environment_type_name(DebuggerEnvironmentType type)
+{
+    switch (type) {
+    case DebuggerEnvironmentType::Block:
+        return "block"sv;
+    case DebuggerEnvironmentType::Function:
+        return "function"sv;
+    case DebuggerEnvironmentType::Object:
+        return "object"sv;
+    }
+    return "block"sv;
+}
+
+static Optional<DebuggerBreakpointLocation> breakpoint_location_of(JsonObject const& request)
+{
+    auto line = request.get_integer<u32>("line"sv);
+    if (!line.has_value())
+        return {};
+    DebuggerBreakpointLocation location;
+    location.source_id = source_id_of(request);
+    location.filename = Utf16String::from_utf8(request.get_string("url"sv).value_or({}));
+    location.line = *line;
+    if (auto column = request.get_integer<u32>("column"sv); column.has_value())
+        location.column = *column;
+    return location;
+}
+
+// The debugger: attached while the Sources panel has been open (and until DevTools close), with breakpoints, pausing,
+// stepping, the paused frames' scopes, and evaluation in a paused frame.
+void DevToolsUI::debugger_request(JsonValue const& data)
+{
+    if (!m_tab_id.has_value() || !data.is_object())
+        return;
+    auto const& request = data.as_object();
+    auto action = request.get_string("action"sv).value_or({});
+    auto description = tab_description(*m_tab_id);
+    auto reply_done = [weak_this = make_weak_ptr<DevToolsUI>(), action](ErrorOr<void> result) {
+        auto self = weak_this.strong_ref();
+        if (!self)
+            return;
+        JsonObject reply;
+        reply.set("action"sv, action);
+        if (result.is_error())
+            reply.set("error"sv, MUST(String::formatted("{}", result.error())));
+        self->async_send_message("debuggerDone"sv, move(reply));
+    };
+
+    if (action == "attach"sv) {
+        if (exchange(m_debugger_attached, true))
+            return;
+        delegate().attach_debugger(
+            description,
+            [weak_this = make_weak_ptr<DevToolsUI>()](DebuggerPause pause) {
+                auto self = weak_this.strong_ref();
+                if (!self)
+                    return;
+                JsonObject message;
+                message.set("reason"sv, pause_reason_name(pause.reason));
+                if (pause.reason_message.has_value())
+                    message.set("message"sv, pause.reason_message->to_utf8());
+                if (pause.exception.has_value())
+                    message.set("exception"sv, serialize_value(*pause.exception));
+                JsonArray frames;
+                for (auto const& frame : pause.frames) {
+                    JsonObject object;
+                    object.set("id"sv, frame.id);
+                    object.set("name"sv, frame.display_name.to_utf8());
+                    object.set("source"sv, serialize_source(frame.location.source));
+                    object.set("line"sv, frame.location.line);
+                    object.set("column"sv, frame.location.column);
+                    frames.must_append(move(object));
+                }
+                message.set("frames"sv, move(frames));
+                self->async_send_message("paused"sv, move(message));
+            },
+            [weak_this = make_weak_ptr<DevToolsUI>()] {
+                if (auto self = weak_this.strong_ref())
+                    self->async_send_message("resumed"sv, JsonValue {});
+            });
+    } else if (action == "configure"sv) {
+        DebuggerConfiguration configuration;
+        configuration.pause_on_exceptions = request.get_bool("pauseOnExceptions"sv).value_or(false);
+        configuration.ignore_caught_exceptions = !request.get_bool("pauseOnCaught"sv).value_or(false);
+        configuration.skip_breakpoints = request.get_bool("skipBreakpoints"sv).value_or(false);
+        delegate().configure_debugger(description, configuration);
+    } else if (action == "pause"sv) {
+        delegate().interrupt_debugger(description);
+    } else if (action == "resume"sv || action == "stepOver"sv || action == "stepInto"sv || action == "stepOut"sv) {
+        auto mode = action == "stepOver"sv ? DebuggerResumeMode::StepOver
+            : action == "stepInto"sv       ? DebuggerResumeMode::StepInto
+            : action == "stepOut"sv        ? DebuggerResumeMode::StepOut
+                                           : DebuggerResumeMode::Continue;
+        delegate().resume_debugger(description, mode);
+    } else if (action == "setBreakpoint"sv) {
+        auto location = breakpoint_location_of(request);
+        if (!location.has_value())
+            return;
+        DebuggerBreakpointOptions options;
+        if (auto condition = request.get_string("condition"sv); condition.has_value() && !condition->is_empty())
+            options.condition = Utf16String::from_utf8(*condition);
+        if (auto log = request.get_string("log"sv); log.has_value() && !log->is_empty())
+            options.log_value = Utf16String::from_utf8(*log);
+        delegate().set_debugger_breakpoint(description, location.release_value(), move(options), move(reply_done));
+    } else if (action == "removeBreakpoint"sv) {
+        auto location = breakpoint_location_of(request);
+        if (location.has_value())
+            delegate().remove_debugger_breakpoint(description, location.release_value(), move(reply_done));
+    } else if (action == "scopes"sv) {
+        auto frame_id = request.get_integer<u64>("frame"sv);
+        if (!frame_id.has_value())
+            return;
+        delegate().retrieve_debugger_environments(description, *frame_id, [weak_this = make_weak_ptr<DevToolsUI>(), frame = *frame_id](auto result) {
+            auto self = weak_this.strong_ref();
+            if (!self)
+                return;
+            JsonObject reply;
+            reply.set("frame"sv, frame);
+            JsonArray environments;
+            if (!result.is_error()) {
+                for (auto const& environment : result.value()) {
+                    JsonObject object;
+                    object.set("type"sv, environment_type_name(environment.type));
+                    if (environment.function_name.has_value())
+                        object.set("function"sv, environment.function_name->to_utf8());
+                    if (environment.object.has_value())
+                        object.set("object"sv, serialize_value(*environment.object));
+                    JsonArray bindings;
+                    for (auto const& binding : environment.bindings) {
+                        JsonObject entry;
+                        entry.set("name"sv, binding.name.to_utf8());
+                        entry.set("value"sv, serialize_value(binding.value));
+                        bindings.must_append(move(entry));
+                    }
+                    object.set("bindings"sv, move(bindings));
+                    environments.must_append(move(object));
+                }
+            }
+            reply.set("environments"sv, move(environments));
+            self->async_send_message("scopes"sv, move(reply));
+        });
+    } else if (action == "evaluate"sv) {
+        auto frame_id = request.get_integer<u64>("frame"sv);
+        if (!frame_id.has_value())
+            return;
+        delegate().evaluate_javascript_in_debugger_frame(description, *frame_id, request.get_string("code"sv).value_or({}), [weak_this = make_weak_ptr<DevToolsUI>()](auto result) {
+            auto self = weak_this.strong_ref();
+            if (!self)
+                return;
+            JsonObject reply;
+            if (result.is_error()) {
+                reply.set("error"sv, result.error());
+            } else {
+                reply.set("value"sv, serialize_value(result.value().value));
+                reply.set("threw"sv, result.value().is_throw);
+            }
+            self->async_send_message("frameEvaluated"sv, move(reply));
+        });
+    }
 }
 
 }

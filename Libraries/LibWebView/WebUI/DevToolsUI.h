@@ -51,6 +51,12 @@ private:
     void complete(JsonValue const&);
     void load_properties(JsonValue const&);
 
+    // Sources and the debugger.
+    void load_sources();
+    void load_source(JsonValue const&);
+    void debugger_request(JsonValue const&);
+    bool m_debugger_attached { false };
+
     // Storage: the page's cookies, local and session storage, and IndexedDB.
     void load_storage(JsonValue const&);
     void edit_storage(JsonValue const&);
