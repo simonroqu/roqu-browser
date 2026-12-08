@@ -248,6 +248,57 @@
                 margin-top: 0;
             }
 
+            #node-actions {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 6px;
+                margin-bottom: 8px;
+            }
+
+            #attribute-form,
+            #html-editor {
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+                margin-bottom: 8px;
+            }
+
+            #attribute-form[hidden],
+            #html-editor[hidden] {
+                display: none;
+            }
+
+            #attribute-input,
+            #html-input {
+                width: 100%;
+            }
+
+            #html-input,
+            #html-input * {
+                font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+                font-size: 12px;
+                font-variant-ligatures: none;
+            }
+
+            .editor-buttons {
+                display: flex;
+                justify-content: flex-end;
+                gap: 6px;
+            }
+
+            #edit-status {
+                color: var(--error);
+            }
+
+            /* Editing a name, a value or a text in place, in the tree. */
+            .dom-row input.inline-edit {
+                height: 20px;
+                padding: 0 4px;
+                border-radius: 4px;
+                font: inherit;
+                min-width: 120px;
+            }
+
             /* The box model: margin, border, padding around the content, as other browsers draw it. */
             .box {
                 position: relative;
@@ -582,6 +633,30 @@
             <div id="node-sidebar">
                 <p id="no-node" class="description">Select an element to see its box and styles.</p>
                 <section id="node-details" hidden>
+                    <div id="node-actions">
+                        <button id="edit-html" class="secondary-button" title="Edit the element's HTML (F2)">Edit as HTML</button>
+                        <button id="add-attribute" class="secondary-button">Add attribute</button>
+                        <button id="duplicate-node" class="secondary-button">Duplicate</button>
+                        <button id="delete-node" class="secondary-button" title="Delete the element (Delete)">Delete</button>
+                    </div>
+                    <form id="attribute-form" hidden>
+                        <input
+                            id="attribute-input"
+                            type="text"
+                            spellcheck="false"
+                            autocomplete="off"
+                            placeholder='name="value"'
+                            aria-label="Attributes to add, as in HTML"
+                        />
+                    </form>
+                    <form id="html-editor" hidden>
+                        <textarea id="html-input" rows="10" spellcheck="false" aria-label="The element's HTML"></textarea>
+                        <div class="editor-buttons">
+                            <button id="html-cancel" type="button" class="secondary-button">Cancel</button>
+                            <button type="submit" class="primary-button">Apply</button>
+                        </div>
+                    </form>
+                    <p id="edit-status" class="description" role="status" hidden></p>
                     <h4>Box</h4>
                     <div id="box-model"></div>
                     <h4>Styles</h4>

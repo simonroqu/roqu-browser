@@ -15,6 +15,10 @@ const nodes = new Map(); // id → { node, parent }
 const expanded = new Set();
 let selectedId = null;
 let pendingSelection = null;
+// Where to select after new HTML replaced an element: the parent and the index the element had among its children.
+let pendingPosition = null;
+// A tree from before an edit doesn't have its node yet; the selection waits for a couple of trees at most.
+let pendingTrees = 0;
 let visible = false;
 let picking = false;
 let computed = {};
@@ -48,10 +52,22 @@ function setTree(newTree) {
     }
     if (selectedId !== null && !nodes.has(selectedId)) selectedId = null;
     render();
-    if (pendingSelection !== null) {
+    // NB: A tree from before the change doesn't have the node yet; the next one, after the page's change, will.
+    if (pendingPosition !== null) {
+        const parent = nodes.get(pendingPosition.parentId)?.node;
+        const child = parent ? shownChildren(parent)[pendingPosition.index] : null;
+        if (child && child.id !== pendingPosition.oldId) {
+            pendingPosition = null;
+            select(child.id, { reveal: true });
+        }
+    } else if (pendingSelection !== null && nodes.has(pendingSelection)) {
         const id = pendingSelection;
         pendingSelection = null;
         select(id, { reveal: true });
+    }
+    if (--pendingTrees <= 0) {
+        pendingSelection = null;
+        pendingPosition = null;
     }
 }
 
@@ -62,11 +78,18 @@ function span(className, text) {
     return element;
 }
 
+// The parts of an open tag carry what a double click edits: the tag's name, or an attribute (by its name).
 function openTag(node, row) {
-    row.append(span("tag", `<${node.name.toLowerCase()}`));
+    const tagName = span("tag", `<${node.name.toLowerCase()}`);
+    tagName.dataset.edit = "tag";
+    row.append(tagName);
     for (const [name, value] of Object.entries(node.attributes ?? {})) {
-        row.append(" ", span("attribute-name", name));
-        if (value !== "") row.append("=", span("attribute-value", `"${truncate(value, MAX_ATTRIBUTE_LENGTH)}"`));
+        const attribute = document.createElement("span");
+        attribute.dataset.edit = "attribute";
+        attribute.dataset.name = name;
+        attribute.append(span("attribute-name", name));
+        if (value !== "") attribute.append("=", span("attribute-value", `"${truncate(value, MAX_ATTRIBUTE_LENGTH)}"`));
+        row.append(" ", attribute);
     }
     row.append(span("tag", ">"));
 }
@@ -116,9 +139,12 @@ function makeRow(node, depth, { closing = false } = {}) {
             else if (expandable && !expanded.has(node.id)) row.append(span("dom-meta", "…"), closeTag(node));
             else if (!expandable) row.append(closeTag(node));
             break;
-        case "text":
-            row.append(span("dom-text", `"${truncate(node.text.trim(), MAX_TEXT_LENGTH)}"`));
+        case "text": {
+            const text = span("dom-text", `"${truncate(node.text.trim(), MAX_TEXT_LENGTH)}"`);
+            text.dataset.edit = "text";
+            row.append(text);
             break;
+        }
         case "comment":
             row.append(span("dom-comment", `<!--${truncate(node.data ?? "", MAX_TEXT_LENGTH)}-->`));
             break;
@@ -211,7 +237,13 @@ treeView.addEventListener("click", event => {
 
 treeView.addEventListener("dblclick", event => {
     const row = event.target.closest(".dom-row");
-    if (row && row.querySelector(".twisty").textContent) toggle(Number(row.dataset.id));
+    if (!row) return;
+    const part = event.target.closest("[data-edit]");
+    if (part && !row.dataset.closing) {
+        editInPlace(Number(row.dataset.id), part);
+        return;
+    }
+    if (row.querySelector(".twisty").textContent) toggle(Number(row.dataset.id));
 });
 
 let highlightedId = null;
@@ -229,7 +261,17 @@ treeView.addEventListener("mouseleave", () => {
 
 // ↑ and ↓ move through the shown rows, → opens, ← closes or goes to the parent.
 treeView.addEventListener("keydown", event => {
-    if (selectedId === null) return;
+    if (selectedId === null || event.target !== treeView) return;
+    if (event.key === "Delete" || event.key === "Backspace") {
+        event.preventDefault();
+        edit("remove", selectedId);
+        return;
+    }
+    if (event.key === "F2") {
+        event.preventDefault();
+        openHtmlEditor();
+        return;
+    }
     const rows = [...treeView.querySelectorAll(".dom-row:not([data-closing])")];
     const position = rows.findIndex(row => Number(row.dataset.id) === selectedId);
     const expandable = rows[position]?.querySelector(".twisty").textContent !== "";
@@ -405,3 +447,165 @@ document.addEventListener("WebUIMessage", event => {
         }
     }
 });
+
+// Editing. The page answers each edit with the node it left, which is selected once the tree has come again.
+const editStatus = document.querySelector("#edit-status");
+const attributeForm = document.querySelector("#attribute-form");
+const attributeInput = document.querySelector("#attribute-input");
+const htmlEditor = document.querySelector("#html-editor");
+const htmlInput = document.querySelector("#html-input");
+
+function edit(action, id, fields = {}) {
+    editStatus.hidden = true;
+    ladybird.sendMessage("editNode", { action, id, ...fields });
+}
+
+// Attributes as typed in HTML (name="value" other='x' flag), read by the HTML parser as the page would read them.
+function parseAttributes(text) {
+    const element = new DOMParser().parseFromString(`<div ${text}></div>`, "text/html").body.firstElementChild;
+    return element ? [...element.attributes].map(({ name, value }) => ({ name, value })) : [];
+}
+
+function editInPlace(id, part) {
+    const entry = nodes.get(id);
+    if (!entry) return;
+    const { node } = entry;
+    const kind = part.dataset.edit;
+    let initial = "";
+    if (kind === "tag") initial = node.name.toLowerCase();
+    else if (kind === "text") initial = node.text;
+    else {
+        const value = node.attributes?.[part.dataset.name] ?? "";
+        initial = value === "" ? part.dataset.name : `${part.dataset.name}="${value.replaceAll('"', "&quot;")}"`;
+    }
+
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "inline-edit";
+    input.spellcheck = false;
+    input.value = initial;
+    input.size = Math.min(Math.max(initial.length + 2, 12), 80);
+    part.replaceWith(input);
+    input.focus();
+    input.select();
+
+    let done = false;
+    const finish = commit => {
+        if (done) return;
+        done = true;
+        const value = input.value;
+        if (!commit || value === initial) {
+            render();
+            treeView.focus();
+            return;
+        }
+        if (kind === "tag") edit("setTag", id, { value: value.trim() });
+        else if (kind === "text") edit("setText", id, { value });
+        // An emptied attribute is removed; one that became several is replaced by all of them.
+        else edit("replaceAttribute", id, { name: part.dataset.name, attributes: parseAttributes(value) });
+        treeView.focus();
+    };
+    input.addEventListener("keydown", event => {
+        event.stopPropagation();
+        if (event.key === "Enter") {
+            event.preventDefault();
+            finish(true);
+        } else if (event.key === "Escape") {
+            event.preventDefault();
+            finish(false);
+        }
+    });
+    input.addEventListener("blur", () => finish(true));
+    input.addEventListener("dblclick", event => event.stopPropagation());
+}
+
+function openHtmlEditor() {
+    if (selectedId === null || nodes.get(selectedId)?.node.type !== "element") return;
+    attributeForm.hidden = true;
+    htmlEditor.hidden = false;
+    htmlEditor.dataset.id = selectedId;
+    htmlInput.value = "";
+    htmlInput.placeholder = "Loading…";
+    edit("getOuterHtml", selectedId);
+}
+
+function closeEditors() {
+    htmlEditor.hidden = true;
+    attributeForm.hidden = true;
+}
+
+document.querySelector("#edit-html").addEventListener("click", openHtmlEditor);
+document.querySelector("#html-cancel").addEventListener("click", closeEditors);
+htmlEditor.addEventListener("submit", event => {
+    event.preventDefault();
+    const id = Number(htmlEditor.dataset.id);
+    const parent = nodes.get(id)?.parent;
+    pendingPosition = parent ? { parentId: parent.id, index: shownChildren(parent).findIndex(child => child.id === id), oldId: id } : null;
+    edit("setOuterHtml", id, { value: htmlInput.value });
+    closeEditors();
+});
+htmlInput.addEventListener("keydown", event => {
+    // Ctrl+Enter applies, as in other browsers; Escape leaves the HTML as it was.
+    if (event.key === "Enter" && event.ctrlKey) {
+        event.preventDefault();
+        htmlEditor.requestSubmit();
+    } else if (event.key === "Escape") {
+        event.preventDefault();
+        closeEditors();
+    }
+});
+
+document.querySelector("#add-attribute").addEventListener("click", () => {
+    htmlEditor.hidden = true;
+    attributeForm.hidden = false;
+    attributeInput.value = "";
+    attributeInput.focus();
+});
+attributeForm.addEventListener("submit", event => {
+    event.preventDefault();
+    const attributes = parseAttributes(attributeInput.value);
+    if (selectedId !== null && attributes.length) edit("addAttributes", selectedId, { attributes });
+    closeEditors();
+});
+attributeInput.addEventListener("keydown", event => {
+    if (event.key === "Escape") closeEditors();
+});
+
+document.querySelector("#duplicate-node").addEventListener("click", () => {
+    if (selectedId !== null) edit("clone", selectedId);
+});
+document.querySelector("#delete-node").addEventListener("click", () => {
+    if (selectedId !== null) edit("remove", selectedId);
+});
+
+document.addEventListener("WebUIMessage", event => {
+    const { name, data } = event.detail;
+    if (name === "outerHtml") {
+        if (Number(htmlEditor.dataset.id) !== data.id) return;
+        htmlInput.placeholder = "";
+        if (data.error) {
+            closeEditors();
+            showEditError(data.error);
+            return;
+        }
+        htmlInput.value = data.html;
+        htmlInput.focus();
+    } else if (name === "nodeEdited") {
+        if (data.error) {
+            showEditError(data.error);
+            return;
+        }
+        closeEditors();
+        // The node the edit left (for a removal, the one before it) is selected once the tree shows the change. New HTML
+        // leaves other nodes than the one it replaced, so those are found by where it was.
+        if (data.action !== "setOuterHtml") pendingSelection = data.id;
+        pendingTrees = 2;
+        refresh();
+    }
+});
+
+function showEditError(error) {
+    editStatus.textContent = `The page didn't take the change: ${error}`;
+    editStatus.hidden = false;
+}
+

@@ -10,6 +10,7 @@
 #include <AK/Utf8View.h>
 #include <LibDevTools/Actors/TabActor.h>
 #include <LibRequests/NetworkError.h>
+#include <LibWebCommon/WebView/Attribute.h>
 #include <LibWebCommon/WebView/ConsoleOutput.h>
 #include <LibWebCommon/WebView/DOMNodeProperties.h>
 #include <LibWebCommon/WebView/Debugger.h>
@@ -62,6 +63,9 @@ void DevToolsUI::register_interfaces()
     // NB: Only while the Elements panel shows: every change of the page's DOM comes over IPC while someone listens.
     register_interface("watchDom"sv, [this](auto const& data) {
         watch_dom(data);
+    });
+    register_interface("editNode"sv, [this](auto const& data) {
+        edit_node(data);
     });
     register_interface("loadResponseBody"sv, [this](auto const& data) {
         send_response_body(data);
@@ -563,6 +567,80 @@ void DevToolsUI::send_response_body(JsonValue const& data)
     else if (Utf8View { bytes }.validate())
         reply.set("text"sv, MUST(String::from_utf8(bytes)));
     async_send_message("responseBody"sv, move(reply));
+}
+
+static Vector<Attribute> attributes_of(JsonObject const& request)
+{
+    Vector<Attribute> attributes;
+    if (auto list = request.get_array("attributes"sv); list.has_value()) {
+        list->for_each([&](JsonValue const& entry) {
+            if (!entry.is_object())
+                return;
+            auto name = entry.as_object().get_string("name"sv);
+            auto value = entry.as_object().get_string("value"sv);
+            if (name.has_value() && !name->is_empty())
+                attributes.append({ Utf16FlyString::from_utf8(*name), Utf16String::from_utf8(value.value_or({})) });
+        });
+    }
+    return attributes;
+}
+
+void DevToolsUI::edit_node(JsonValue const& data)
+{
+    if (!m_tab_id.has_value() || !data.is_object())
+        return;
+    auto const& request = data.as_object();
+    auto action = request.get_string("action"sv);
+    auto node_id = request.get_integer<i64>("id"sv);
+    if (!action.has_value() || !node_id.has_value())
+        return;
+    auto description = tab_description(*m_tab_id);
+    Web::UniqueNodeID node { *node_id };
+
+    if (*action == "getOuterHtml"sv) {
+        delegate().get_dom_node_outer_html(description, node, [weak_this = make_weak_ptr<DevToolsUI>(), id = *node_id](ErrorOr<String> html) {
+            auto self = weak_this.strong_ref();
+            if (!self)
+                return;
+            JsonObject reply;
+            reply.set("id"sv, id);
+            if (html.is_error())
+                reply.set("error"sv, MUST(String::formatted("{}", html.error())));
+            else
+                reply.set("html"sv, html.release_value());
+            self->async_send_message("outerHtml"sv, move(reply));
+        });
+        return;
+    }
+
+    auto on_complete = [weak_this = make_weak_ptr<DevToolsUI>(), action = *action](ErrorOr<Web::UniqueNodeID> result) {
+        auto self = weak_this.strong_ref();
+        if (!self)
+            return;
+        JsonObject reply;
+        reply.set("action"sv, action);
+        if (result.is_error())
+            reply.set("error"sv, MUST(String::formatted("{}", result.error())));
+        else
+            reply.set("id"sv, result.value().value());
+        self->async_send_message("nodeEdited"sv, move(reply));
+    };
+
+    auto text = request.get_string("value"sv).value_or({});
+    if (*action == "setOuterHtml"sv)
+        delegate().set_dom_node_outer_html(description, node, text, move(on_complete));
+    else if (*action == "setText"sv)
+        delegate().set_dom_node_text(description, node, text, move(on_complete));
+    else if (*action == "setTag"sv && !text.is_empty())
+        delegate().set_dom_node_tag(description, node, Utf16FlyString::from_utf8(text), move(on_complete));
+    else if (*action == "replaceAttribute"sv)
+        delegate().replace_dom_node_attribute(description, node, Utf16FlyString::from_utf8(request.get_string("name"sv).value_or({})), attributes_of(request), move(on_complete));
+    else if (*action == "addAttributes"sv)
+        delegate().add_dom_node_attributes(description, node, attributes_of(request), move(on_complete));
+    else if (*action == "clone"sv)
+        delegate().clone_dom_node(description, node, move(on_complete));
+    else if (*action == "remove"sv)
+        delegate().remove_dom_node(description, node, move(on_complete));
 }
 
 }

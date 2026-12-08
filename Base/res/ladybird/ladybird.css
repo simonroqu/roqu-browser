@@ -251,7 +251,8 @@ input[type="search"],
 input[type="password"],
 input[type="text"],
 input[type="url"],
-select {
+select,
+textarea {
     color: var(--text);
     background-color: var(--control);
 
@@ -270,7 +271,8 @@ input[type="search"]:focus,
 input[type="password"]:focus,
 input[type="text"]:focus,
 input[type="url"]:focus,
-select:focus-visible {
+select:focus-visible,
+textarea:focus-visible {
     background-color: var(--page);
     outline: none;
     box-shadow:
@@ -293,11 +295,25 @@ input[type="search"]:where(:not(:disabled, :focus)):hover,
 input[type="password"]:where(:not(:disabled, :focus)):hover,
 input[type="text"]:where(:not(:disabled, :focus)):hover,
 input[type="url"]:where(:not(:disabled, :focus)):hover,
-select:where(:not(:disabled, :focus-visible)):hover {
+select:where(:not(:disabled, :focus-visible)):hover,
+textarea:where(:not(:disabled, :focus)):hover {
     background-color: var(--control-hover);
 }
 
-input::placeholder {
+/* A text area is a field of several lines: its height is its own, and its padding is the fields' all around. */
+textarea {
+    height: auto;
+    padding: 6px 10px;
+    line-height: inherit;
+    resize: vertical;
+}
+
+textarea:focus {
+    outline: none;
+}
+
+input::placeholder,
+textarea::placeholder {
     color: var(--muted);
 }
 
