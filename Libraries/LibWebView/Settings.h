@@ -77,6 +77,8 @@ struct Appearance {
     bool always_show_scrollbars { true };
 #endif
     ShowBookmarksBar show_bookmarks_bar { ShowBookmarksBar::Never };
+    // personal: A frame of the chrome's color with rounded corners around the page.
+    bool show_page_frame { true };
     ThemePreference interface_theme { ThemePreference::System };
     ThemePreference website_color_scheme { ThemePreference::System };
     ColorTheme color_theme { ColorTheme::Neutral };

@@ -1417,7 +1417,7 @@ QToolButton#LadybirdCloseWindowButton[pressedOutside="true"] {{
     background: transparent;
 }}
 )"
-                      // personal: On every platform, the frame around the page sets the sidebar apart without a line.
+#if defined(AK_OS_MACOS)
                       R"(
 QWidget#LadybirdVerticalTabBar {{
     border-right-color: transparent;
@@ -1428,6 +1428,7 @@ QWidget#LadybirdVerticalTabBar[verticalTabsPosition="right"] {{
 }}
 
 )"
+#endif
         ,
         background, hover, pressed, control_border, text, close_hover, close_text, sidebar_separator, sidebar_separator_hover,
         style_sheet_color(chrome_sidebar_background(palette)));
