@@ -26,6 +26,7 @@
 #include <LibWebView/RequestServerManager.h>
 #include <LibWebView/SavedLogins.h>
 #include <LibWebView/SearchEngine.h>
+#include <LibWebView/Spelling.h>
 #include <LibWebView/WebContentClient.h>
 #include <LibWebView/WebUI/SettingsUI.h>
 
@@ -139,6 +140,23 @@ void SettingsUI::register_interfaces()
     });
     register_interface("deleteSavedLogin"sv, [this](auto const& data) {
         delete_saved_login(data);
+    });
+    register_interface("loadSpelling"sv, [this](auto const&) {
+        send_spelling_state();
+    });
+    register_interface("setSpellChecking"sv, [this](auto const& data) {
+        if (data.is_bool())
+            Application::settings().set_spell_checking_enabled(data.as_bool());
+        send_spelling_state();
+    });
+    register_interface("setSpellingLanguages"sv, [this](auto const& data) {
+        set_spelling_languages(data);
+    });
+    register_interface("downloadDictionary"sv, [this](auto const& data) {
+        download_dictionary(data);
+    });
+    register_interface("removeDictionary"sv, [this](auto const& data) {
+        remove_dictionary(data);
     });
     register_interface("addSavedLogin"sv, [this](auto const& data) {
         add_saved_login(data);
@@ -1150,6 +1168,97 @@ void SettingsUI::delete_saved_login(JsonValue const& data)
     }
     Application::the().saved_logins_changed();
     load_saved_logins();
+}
+
+// personal: Settings → Spelling. Where the system checks spelling itself (macOS), only the switch applies.
+void SettingsUI::send_spelling_state()
+{
+    JsonObject state;
+    state.set("enabled"sv, Application::settings().spell_checking_enabled());
+    auto* checker = DictionarySpellChecker::the();
+    state.set("system"sv, checker == nullptr);
+    if (checker) {
+        auto languages = checker->languages_in_effect();
+        JsonArray checked;
+        for (auto const& language : languages)
+            checked.must_append(language);
+        state.set("languages"sv, move(checked));
+
+        auto installed_dictionaries = checker->installed_dictionaries();
+        JsonArray installed;
+        for (auto const& dictionary : installed_dictionaries) {
+            JsonObject entry;
+            entry.set("language"sv, dictionary.language);
+            entry.set("own"sv, dictionary.is_own);
+            installed.must_append(move(entry));
+        }
+        state.set("installed"sv, move(installed));
+
+        JsonArray downloadable;
+        JsonArray downloading;
+        for (auto language : DictionarySpellChecker::downloadable_languages()) {
+            if (checker->is_downloading(language))
+                downloading.must_append(language);
+            else if (!installed_dictionaries.first_matching([&](auto const& dictionary) { return dictionary.language == language; }).has_value())
+                downloadable.must_append(language);
+        }
+        state.set("downloadable"sv, move(downloadable));
+        state.set("downloading"sv, move(downloading));
+        state.set("folder"sv, MUST(String::from_byte_string(DictionarySpellChecker::own_dictionaries_directory())));
+    }
+    async_send_message("loadSpelling"sv, move(state));
+}
+
+void SettingsUI::set_spelling_languages(JsonValue const& data)
+{
+    auto* checker = DictionarySpellChecker::the();
+    if (!checker || !data.is_array())
+        return;
+    Vector<String> languages;
+    data.as_array().for_each([&](JsonValue const& language) {
+        if (language.is_string() && !languages.contains_slow(language.as_string()))
+            languages.append(language.as_string());
+    });
+    Application::settings().set_spelling_languages(move(languages));
+    checker->reload();
+    send_spelling_state();
+}
+
+void SettingsUI::download_dictionary(JsonValue const& data)
+{
+    auto* checker = DictionarySpellChecker::the();
+    if (!checker || !data.is_string())
+        return;
+    auto language = data.as_string();
+    checker->download(language, [weak_this = make_weak_ptr<SettingsUI>(), language](Optional<String> error) {
+        // A new dictionary is checked right away.
+        if (!error.has_value()) {
+            if (auto* checker = DictionarySpellChecker::the()) {
+                auto languages = checker->languages_in_effect();
+                if (!languages.contains_slow(language))
+                    languages.append(language);
+                Application::settings().set_spelling_languages(move(languages));
+                checker->reload();
+            }
+        }
+        auto self = weak_this.strong_ref();
+        if (!self)
+            return;
+        if (error.has_value())
+            self->async_send_message("spellingFailed"sv, *error);
+        self->send_spelling_state();
+    });
+    send_spelling_state();
+}
+
+void SettingsUI::remove_dictionary(JsonValue const& data)
+{
+    auto* checker = DictionarySpellChecker::the();
+    if (!checker || !data.is_string())
+        return;
+    if (auto result = checker->remove_own(data.as_string()); result.is_error())
+        async_send_message("spellingFailed"sv, MUST(String::formatted("Roqu Browser could not remove the dictionary: {}", result.error())));
+    send_spelling_state();
 }
 
 // Adding needs no unlock, as it shows nothing; so it never replaces a saved login, which would be an edit.

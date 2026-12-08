@@ -61,6 +61,7 @@ set(ABOUT_SETTINGS_RESOURCES
     privacy.js
     search.js
     services.js
+    spelling.js
     startup.js
     tabs.js
 )

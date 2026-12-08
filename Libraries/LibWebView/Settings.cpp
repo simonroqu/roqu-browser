@@ -30,6 +30,9 @@ static constexpr auto NEW_TAB_PAGE_URL_KEY = "newTabPageURL"sv;
 static constexpr auto RESTORE_PREVIOUS_SESSION_KEY = "restorePreviousSession"sv;
 
 static constexpr auto LANGUAGES_KEY = "languages"sv;
+static constexpr auto SPELLING_KEY = "spelling"sv;
+static constexpr auto SPELLING_ENABLED_KEY = "enabled"sv;
+static constexpr auto SPELLING_LANGUAGES_KEY = "languages"sv;
 static constexpr auto TRANSLATION_PREFERS_HIGHER_QUALITY_KEY = "translationPrefersHigherQuality"sv;
 
 static constexpr auto APPEARANCE_KEY = "appearance"sv;
@@ -488,6 +491,18 @@ void Settings::load_from_json(JsonValue const& json_value)
     if (auto languages = json.get(LANGUAGES_KEY); languages.has_value())
         m_languages = parse_json_languages(*languages);
 
+    if (auto spelling = json.get_object(SPELLING_KEY); spelling.has_value()) {
+        m_spell_checking_enabled = spelling->get_bool(SPELLING_ENABLED_KEY).value_or(true);
+        if (auto languages = spelling->get_array(SPELLING_LANGUAGES_KEY); languages.has_value()) {
+            Vector<String> spelling_languages;
+            languages->for_each([&](JsonValue const& language) {
+                if (language.is_string())
+                    spelling_languages.append(language.as_string());
+            });
+            m_spelling_languages = move(spelling_languages);
+        }
+    }
+
     m_translation_prefers_higher_quality = json.get_bool(TRANSLATION_PREFERS_HIGHER_QUALITY_KEY).value_or(false);
 
     if (auto appearance = json.get(APPEARANCE_KEY); appearance.has_value())
@@ -902,6 +917,16 @@ JsonValue Settings::serialize_json() const
     for (auto const& language : m_languages)
         languages.must_append(language);
     settings.set(LANGUAGES_KEY, move(languages));
+
+    JsonObject spelling;
+    spelling.set(SPELLING_ENABLED_KEY, m_spell_checking_enabled);
+    if (m_spelling_languages.has_value()) {
+        JsonArray spelling_languages;
+        for (auto const& language : *m_spelling_languages)
+            spelling_languages.must_append(language);
+        spelling.set(SPELLING_LANGUAGES_KEY, move(spelling_languages));
+    }
+    settings.set(SPELLING_KEY, move(spelling));
     settings.set(TRANSLATION_PREFERS_HIGHER_QUALITY_KEY, m_translation_prefers_higher_quality);
 
     JsonObject appearance;
@@ -1757,6 +1782,20 @@ void Settings::set_cookie_banners(bool enabled, bool accept_all)
         return;
     m_cookie_banners_enabled = enabled;
     m_cookie_banners_accept_all = accept_all;
+    persist_settings();
+}
+
+void Settings::set_spell_checking_enabled(bool enabled)
+{
+    if (m_spell_checking_enabled == enabled)
+        return;
+    m_spell_checking_enabled = enabled;
+    persist_settings();
+}
+
+void Settings::set_spelling_languages(Vector<String> languages)
+{
+    m_spelling_languages = move(languages);
     persist_settings();
 }
 

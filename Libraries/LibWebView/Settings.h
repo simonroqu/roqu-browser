@@ -270,6 +270,8 @@ struct WEBVIEW_API SettingsData {
     bool m_cookie_banners_enabled { true };
     bool m_cookie_banners_accept_all { false };
     bool m_ubo_scriptlets_enabled { true };
+    bool m_spell_checking_enabled { true };
+    Optional<Vector<String>> m_spelling_languages;
     HashTable<String> m_youtube_options;
 
     DNSSettings m_dns_settings { SystemDNS() };
@@ -413,6 +415,12 @@ public:
     bool cookie_banners_enabled() const { return m_cookie_banners_enabled; }
     bool cookie_banners_accept_all() const { return m_cookie_banners_accept_all; }
     void set_cookie_banners(bool enabled, bool accept_all);
+    // personal: spell checking (Settings → Spelling). Without picked languages, the website languages that have a
+    // dictionary are checked.
+    bool spell_checking_enabled() const { return m_spell_checking_enabled; }
+    void set_spell_checking_enabled(bool);
+    Optional<Vector<String>> const& spelling_languages() const { return m_spelling_languages; }
+    void set_spelling_languages(Vector<String>);
     // personal: uBlock Origin's scriptlets for `##+js(...)` filters, and its lists, which alone may use trusted ones.
     bool ubo_scriptlets_enabled() const { return m_ubo_scriptlets_enabled; }
     void set_ubo_scriptlets_enabled(bool);

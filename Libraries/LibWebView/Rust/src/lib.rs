@@ -29,3 +29,4 @@ mod saved_logins_macos;
 #[cfg(windows)]
 mod saved_logins_windows;
 pub mod security_key;
+pub mod spelling;

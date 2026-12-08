@@ -137,6 +137,10 @@ private:
     void update_saved_login(JsonValue const&);
     void delete_saved_login(JsonValue const&);
     void add_saved_login(JsonValue const&);
+    void send_spelling_state();
+    void set_spelling_languages(JsonValue const&);
+    void download_dictionary(JsonValue const&);
+    void remove_dictionary(JsonValue const&);
     void export_saved_logins();
     void write_saved_logins_export();
     void finish_unlocking_saved_logins(bool is_verified, Optional<JsonObject> const& request);

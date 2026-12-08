@@ -14,6 +14,7 @@
 #include <LibMain/Main.h>
 #include <LibThreading/Thread.h>
 #include <LibWebView/BrowserProcess.h>
+#include <LibWebView/Spelling.h>
 
 #if defined(AK_OS_MACOS) || defined(AK_OS_BSD_GENERIC)
 #    include <sys/event.h>
@@ -133,6 +134,10 @@ ErrorOr<int> ladybird_main(Main::Arguments arguments)
             application->set_translator(make<Hub::TranslatorInUI>());
         if (auto const* info = application->ui_info(); info && info->has_spell_checker)
             application->set_spell_checker(make<Hub::SpellCheckerInUI>(info->spell_checker_learns_for_every_tag, info->spell_checker_can_suggest));
+        // personal: where the UI has no spell checker of the system's (Linux, Windows), Roqu's own, with Hunspell's
+        // dictionaries.
+        else
+            application->set_spell_checker(make<WebView::DictionarySpellChecker>());
         Core::GeolocationProvider::set_provider_functions(
             []() -> ErrorOr<NonnullOwnPtr<Core::GeolocationProvider>> { return make<Hub::GeolocationProviderInUI>(); },
             [] { return Hub::Application::the().ui_has_location_source(); });

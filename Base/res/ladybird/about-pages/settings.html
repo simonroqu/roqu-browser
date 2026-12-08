@@ -550,6 +550,11 @@
                 margin-bottom: 20px;
             }
 
+            .spelling-download {
+                display: flex;
+                gap: 6px;
+            }
+
             .saved-login-buttons {
                 display: flex;
                 flex-wrap: wrap;
@@ -990,6 +995,7 @@
                     Appearance
                 </button>
                 <button id="tab-button-search" class="tab-button" data-tab="search" role="tab">Search</button>
+                <button id="tab-button-spelling" class="tab-button" data-tab="spelling" role="tab">Spelling</button>
                 <button id="tab-button-browsing" class="tab-button" data-tab="browsing" role="tab">
                     Startup and browsing
                 </button>
@@ -1223,6 +1229,58 @@
                                 switch
                                 aria-describedby="search-suggestions-description"
                             />
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="tab-panel" id="tab-spelling" data-title="Spelling">
+                <h3 class="card-title">Spell checking</h3>
+                <div class="card">
+                    <div class="card-body">
+                        <div class="card-group inline-container control-row">
+                            <label for="spelling-toggle">
+                                Check spelling as you type
+                                <p id="spelling-description" class="description">
+                                    Misspelled words in text fields get a red wavy line. Right-click one for corrections,
+                                    or to ignore or learn it.
+                                </p>
+                            </label>
+                            <input id="spelling-toggle" type="checkbox" switch />
+                        </div>
+                    </div>
+                </div>
+
+                <div id="spelling-languages-section">
+                    <h3 class="card-title">Languages</h3>
+                    <div class="card">
+                        <div class="card-body">
+                            <div class="card-group list-section">
+                                <p class="description">
+                                    A word is correct if it is in any checked language, so you can write in several at
+                                    once.
+                                </p>
+                                <div id="spelling-dictionaries" class="boxed-list"></div>
+                            </div>
+                            <div class="card-group inline-container control-row">
+                                <label for="spelling-download-select">
+                                    Add a language
+                                    <p class="description">
+                                        Downloads its dictionary, the same one LibreOffice and Firefox use.
+                                    </p>
+                                </label>
+                                <span class="spelling-download">
+                                    <select id="spelling-download-select"></select>
+                                    <button id="spelling-download" class="secondary-button">Download</button>
+                                </span>
+                            </div>
+                            <div class="card-group">
+                                <p class="description">
+                                    Your own Hunspell dictionaries (a <code>.aff</code> and a <code>.dic</code> file of
+                                    the same name) count too: put them in
+                                    <code id="spelling-folder"></code>, then open this page again.
+                                </p>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -1979,6 +2037,7 @@
         <script src="resource://ladybird/about-pages/settings/content.js" type="module"></script>
         <script src="resource://ladybird/about-pages/settings/feedback.js" type="module"></script>
         <script src="resource://ladybird/about-pages/settings/languages.js" type="module"></script>
+        <script src="resource://ladybird/about-pages/settings/spelling.js" type="module"></script>
         <script src="resource://ladybird/about-pages/settings/network.js" type="module"></script>
         <script src="resource://ladybird/about-pages/settings/permissions.js" type="module"></script>
         <script src="resource://ladybird/about-pages/settings/privacy.js" type="module"></script>

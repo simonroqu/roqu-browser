@@ -6240,7 +6240,8 @@ SpellChecker::DocumentTag ViewImplementation::spell_document_tag()
 void ViewImplementation::did_request_spell_check(Badge<WebContentPage>, WebContentPage& requesting_page, u64 request_id, Utf16String text)
 {
     auto* spell_checker = Application::the().spell_checker();
-    if (!spell_checker) {
+    // personal: Settings → Spelling can turn checking off; the page then gets no misspellings, so its marks go.
+    if (!spell_checker || !Application::settings().spell_checking_enabled()) {
         requesting_page.async_did_check_spelling(request_id, {});
         return;
     }
