@@ -300,6 +300,29 @@ textarea:where(:not(:disabled, :focus)):hover {
     background-color: var(--control-hover);
 }
 
+/* A quiet button inside a row or list, such as Remove. */
+button.link-button {
+    height: auto;
+    margin: 0;
+    padding: 2px 4px;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text);
+    cursor: pointer;
+}
+
+button.link-button:not(:disabled):hover {
+    background-color: var(--control);
+}
+
+button.link-button:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
 /* A text area is a field of several lines: its height is its own, and its padding is the fields' all around. */
 textarea {
     height: auto;

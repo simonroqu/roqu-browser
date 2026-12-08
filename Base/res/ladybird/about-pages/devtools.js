@@ -89,18 +89,19 @@ function valueSpan(grip, depth = 0) {
         wrapper.append(span);
         span.addEventListener("click", event => {
             event.stopPropagation();
-            toggleObject(wrapper, grip.objectId);
+            toggleObject(wrapper, grip.objectId, grip.pause);
         });
         return wrapper;
     }
     return span;
 }
 
-// A property's value as the browser sends it ({type, value, class, objectId, grip}), as a grip to show.
-function gripOfValue(value) {
+// A property's value as the browser sends it ({type, value, class, objectId, grip}), as a grip to show. An object of the
+// paused debugger (pause) is asked for in its scope.
+function gripOfValue(value, pause = false) {
     switch (value?.type) {
         case "object":
-            return { type: "object", class: value.class, objectId: value.objectId, ...(value.grip ?? {}) };
+            return { type: "object", class: value.class, objectId: value.objectId, pause, ...(value.grip ?? {}) };
         case "string":
         case "number":
         case "boolean":
@@ -116,7 +117,7 @@ function gripOfValue(value) {
 
 const pendingProperties = new Map(); // object ID → the element waiting for its properties
 
-function toggleObject(wrapper, objectId) {
+function toggleObject(wrapper, objectId, pause = false) {
     const open = wrapper.classList.toggle("open");
     let list = wrapper.querySelector(":scope > .properties");
     if (!open) {
@@ -131,13 +132,14 @@ function toggleObject(wrapper, objectId) {
     list.className = "properties";
     list.textContent = "…";
     wrapper.append(list);
-    pendingProperties.set(objectId, list);
-    ladybird.sendMessage("properties", objectId);
+    pendingProperties.set(objectId, { list, pause });
+    ladybird.sendMessage("properties", pause ? { objectId, pause: true } : objectId);
 }
 
 function showProperties(data) {
-    const list = pendingProperties.get(data.objectId);
-    if (!list) return;
+    const pending = pendingProperties.get(data.objectId);
+    if (!pending) return;
+    const { list, pause } = pending;
     pendingProperties.delete(data.objectId);
     list.replaceChildren();
     if (data.error) {
@@ -153,10 +155,10 @@ function showProperties(data) {
         list.append(row);
     };
     for (const property of data.properties) {
-        if (property.value) line(property.name, valueSpan(gripOfValue(property.value), 1));
+        if (property.value) line(property.name, valueSpan(gripOfValue(property.value, pause), 1));
         else line(property.name, Object.assign(document.createElement("span"), { className: "value-null", textContent: "(getter)" }));
     }
-    if (data.prototype && data.prototype.type === "object") line("[[Prototype]]", valueSpan(gripOfValue(data.prototype), 2), true);
+    if (data.prototype && data.prototype.type === "object") line("[[Prototype]]", valueSpan(gripOfValue(data.prototype, pause), 2), true);
 }
 
 function frameText(frame) {
@@ -479,3 +481,6 @@ document.addEventListener("devtools-show-panel", event => showPanel(event.detail
 document.addEventListener("WebUILoaded", () => {
     ladybird.sendMessage("attach", tabId);
 });
+
+// For the other panels, which show values the same way (the debugger's scopes).
+export { valueSpan, gripOfValue };

@@ -594,6 +594,287 @@
                 word-break: break-word;
             }
 
+            /* Sources: the scripts, the chosen one's code, and the debugger beside it. */
+            #source-list-pane {
+                width: 220px;
+                flex: none;
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+                padding: 8px;
+                border-right: 1px solid var(--separator);
+            }
+
+            #source-filter {
+                width: 100%;
+            }
+
+            #source-list {
+                flex: 1;
+                overflow: auto;
+            }
+
+            .source-group {
+                margin: 6px 0 2px;
+                color: var(--muted);
+                font-size: 11px;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            .source-item {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                width: 100%;
+                padding: 3px 6px;
+                border: none;
+                border-radius: 5px;
+                background: none;
+                color: var(--text);
+                font: inherit;
+                font-size: 12px;
+                text-align: left;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                cursor: pointer;
+            }
+
+            .source-item:hover {
+                background: var(--hover-faint);
+            }
+
+            .source-item.selected {
+                background: color-mix(in srgb, var(--link) 16%, transparent);
+            }
+
+            .file-icon {
+                width: 8px;
+                height: 8px;
+                border-radius: 2px;
+                flex: none;
+                background: var(--warning-icon);
+            }
+
+            .file-icon.inline {
+                background: var(--brand);
+            }
+
+            #source-view-pane {
+                flex: 1;
+                display: flex;
+                flex-direction: column;
+                min-width: 0;
+            }
+
+            #source-title {
+                padding: 6px 10px;
+                border-bottom: 1px solid var(--separator);
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            #source-view {
+                flex: 1;
+                overflow: auto;
+                position: relative;
+                outline: none;
+            }
+
+            #source-lines {
+                position: relative;
+            }
+
+            #source-view,
+            #source-view * {
+                font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+                font-size: 12px;
+                font-variant-ligatures: none;
+            }
+
+            .code-line {
+                position: absolute;
+                left: 0;
+                right: 0;
+                display: flex;
+                height: 18px;
+                line-height: 18px;
+                white-space: pre;
+            }
+
+            .code-line .gutter {
+                position: sticky;
+                left: 0;
+                flex: none;
+                width: 56px;
+                padding-right: 10px;
+                text-align: right;
+                color: var(--muted);
+                background: var(--surface);
+                border-right: 1px solid var(--separator-soft);
+                cursor: pointer;
+                user-select: none;
+            }
+
+            .code-line .gutter:hover {
+                color: var(--text);
+            }
+
+            .code-line.breakpoint .gutter {
+                color: #fff;
+                background: var(--link);
+                clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 0 100%);
+            }
+
+            .code-line.breakpoint.conditional .gutter {
+                background: var(--warning-icon);
+            }
+
+            .code-line .code {
+                padding-left: 10px;
+            }
+
+            .code-line.current {
+                background: color-mix(in srgb, var(--warning-icon) 22%, transparent);
+            }
+
+            .code-line.current .code {
+                box-shadow: inset 3px 0 var(--warning-icon);
+            }
+
+            /* Syntax colors. */
+            .tok-keyword {
+                color: var(--brand);
+            }
+
+            .tok-string {
+                color: var(--success);
+            }
+
+            .tok-number {
+                color: var(--link);
+            }
+
+            .tok-comment {
+                color: var(--muted);
+                font-style: italic;
+            }
+
+            .tok-property {
+                color: var(--warning);
+            }
+
+            #debugger-pane {
+                width: 280px;
+                flex: none;
+                overflow: auto;
+                padding: 8px 12px;
+                border-left: 1px solid var(--separator);
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+            }
+
+            #debugger-pane h4 {
+                margin: 10px 0 2px;
+                font-size: 12px;
+                font-weight: 600;
+                color: var(--muted);
+                text-transform: uppercase;
+                letter-spacing: 0.04em;
+            }
+
+            #debugger-controls {
+                display: flex;
+                gap: 4px;
+                margin-bottom: 4px;
+            }
+
+            .debug-button {
+                width: 32px;
+                height: 28px;
+                border: none;
+                border-radius: 7px;
+                background: var(--control);
+                color: var(--text);
+                font-size: 15px;
+                cursor: pointer;
+            }
+
+            .debug-button:hover:not(:disabled) {
+                background: var(--control-hover);
+            }
+
+            .debug-button:disabled {
+                color: var(--muted);
+                cursor: default;
+                opacity: 0.6;
+            }
+
+            #debug-resume.paused {
+                background: var(--link);
+                color: #fff;
+            }
+
+            #paused-banner {
+                padding: 6px 8px;
+                border-radius: 6px;
+                background: color-mix(in srgb, var(--warning-icon) 18%, transparent);
+                color: var(--warning);
+                font-weight: 600;
+            }
+
+            .frame,
+            .breakpoint-item {
+                display: flex;
+                justify-content: space-between;
+                gap: 8px;
+                padding: 3px 6px;
+                border-radius: 5px;
+                cursor: pointer;
+                font-size: 12px;
+            }
+
+            .frame:hover,
+            .breakpoint-item:hover {
+                background: var(--hover-faint);
+            }
+
+            .frame.selected {
+                background: color-mix(in srgb, var(--link) 16%, transparent);
+            }
+
+            .frame .where,
+            .breakpoint-item .where {
+                color: var(--muted);
+                white-space: nowrap;
+            }
+
+            .scope-group {
+                margin-top: 4px;
+            }
+
+            .scope-group summary {
+                cursor: pointer;
+                color: var(--muted);
+                font-size: 12px;
+            }
+
+            #scopes .binding,
+            #scopes .binding * {
+                font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+                font-size: 12px;
+            }
+
+            #scopes .binding {
+                padding-left: 12px;
+                white-space: pre-wrap;
+                word-break: break-word;
+            }
+
             /* Storage: the kinds on the left, the selected kind's entries beside them. */
             #storage-kinds {
                 display: flex;
@@ -945,6 +1226,7 @@
                     ><span id="badge-warnings" class="badge warn" hidden></span
                 ></label>
                 <label><input type="radio" name="panel" value="elements" />Elements</label>
+                <label><input type="radio" name="panel" value="sources" />Sources</label>
                 <label><input type="radio" name="panel" value="network" />Network</label>
                 <label><input type="radio" name="panel" value="storage" />Storage</label>
             </div>
@@ -1102,7 +1384,36 @@
                 <p id="storage-note" class="description"></p>
             </div>
         </div>
+        <div id="sources-panel" class="panel" hidden>
+            <div id="source-list-pane">
+                <input id="source-filter" type="search" placeholder="Filter scripts" spellcheck="false" />
+                <div id="source-list" role="listbox" aria-label="Scripts of the page"></div>
+            </div>
+            <div id="source-view-pane">
+                <div id="source-title" class="description">Choose a script to see its code.</div>
+                <div id="source-view" tabindex="0" aria-label="The script's code"><div id="source-lines"></div></div>
+            </div>
+            <div id="debugger-pane">
+                <div id="debugger-controls">
+                    <button id="debug-resume" class="debug-button" title="Pause (F8)" aria-label="Pause">⏸</button>
+                    <button id="debug-over" class="debug-button" title="Step over (F10)" aria-label="Step over" disabled>↷</button>
+                    <button id="debug-into" class="debug-button" title="Step into (F11)" aria-label="Step into" disabled>↓</button>
+                    <button id="debug-out" class="debug-button" title="Step out (Shift+F11)" aria-label="Step out" disabled>↑</button>
+                </div>
+                <div id="paused-banner" hidden></div>
+                <label class="check"><input id="pause-exceptions" type="checkbox" />Pause on exceptions</label>
+                <label class="check"><input id="pause-caught" type="checkbox" />Also caught ones</label>
+                <label class="check"><input id="skip-breakpoints" type="checkbox" />Skip breakpoints</label>
+                <h4>Breakpoints</h4>
+                <div id="breakpoint-list"><p class="description">Click a line number to add one.</p></div>
+                <h4>Call stack</h4>
+                <div id="call-stack"><p class="description">Not paused.</p></div>
+                <h4>Scope</h4>
+                <div id="scopes"><p class="description">Not paused.</p></div>
+            </div>
+        </div>
         <script src="resource://ladybird/about-pages/devtools.js" type="module"></script>
+        <script src="resource://ladybird/about-pages/devtools-sources.js" type="module"></script>
         <script src="resource://ladybird/about-pages/devtools-storage.js" type="module"></script>
         <script src="resource://ladybird/about-pages/devtools-network.js" type="module"></script>
         <script src="resource://ladybird/about-pages/devtools-elements.js" type="module"></script>
