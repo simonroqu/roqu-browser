@@ -44,6 +44,9 @@ private:
     void listen_for_network();
     void send_response_body(JsonValue const&);
 
+    // Editing in Elements: the page answers each edit with the node it left (a new one for new HTML or a clone).
+    void edit_node(JsonValue const&);
+
     Optional<u64> m_tab_id;
     bool m_node_picker_active { false };
     // NB: A page can change its DOM many times a second; the panel hears of it at most this often.
