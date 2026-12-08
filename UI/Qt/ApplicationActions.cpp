@@ -323,11 +323,11 @@ void Application::for_each_application_shortcut(Function<void(QAction*, QList<QK
 #else
     visit(m_view_source_action, { QKeySequence(Qt::CTRL | Qt::Key_U) });
 #endif
-    visit(m_toggle_devtools_action, {
-                                        QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_I),
-                                        QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_C),
-                                        QKeySequence(Qt::Key_F12),
-                                    });
+    visit(m_toggle_roqu_devtools_action, {
+                                             QKeySequence(Qt::Key_F12),
+                                             QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_I),
+                                             QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_J),
+                                         });
     visit(m_open_task_manager_action, { QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_M) });
     visit(m_quit_action, QKeySequence::keyBindings(QKeySequence::StandardKey::Quit));
 }
@@ -587,7 +587,15 @@ void Application::create_application_actions(PageOptions const& options)
 
     m_view_source_action = add_menu_action(*m_inspect_menu, "View Page Source"sv, on_active_view([](auto& view) { view.view_source(); }));
 
-    m_toggle_devtools_action = add_menu_action(*m_inspect_menu, "Enable DevTools"sv, []() {
+    // personal: Roqu's own DevTools, docked below the tab, take the shortcuts that open DevTools in other browsers.
+    m_toggle_roqu_devtools_action = add_menu_action(*m_inspect_menu, "Toggle DevTools"sv, [this]() {
+        if (auto* tab = active_tab())
+            tab->toggle_devtools();
+    });
+
+    // personal: Roqu's own DevTools replace Firefox's (over the DevTools server), so the action that switches the server
+    //           on is in no menu. It stays for the code that updates it; the server is still there behind --devtools.
+    m_toggle_devtools_action = make_action("Enable Firefox DevTools"sv, []() {
         HubConnection::the().async_toggle_devtools_enabled();
     });
     update_devtools_action(options.devtools_enabled);
@@ -868,7 +876,7 @@ void Application::update_actions_for_active_view() const
 
 void Application::update_devtools_action(bool enabled)
 {
-    m_toggle_devtools_action->setText(enabled ? "Disable DevTools" : "Enable DevTools");
+    m_toggle_devtools_action->setText(enabled ? "Disable Firefox DevTools" : "Enable Firefox DevTools");
 }
 
 void Application::update_website_color_scheme_actions()

@@ -497,6 +497,7 @@ private:
 
     QAction* m_view_source_action { nullptr };
     QAction* m_toggle_devtools_action { nullptr };
+    QAction* m_toggle_roqu_devtools_action { nullptr };
     QAction* m_open_task_manager_action { nullptr };
 
     QAction* m_show_compositor_layers_action { nullptr };

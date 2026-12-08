@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <title>DevTools</title>
+        <link rel="icon" type="image/png" href="resource://icons/48x48/app-browser.png" />
+        <link rel="stylesheet" type="text/css" href="resource://ladybird/ladybird.css" />
+        <link rel="stylesheet" type="text/css" href="resource://ladybird/about-pages/webui.css" />
+        <style>
+            /* personal: Roqu's own DevTools, docked below a tab. */
+            html,
+            body {
+                height: 100%;
+            }
+
+            body {
+                display: flex;
+                flex-direction: column;
+                margin: 0;
+                padding: 0;
+                max-width: none;
+                background-color: var(--page);
+            }
+
+            /* NB: ladybird.css sets its font on every element, so the console's is set on every element in it. */
+            #messages,
+            #messages *,
+            .prompt,
+            .prompt * {
+                font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+                font-size: 12px;
+            }
+
+            .toolbar {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                padding: 6px 8px;
+                border-bottom: 1px solid var(--separator);
+            }
+
+            .toolbar .panel-name {
+                font-weight: 600;
+                margin-right: 6px;
+            }
+
+            .toolbar input[type="search"] {
+                width: 220px;
+            }
+
+            .toolbar .spacer {
+                flex: 1;
+            }
+
+            #messages {
+                flex: 1;
+                overflow-y: auto;
+            }
+
+            .message {
+                display: flex;
+                gap: 8px;
+                padding: 3px 10px;
+                border-bottom: 1px solid var(--separator-soft);
+                white-space: pre-wrap;
+                word-break: break-word;
+            }
+
+            .message .text {
+                flex: 1;
+            }
+
+            .message .source {
+                color: var(--muted);
+                white-space: nowrap;
+            }
+
+            .message.error {
+                color: var(--error);
+                background-color: color-mix(in srgb, var(--error) 8%, transparent);
+            }
+
+            .message.warn {
+                color: var(--warning);
+                background-color: color-mix(in srgb, var(--warning-icon) 10%, transparent);
+            }
+
+            .message.debug,
+            .message.result .prefix,
+            .message.input .prefix {
+                color: var(--muted);
+            }
+
+            .message .stack {
+                color: var(--muted);
+                padding-left: 16px;
+            }
+
+            .message.hidden {
+                display: none;
+            }
+
+            .value-string {
+                color: var(--success);
+            }
+
+            .value-number,
+            .value-boolean {
+                color: var(--brand);
+            }
+
+            .value-null {
+                color: var(--muted);
+            }
+
+            .prompt {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                padding: 6px 10px;
+                border-top: 1px solid var(--separator);
+            }
+
+            .prompt .prefix {
+                color: var(--link);
+            }
+
+            #input {
+                flex: 1;
+                font: inherit;
+            }
+
+            #empty {
+                color: var(--muted);
+                padding: 10px;
+            }
+        </style>
+    </head>
+    <body>
+        <div class="toolbar">
+            <span class="panel-name">Console</span>
+            <button id="clear" class="secondary-button" title="Clear the console">Clear</button>
+            <input id="filter" type="search" placeholder="Filter messages" spellcheck="false" />
+            <span class="spacer"></span>
+            <span id="status" class="description"></span>
+        </div>
+        <div id="messages" role="log" aria-live="polite">
+            <p id="empty">Messages of the page show here. Type JavaScript below to run it in the page.</p>
+        </div>
+        <div class="prompt">
+            <span class="prefix" aria-hidden="true">›</span>
+            <input
+                id="input"
+                type="text"
+                spellcheck="false"
+                autocomplete="off"
+                aria-label="JavaScript to run in the page"
+                placeholder="Run JavaScript in the page (Enter runs it, ↑ and ↓ go through what you ran)"
+            />
+        </div>
+        <script src="resource://ladybird/about-pages/devtools.js" type="module"></script>
+    </body>
+</html>

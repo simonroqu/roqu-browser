@@ -474,14 +474,14 @@ BrowserWindow::BrowserWindow(Vector<URL::URL> const& initial_urls, IsPopupWindow
         for (auto const& [_, panel] : m_extension_side_panels)
             panel->view().set_device_pixel_ratio(m_screen_observer->device_pixel_ratio());
         for_each_tab([this](auto& tab) {
-            tab.view().set_device_pixel_ratio(m_screen_observer->device_pixel_ratio());
+            tab.for_each_view([this](auto& view) { view.set_device_pixel_ratio(m_screen_observer->device_pixel_ratio()); });
         });
     };
     m_screen_observer->on_display_metadata_change = [this] {
         for (auto const& [_, panel] : m_extension_side_panels)
             panel->view().set_display_metadata(display_id(), refresh_rate(), high_dynamic_range_headroom());
         for_each_tab([this](auto& tab) {
-            tab.view().set_display_metadata(m_screen_observer->display_id(), m_screen_observer->refresh_rate(), m_screen_observer->high_dynamic_range_headroom());
+            tab.for_each_view([this](auto& view) { view.set_display_metadata(m_screen_observer->display_id(), m_screen_observer->refresh_rate(), m_screen_observer->high_dynamic_range_headroom()); });
         });
     };
 
@@ -1291,10 +1291,10 @@ void BrowserWindow::adopt_tab(Tab& tab, int index, Web::HTML::ActivateTab activa
         }
     }
 
-    if (tab.is_loaded()) {
-        tab.view().set_device_pixel_ratio(m_screen_observer->device_pixel_ratio());
-        tab.view().set_display_metadata(m_screen_observer->display_id(), m_screen_observer->refresh_rate(), m_screen_observer->high_dynamic_range_headroom());
-    }
+    tab.for_each_view([this](auto& view) {
+        view.set_device_pixel_ratio(m_screen_observer->device_pixel_ratio());
+        view.set_display_metadata(m_screen_observer->display_id(), m_screen_observer->refresh_rate(), m_screen_observer->high_dynamic_range_headroom());
+    });
 
     if (activate_tab == Web::HTML::ActivateTab::Yes || !m_current_tab)
         m_tabs_container->set_current_tab(&tab);

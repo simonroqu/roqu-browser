@@ -23,6 +23,7 @@ Browser adds its own name, logo and a few features on top, and follows Ladybird'
 - **User scripts** (`*.user.js`, run at document start) and **skipping YouTube ads**.
 - **Password manager** with import and autofill.
 - **Spell checking** on Linux and Windows too, in several languages at once; dictionaries download in the settings.
+- **Own DevTools** docked below the tab (F12): a console that shows the page's messages and runs JavaScript in it.
 - **Cookie banners** are rejected by themselves (accepted only where there is no other way), or all accepted, as you choose in the settings.
 - A thin, faint scrollbar.
 
