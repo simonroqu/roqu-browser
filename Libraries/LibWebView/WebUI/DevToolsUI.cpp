@@ -8,7 +8,9 @@
 #include <AK/JsonObject.h>
 #include <LibDevTools/Actors/TabActor.h>
 #include <LibWebCommon/WebView/ConsoleOutput.h>
+#include <LibWebCommon/WebView/DOMNodeProperties.h>
 #include <LibWebCommon/WebView/Debugger.h>
+#include <LibWebCommon/WebView/Mutation.h>
 #include <LibWebView/Application.h>
 #include <LibWebView/ViewImplementation.h>
 #include <LibWebView/WebUI/DevToolsUI.h>
@@ -27,6 +29,25 @@ void DevToolsUI::register_interfaces()
     });
     register_interface("evaluate"sv, [this](auto const& data) {
         evaluate(data);
+    });
+    register_interface("loadDomTree"sv, [this](auto const&) {
+        load_dom_tree();
+    });
+    register_interface("selectNode"sv, [this](auto const& data) {
+        select_node(data);
+    });
+    register_interface("highlightNode"sv, [this](auto const& data) {
+        highlight_node(data);
+    });
+    register_interface("startNodePicker"sv, [this](auto const&) {
+        start_node_picker();
+    });
+    register_interface("stopNodePicker"sv, [this](auto const&) {
+        stop_node_picker();
+    });
+    // NB: Only while the Elements panel shows: every change of the page's DOM comes over IPC while someone listens.
+    register_interface("watchDom"sv, [this](auto const& data) {
+        watch_dom(data);
     });
 }
 
@@ -187,6 +208,34 @@ void DevToolsUI::attach(JsonValue const& data)
     });
     application.start_sending_console_output(description, true, true);
 
+    application.listen_for_dom_properties(description, [weak_this = make_weak_ptr<DevToolsUI>()](DOMNodeProperties properties) {
+        auto self = weak_this.strong_ref();
+        if (!self)
+            return;
+        JsonObject message;
+        switch (properties.type) {
+        case DOMNodeProperties::Type::AppliedStyleRules:
+            message.set("type"sv, "rules"sv);
+            break;
+        case DOMNodeProperties::Type::ComputedStyle:
+            message.set("type"sv, "computed"sv);
+            break;
+        case DOMNodeProperties::Type::Layout:
+            message.set("type"sv, "layout"sv);
+            break;
+        case DOMNodeProperties::Type::UsedFonts:
+            message.set("type"sv, "fonts"sv);
+            break;
+        }
+        message.set("properties"sv, move(properties.properties));
+        self->async_send_message("nodeProperties"sv, move(message));
+    });
+    // NB: "Inspect Element" shows in the page's context menu while someone listens for it.
+    application.listen_for_inspect_element_requests(description, [weak_this = make_weak_ptr<DevToolsUI>()](Web::UniqueNodeID node_id) {
+        if (auto self = weak_this.strong_ref())
+            self->async_send_message("inspectElement"sv, node_id.value());
+    });
+
     auto view = ViewImplementation::find_view_by_id(*tab_id);
     JsonObject tab;
     tab.set("url"sv, view->url().to_string());
@@ -199,6 +248,15 @@ void DevToolsUI::detach()
     if (!tab_id.has_value() || !ViewImplementation::find_view_by_id(*tab_id).has_value())
         return;
     auto description = tab_description(*tab_id);
+    if (exchange(m_node_picker_active, false))
+        delegate().stop_node_picker(description);
+    if (m_dom_changed_timer)
+        m_dom_changed_timer->stop();
+    delegate().clear_highlighted_dom_node(description);
+    delegate().clear_inspected_dom_node(description);
+    delegate().stop_listening_for_inspect_element_requests(description);
+    delegate().stop_listening_for_dom_mutations(description);
+    delegate().stop_listening_for_dom_properties(description);
     delegate().stop_listening_for_console_messages(description);
     delegate().did_disconnect_devtools_client(description);
 }
@@ -218,6 +276,116 @@ void DevToolsUI::evaluate(JsonValue const& data)
             reply.set("value"sv, serialize_value(result.value()));
         self->async_send_message("evaluated"sv, move(reply));
     });
+}
+
+void DevToolsUI::load_dom_tree()
+{
+    if (!m_tab_id.has_value())
+        return;
+    delegate().inspect_tab(tab_description(*m_tab_id), [weak_this = make_weak_ptr<DevToolsUI>()](ErrorOr<JsonValue> tree) {
+        auto self = weak_this.strong_ref();
+        if (!self)
+            return;
+        if (tree.is_error())
+            self->async_send_message("domTreeFailed"sv, MUST(String::formatted("{}", tree.error())));
+        else
+            self->async_send_message("domTree"sv, tree.release_value());
+    });
+}
+
+static Optional<Web::UniqueNodeID> node_id_of(JsonValue const& data)
+{
+    if (auto id = data.get_integer<i64>(); id.has_value())
+        return Web::UniqueNodeID { *id };
+    return {};
+}
+
+// The answers come through the DOM properties listener, one message for each type.
+void DevToolsUI::select_node(JsonValue const& data)
+{
+    auto node_id = node_id_of(data);
+    if (!m_tab_id.has_value() || !node_id.has_value())
+        return;
+    auto description = tab_description(*m_tab_id);
+    for (auto type : { DOMNodeProperties::Type::Layout, DOMNodeProperties::Type::AppliedStyleRules, DOMNodeProperties::Type::ComputedStyle })
+        delegate().inspect_dom_node(description, type, *node_id, {});
+}
+
+void DevToolsUI::highlight_node(JsonValue const& data)
+{
+    if (!m_tab_id.has_value())
+        return;
+    auto description = tab_description(*m_tab_id);
+    if (auto node_id = node_id_of(data); node_id.has_value())
+        delegate().highlight_dom_node(description, *node_id, {});
+    else
+        delegate().clear_highlighted_dom_node(description);
+}
+
+void DevToolsUI::start_node_picker()
+{
+    if (!m_tab_id.has_value())
+        return;
+    m_node_picker_active = true;
+    delegate().start_node_picker(tab_description(*m_tab_id), [weak_this = make_weak_ptr<DevToolsUI>()](DevTools::DevToolsDelegate::NodePickerEvent event) {
+        auto self = weak_this.strong_ref();
+        if (!self)
+            return;
+        JsonObject message;
+        switch (event.type) {
+        case DevTools::DevToolsDelegate::NodePickerEvent::Type::Hovered:
+            message.set("type"sv, "hovered"sv);
+            break;
+        case DevTools::DevToolsDelegate::NodePickerEvent::Type::Picked:
+            message.set("type"sv, "picked"sv);
+            self->m_node_picker_active = false;
+            break;
+        case DevTools::DevToolsDelegate::NodePickerEvent::Type::Previewed:
+            message.set("type"sv, "previewed"sv);
+            break;
+        case DevTools::DevToolsDelegate::NodePickerEvent::Type::Canceled:
+            message.set("type"sv, "canceled"sv);
+            self->m_node_picker_active = false;
+            break;
+        }
+        if (event.node_id.has_value())
+            message.set("nodeId"sv, event.node_id->value());
+        self->async_send_message("nodePicker"sv, move(message));
+    });
+}
+
+void DevToolsUI::stop_node_picker()
+{
+    if (!m_tab_id.has_value() || !exchange(m_node_picker_active, false))
+        return;
+    delegate().stop_node_picker(tab_description(*m_tab_id));
+}
+
+void DevToolsUI::schedule_dom_changed()
+{
+    if (!m_dom_changed_timer) {
+        m_dom_changed_timer = Core::Timer::create_single_shot(AK::Duration::from_milliseconds(500), [weak_this = make_weak_ptr<DevToolsUI>()] {
+            if (auto self = weak_this.strong_ref())
+                self->async_send_message("domChanged"sv, JsonValue {});
+        });
+    }
+    if (!m_dom_changed_timer->is_active())
+        m_dom_changed_timer->start();
+}
+
+void DevToolsUI::watch_dom(JsonValue const& data)
+{
+    if (!m_tab_id.has_value() || !data.is_bool())
+        return;
+    auto description = tab_description(*m_tab_id);
+    if (data.as_bool()) {
+        delegate().listen_for_dom_mutations(description, [weak_this = make_weak_ptr<DevToolsUI>()](Mutation) {
+            if (auto self = weak_this.strong_ref())
+                self->schedule_dom_changed();
+        });
+    } else {
+        delegate().stop_listening_for_dom_mutations(description);
+    }
 }
 
 }

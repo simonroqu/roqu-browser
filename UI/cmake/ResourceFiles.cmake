@@ -50,6 +50,7 @@ set(ABOUT_PAGES
     crashes.html
     devtools.html
     devtools.js
+    devtools-elements.js
     downloads.html
     extensions.html
     history.html

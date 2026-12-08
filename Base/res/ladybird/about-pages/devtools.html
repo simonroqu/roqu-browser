@@ -28,6 +28,7 @@
             .prompt * {
                 font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
                 font-size: 12px;
+                font-variant-ligatures: none;
             }
 
             .toolbar {
@@ -36,11 +37,6 @@
                 gap: 6px;
                 padding: 6px 8px;
                 border-bottom: 1px solid var(--separator);
-            }
-
-            .toolbar .panel-name {
-                font-weight: 600;
-                margin-right: 6px;
             }
 
             .toolbar input[type="search"] {
@@ -133,30 +129,271 @@
                 color: var(--muted);
                 padding: 10px;
             }
+
+            .toolbar > span:not(.spacer) {
+                display: flex;
+                gap: 6px;
+            }
+
+            .toolbar [hidden] {
+                display: none !important;
+            }
+
+            .panel {
+                flex: 1;
+                display: flex;
+                min-height: 0;
+            }
+
+            .panel[hidden] {
+                display: none;
+            }
+
+            #console-panel {
+                flex-direction: column;
+            }
+
+            /* Elements: the tree, and the selected element's box and styles beside it. */
+            #dom-tree,
+            #dom-tree *,
+            #node-sidebar .mono,
+            #node-sidebar .mono * {
+                font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+                font-size: 12px;
+                font-variant-ligatures: none;
+            }
+
+            #dom-tree {
+                flex: 3;
+                overflow: auto;
+                padding: 4px 0;
+                outline: none;
+            }
+
+            .dom-row {
+                white-space: pre;
+                padding: 1px 8px 1px 0;
+                cursor: default;
+                line-height: 18px;
+            }
+
+            .dom-row:hover {
+                background: var(--hover-faint);
+            }
+
+            .dom-row.selected {
+                background: color-mix(in srgb, var(--link) 16%, transparent);
+            }
+
+            .dom-row .twisty {
+                display: inline-block;
+                width: 14px;
+                color: var(--muted);
+                text-align: center;
+                flex: none;
+            }
+
+            .dom-row.invisible-node {
+                opacity: 0.6;
+            }
+
+            .tag {
+                color: var(--brand);
+            }
+
+            .attribute-name {
+                color: var(--warning);
+            }
+
+            .attribute-value {
+                color: var(--link);
+            }
+
+            .dom-text,
+            .dom-comment,
+            .dom-meta {
+                color: var(--muted);
+            }
+
+            #node-sidebar {
+                flex: 2;
+                overflow: auto;
+                border-left: 1px solid var(--separator);
+                padding: 8px 12px;
+            }
+
+            #node-sidebar h4 {
+                margin: 12px 0 6px;
+                font-size: 12px;
+                font-weight: 600;
+                color: var(--muted);
+                text-transform: uppercase;
+                letter-spacing: 0.04em;
+            }
+
+            #node-sidebar h4:first-child {
+                margin-top: 0;
+            }
+
+            /* The box model: margin, border, padding around the content, as other browsers draw it. */
+            .box {
+                position: relative;
+                padding: 18px 24px;
+                border: 1px dashed var(--separator);
+                border-radius: 4px;
+                text-align: center;
+                font-size: 11px;
+            }
+
+            .box .box-label {
+                position: absolute;
+                top: 2px;
+                left: 6px;
+                color: var(--muted);
+            }
+
+            .box .box-side {
+                position: absolute;
+                font-variant-numeric: tabular-nums;
+            }
+
+            .box .box-top {
+                top: 2px;
+                left: 0;
+                right: 0;
+            }
+
+            .box .box-bottom {
+                bottom: 2px;
+                left: 0;
+                right: 0;
+            }
+
+            .box .box-left {
+                left: 4px;
+                top: 50%;
+                transform: translateY(-50%);
+            }
+
+            .box .box-right {
+                right: 4px;
+                top: 50%;
+                transform: translateY(-50%);
+            }
+
+            .box.margin {
+                background: color-mix(in srgb, var(--warning-icon) 12%, transparent);
+            }
+
+            .box.border {
+                background: color-mix(in srgb, var(--warning-icon) 22%, transparent);
+                border-style: solid;
+            }
+
+            .box.padding {
+                background: color-mix(in srgb, var(--success) 14%, transparent);
+            }
+
+            .box.content {
+                background: color-mix(in srgb, var(--link) 16%, transparent);
+                padding: 8px;
+            }
+
+            .style-rule {
+                margin-bottom: 8px;
+                padding: 6px 8px;
+                border-radius: 6px;
+                background: var(--surface);
+                border: 1px solid var(--separator-soft);
+            }
+
+            .style-rule .rule-source {
+                float: right;
+                color: var(--muted);
+            }
+
+            .style-rule .declaration {
+                padding-left: 14px;
+            }
+
+            .style-rule .declaration.invalid {
+                text-decoration: line-through;
+                color: var(--muted);
+            }
+
+            #computed-filter {
+                width: 100%;
+                margin-bottom: 6px;
+            }
+
+            .computed-row {
+                display: flex;
+                gap: 8px;
+                padding: 1px 0;
+            }
+
+            .computed-row .name {
+                color: var(--warning);
+                flex: none;
+            }
+
+            .computed-row .value {
+                word-break: break-word;
+            }
         </style>
     </head>
     <body>
         <div class="toolbar">
-            <span class="panel-name">Console</span>
-            <button id="clear" class="secondary-button" title="Clear the console">Clear</button>
-            <input id="filter" type="search" placeholder="Filter messages" spellcheck="false" />
+            <div id="panels" class="segmented" role="radiogroup" aria-label="DevTools panel">
+                <label><input type="radio" name="panel" value="console" checked />Console</label>
+                <label><input type="radio" name="panel" value="elements" />Elements</label>
+            </div>
+            <span class="console-only">
+                <button id="clear" class="secondary-button" title="Clear the console (Ctrl+L)">Clear</button>
+                <input id="filter" type="search" placeholder="Filter messages" spellcheck="false" />
+            </span>
+            <span class="elements-only" hidden>
+                <button id="pick" class="secondary-button" aria-pressed="false" title="Pick an element in the page">
+                    Pick element
+                </button>
+            </span>
             <span class="spacer"></span>
             <span id="status" class="description"></span>
         </div>
-        <div id="messages" role="log" aria-live="polite">
-            <p id="empty">Messages of the page show here. Type JavaScript below to run it in the page.</p>
+
+        <div id="console-panel" class="panel">
+            <div id="messages" role="log" aria-live="polite">
+                <p id="empty">Messages of the page show here. Type JavaScript below to run it in the page.</p>
+            </div>
+            <div class="prompt">
+                <span class="prefix" aria-hidden="true">›</span>
+                <input
+                    id="input"
+                    type="text"
+                    spellcheck="false"
+                    autocomplete="off"
+                    aria-label="JavaScript to run in the page"
+                    placeholder="Run JavaScript in the page (Enter runs it, ↑ and ↓ go through what you ran)"
+                />
+            </div>
         </div>
-        <div class="prompt">
-            <span class="prefix" aria-hidden="true">›</span>
-            <input
-                id="input"
-                type="text"
-                spellcheck="false"
-                autocomplete="off"
-                aria-label="JavaScript to run in the page"
-                placeholder="Run JavaScript in the page (Enter runs it, ↑ and ↓ go through what you ran)"
-            />
+
+        <div id="elements-panel" class="panel" hidden>
+            <div id="dom-tree" role="tree" aria-label="Elements of the page" tabindex="0"></div>
+            <div id="node-sidebar">
+                <p id="no-node" class="description">Select an element to see its box and styles.</p>
+                <section id="node-details" hidden>
+                    <h4>Box</h4>
+                    <div id="box-model"></div>
+                    <h4>Styles</h4>
+                    <div id="style-rules"></div>
+                    <h4>Computed</h4>
+                    <input id="computed-filter" type="search" placeholder="Filter properties" spellcheck="false" />
+                    <div id="computed-style"></div>
+                </section>
+            </div>
         </div>
         <script src="resource://ladybird/about-pages/devtools.js" type="module"></script>
+        <script src="resource://ladybird/about-pages/devtools-elements.js" type="module"></script>
     </body>
 </html>

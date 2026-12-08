@@ -2850,8 +2850,12 @@ void ViewImplementation::did_receive_node_hit_test(u64 request_id, Web::UniqueNo
             m_inspect_element_node_id = node_id;
 
         // The user chose Inspect Element before the hit test came back.
-        if (exchange(m_inspect_element_activated_before_hit_test, false) && m_inspect_element_node_id.has_value() && on_inspect_element_request)
-            on_inspect_element_request(*m_inspect_element_node_id);
+        if (exchange(m_inspect_element_activated_before_hit_test, false) && m_inspect_element_node_id.has_value()) {
+            if (on_inspect_element_request)
+                on_inspect_element_request(*m_inspect_element_node_id);
+            else
+                m_inspect_element_waits_for_listener = true;
+        }
         return;
     }
 
@@ -6530,7 +6534,8 @@ ErrorOr<LexicalPath> ViewImplementation::dump_gc_graph()
 void ViewImplementation::send_context_menu_request(ContextMenuRequest request, Gfx::IntPoint content_position, Optional<String> const& selected_text, Optional<Web::PageId> selection_page)
 {
     request.widget_position = to_widget_position(content_position);
-    request.can_inspect_element = static_cast<bool>(on_inspect_element_request);
+    // personal: Roqu's DevTools open when Inspect Element is chosen, so it's there without a listener too.
+    request.can_inspect_element = true;
     request.extension_menus = ExtensionMenus::menus_for(*this, request, selected_text, selection_page);
     did_request_context_menu(move(request));
 }
@@ -6540,6 +6545,14 @@ void ViewImplementation::inspect_context_menu_element()
     if (m_inspect_element_hit_test_request_id.has_value())
         m_inspect_element_activated_before_hit_test = true;
     else if (m_inspect_element_node_id.has_value() && on_inspect_element_request)
+        on_inspect_element_request(*m_inspect_element_node_id);
+    else if (m_inspect_element_node_id.has_value())
+        m_inspect_element_waits_for_listener = true;
+}
+
+void ViewImplementation::deliver_waiting_inspect_element()
+{
+    if (exchange(m_inspect_element_waits_for_listener, false) && m_inspect_element_node_id.has_value() && on_inspect_element_request)
         on_inspect_element_request(*m_inspect_element_node_id);
 }
 
@@ -6812,9 +6825,9 @@ void ViewImplementation::prepare_inspect_element(Gfx::IntPoint content_position)
     m_inspect_element_node_id.clear();
     m_inspect_element_hit_test_request_id.clear();
     m_inspect_element_activated_before_hit_test = false;
+    m_inspect_element_waits_for_listener = false;
 
-    if (!on_inspect_element_request)
-        return;
+    // personal: Also without a listener, as Roqu's DevTools open on Inspect Element.
 
     auto request_id = m_next_node_hit_test_request_id++;
     m_inspect_element_hit_test_request_id = request_id;

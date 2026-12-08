@@ -249,6 +249,21 @@ document.addEventListener("WebUIMessage", event => {
     }
 });
 
+// The panels: one shows at a time. Others hear of it through "devtools-panel" events, and can ask for one with a
+// "devtools-show-panel" event.
+const panelChoices = [...document.querySelectorAll('input[name="panel"]')];
+function showPanel(name) {
+    for (const choice of panelChoices) choice.checked = choice.value === name;
+    document.querySelector("#console-panel").hidden = name !== "console";
+    document.querySelector("#elements-panel").hidden = name !== "elements";
+    document.querySelectorAll(".console-only").forEach(element => (element.hidden = name !== "console"));
+    document.querySelectorAll(".elements-only").forEach(element => (element.hidden = name !== "elements"));
+    document.dispatchEvent(new CustomEvent("devtools-panel", { detail: name }));
+    if (name === "console") input.focus();
+}
+for (const choice of panelChoices) choice.addEventListener("change", () => showPanel(choice.value));
+document.addEventListener("devtools-show-panel", event => showPanel(event.detail));
+
 document.addEventListener("WebUILoaded", () => {
     ladybird.sendMessage("attach", tabId);
 });
