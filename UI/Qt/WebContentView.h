@@ -168,6 +168,8 @@ public:
     // The color that covers the page there, in place of a dim.
     void set_page_cover_color(Optional<QColor>);
     Optional<QColor> const& page_cover_color() const { return m_page_cover_color; }
+    // personal: Rounds the page's corners, which then show the color of the frame around the page.
+    void set_corner_rounding(int radius, QColor color);
     // A card that floats over the page, such as the find bar. Qt paints it above the page, so whatever presents the
     // page above Qt's painting steps aside while it shows.
     enum class FloatingSurfaceStay : u8 {
@@ -226,6 +228,9 @@ signals:
     void urls_dropped(QList<QUrl> const&);
 
 private:
+    int m_corner_radius { 0 };
+    QColor m_corner_color;
+
     // ^RemoteView
     virtual void did_request_context_menu(WebView::ContextMenuRequest const&) override;
     virtual Optional<ScreenRects> screen_rects() const override;

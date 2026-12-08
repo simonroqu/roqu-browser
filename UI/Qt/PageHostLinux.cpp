@@ -1143,7 +1143,7 @@ void PageHost::create_vulkan_window()
     });
 
     m_vulkan_window_container = create_native_window_container(*m_vulkan_window, *m_covered_widget);
-    m_vulkan_window_container->setGeometry(m_covered_widget->rect());
+    m_vulkan_window_container->setGeometry(QRect { widget_of_page().mapTo(m_covered_widget, QPoint { 0, 0 }), widget_of_page().size() });
     m_vulkan_window_container->hide();
 
     m_unexposed_vulkan_window_timer.setSingleShot(true);
@@ -1361,12 +1361,12 @@ bool PageHost::eventFilter(QObject* watched, QEvent* event)
         break;
 #endif
     case QEvent::Resize:
-        if (watched == m_covered_widget) {
+        if (watched == &widget_of_page()) {
             update_vulkan_window_geometry();
 #ifdef LADYBIRD_HAS_WAYLAND_GPU_QUERY
             // NB: The page surface would stick out of a browser window that shrinks, so it is cropped to the widget.
             auto device_pixel_ratio = m_shown_view ? m_shown_view->device_pixel_ratio() : m_covered_widget->devicePixelRatioF();
-            if (m_page_surface && !QRect { QPoint { 0, 0 }, m_covered_widget->size() * device_pixel_ratio }.contains(m_page_surface_rect))
+            if (m_page_surface && !QRect { QPoint { 0, 0 }, widget_of_page().size() * device_pixel_ratio }.contains(m_page_surface_rect))
                 update_page_surface(PageSurfaceContent::Unchanged);
 #endif
             break;
@@ -1626,7 +1626,7 @@ void PageHost::update_page_surface(PageSurfaceContent content)
     } else {
         // NB: The widget can already be smaller than the viewport the page has, and the compositor doesn't clip the
         //     page surface to the browser window.
-        auto widget_size = m_covered_widget->size() * device_pixel_ratio;
+        auto widget_size = widget_of_page().size() * device_pixel_ratio;
         frame_rect = { 0, 0, min(min(bitmap_size.width(), viewport_size.width()), widget_size.width()), min(min(bitmap_size.height(), viewport_size.height()), widget_size.height()) };
         // NB: Hover-expanded chrome paints in the view over strips of the page, which the page surface would cover.
         auto left = qRound(view.m_vertical_tab_overlay_left * device_pixel_ratio);
@@ -1666,6 +1666,7 @@ void PageHost::update_page_surface(PageSurfaceContent content)
     if (!m_page_surface->is_showing() || m_page_surface->would_change_placement(frame))
         m_page_surface->set_synchronized(true);
 
+    m_page_surface->set_corner_rounding(view.m_corner_radius, view.m_corner_color, device_pixel_ratio);
     auto result = m_page_surface->present(*parent, frame);
     if (result == WaylandPageSurface::PresentResult::Failed) {
         give_up_on_page_surface();
@@ -1691,16 +1692,17 @@ void PageHost::update_page_surface(PageSurfaceContent content)
 // The part of the covered widget that the widgets it is in do not clip away, in its coordinates.
 QRect PageHost::rect_shown_in_window() const
 {
-    auto shown = m_covered_widget->rect();
-    for (auto* ancestor = m_covered_widget->parentWidget(); ancestor && !ancestor->isWindow(); ancestor = ancestor->parentWidget())
-        shown &= QRect { m_covered_widget->mapFrom(ancestor, QPoint { 0, 0 }), ancestor->size() };
+    auto& widget = widget_of_page();
+    auto shown = widget.rect();
+    for (auto* ancestor = widget.parentWidget(); ancestor && !ancestor->isWindow(); ancestor = ancestor->parentWidget())
+        shown &= QRect { widget.mapFrom(ancestor, QPoint { 0, 0 }), ancestor->size() };
     return shown;
 }
 
 QPoint PageHost::position_in_surface_of(QWindow const& parent, QPoint position) const
 {
     auto frame_margins = parent.frameMargins();
-    return m_covered_widget->mapTo(m_covered_widget->window(), position) + QPoint { frame_margins.left(), frame_margins.top() };
+    return widget_of_page().mapTo(m_covered_widget->window(), position) + QPoint { frame_margins.left(), frame_margins.top() };
 }
 
 bool PageHost::show_image_over_page(QImage const& image, QPoint position)
@@ -1830,7 +1832,7 @@ void PageHost::fall_back_from_page_surface()
 void PageHost::update_vulkan_window_geometry()
 {
     if (m_vulkan_window_container)
-        m_vulkan_window_container->setGeometry(m_covered_widget->rect());
+        m_vulkan_window_container->setGeometry(QRect { widget_of_page().mapTo(m_covered_widget, QPoint { 0, 0 }), widget_of_page().size() });
     update_vulkan_window_mask();
 }
 

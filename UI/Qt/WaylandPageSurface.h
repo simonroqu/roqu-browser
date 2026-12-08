@@ -11,11 +11,13 @@
 #include <AK/NonnullOwnPtr.h>
 #include <AK/OwnPtr.h>
 #include <AK/Time.h>
+#include <AK/Array.h>
 #include <AK/Vector.h>
 #include <AK/kmalloc.h>
 #include <LibGfx/Forward.h>
 #include <LibGfx/LinuxDmaBufHandle.h>
 
+#include <QColor>
 #include <QObject>
 #include <QPoint>
 #include <QPointer>
@@ -106,6 +108,9 @@ public:
     bool show_overlay(QWindow& parent, QImage const&, QPoint logical_position);
     void hide_overlay();
 
+    // personal: Rounds the corners of the page by covering them with the color of the frame around it.
+    void set_corner_rounding(int radius, QColor color, qreal device_pixel_ratio);
+
     struct HeldBackingStore {
         u64 page_id;
         i32 bitmap_id;
@@ -173,6 +178,9 @@ private:
     static void buffer_failed(void*, zwp_linux_buffer_params_v1*);
     static void buffer_released(void*, wl_buffer*);
     static void overlay_buffer_released(void*, wl_buffer*);
+    wl_buffer* create_overlay_buffer(QImage const&);
+    void show_corners(QRect page_rect);
+    void hide_corners();
 
     void ask_when_next_commit_is_shown();
     void forget_presentation_feedback();
@@ -207,6 +215,19 @@ private:
     bool m_overlay_is_attached { false };
     // The compositor may read these until it releases them.
     Vector<wl_buffer*> m_overlay_buffers;
+
+    struct Corner {
+        wl_surface* surface { nullptr };
+        wp_viewport* viewport { nullptr };
+        wl_subsurface* subsurface { nullptr };
+    };
+    // Top left, top right, bottom left, bottom right.
+    Array<Corner, 4> m_corners;
+    int m_corner_radius { 0 };
+    QColor m_corner_color;
+    qreal m_corner_device_pixel_ratio { 1 };
+    // The page's rect the corners are shown at, if they are.
+    Optional<QRect> m_corner_page_rect;
 };
 
 }

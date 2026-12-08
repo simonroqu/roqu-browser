@@ -116,6 +116,8 @@ public:
     QRect rect_covered_by_page_window() const;
     // Hover-expanded chrome is painted by Qt over strips of the page, which the page's window leaves out.
     void shown_view_changed_hover_expanded_chrome() { update_vulkan_window_mask(); }
+    // Also after what rounds the corners of the shown view has changed.
+    void place_page_surface_again();
 
 #    ifdef LADYBIRD_HAS_WAYLAND_GPU_QUERY
     // The compositor of the desktop may read a backing store that a page surface showed until it releases it. Such a
@@ -138,6 +140,10 @@ private:
     // The Hub counts a view among those of the host unless Qt paints the page of that view itself.
     void tell_hub_whether_view_belongs_to_host(WebContentView&);
     void tell_hub_which_view_to_show();
+
+    // personal: The widget whose area the page fills. The frame around the page and docked DevTools leave the shown view
+    // only a part of the covered widget.
+    QWidget& widget_of_page() const;
 
     u64 m_id { 0 };
     QPointer<QWidget> m_covered_widget;
@@ -214,7 +220,6 @@ private:
     bool keeps_frame_of_view_shown_before() const;
     bool qt_paints_every_frame() const;
     void have_qt_paint_page();
-    void place_page_surface_again();
     void covered_widget_was_shown();
     void covered_widget_was_hidden();
 

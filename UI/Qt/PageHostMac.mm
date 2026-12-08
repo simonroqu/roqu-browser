@@ -517,8 +517,8 @@ void PageHost::update_layer_frames()
     auto* native_parent = m_covered_widget ? m_covered_widget->nativeParentWidget() : nullptr;
     if (!m_page_layer || !native_parent)
         return;
-    auto position = m_covered_widget->mapTo(native_parent, QPoint { 0, 0 });
-    as_layer(m_page_layer).frame = CGRectMake(position.x(), position.y(), m_covered_widget->width(), m_covered_widget->height());
+    auto position = widget_of_page().mapTo(native_parent, QPoint { 0, 0 });
+    as_layer(m_page_layer).frame = CGRectMake(position.x(), position.y(), widget_of_page().width(), widget_of_page().height());
     if (m_remote_layer_host)
         as_layer(m_remote_layer_host).frame = as_layer(m_page_layer).bounds;
     if (m_page_dim_layer)

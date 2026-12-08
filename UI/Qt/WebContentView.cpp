@@ -1543,6 +1543,18 @@ void WebContentView::paintEvent(QPaintEvent*)
 #    endif
 
     QPainter painter(this);
+    // personal: The frame's color in the page's rounded corners, over whatever paints the page.
+    ScopeGuard paint_corners = [&] {
+        if (m_corner_radius <= 0)
+            return;
+        painter.resetTransform();
+        painter.setRenderHint(QPainter::Antialiasing);
+        QPainterPath frame;
+        frame.addRect(QRectF(rect()));
+        QPainterPath page;
+        page.addRoundedRect(QRectF(rect()), m_corner_radius, m_corner_radius);
+        painter.fillPath(frame.subtracted(page), m_corner_color);
+    };
     painter.scale(1 / device_pixel_ratio(), 1 / device_pixel_ratio());
 
     auto paintable = current_paintable();
@@ -2362,6 +2374,20 @@ void WebContentView::set_vertical_tab_overlay_insets([[maybe_unused]] int left, 
         m_page_host->shown_view_changed_hover_expanded_chrome();
     schedule_repaint();
 #endif
+}
+
+void WebContentView::set_corner_rounding(int radius, QColor color)
+{
+    if (radius == m_corner_radius && color == m_corner_color)
+        return;
+    m_corner_radius = radius;
+    m_corner_color = color;
+#ifdef LADYBIRD_QT_USE_VULKAN_WINDOW
+    if (is_shown_by_page_host())
+        m_page_host->place_page_surface_again();
+#endif
+    // NB: This also has the browser window commit, which shows the page surface's corners.
+    update();
 }
 
 void WebContentView::set_page_dim(qreal dim)

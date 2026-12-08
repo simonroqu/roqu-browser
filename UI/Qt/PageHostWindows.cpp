@@ -112,7 +112,7 @@ void PageHost::place_remote_layer_window(LayerUpdateStage stage)
     if (!m_remote_layer_window || !m_covered_widget)
         return;
     auto device_pixel_ratio = m_shown_view ? m_shown_view->device_pixel_ratio() : m_covered_widget->devicePixelRatioF();
-    auto clip = m_clip_page_window_to_widget ? Optional<QSize> { m_covered_widget->size() * device_pixel_ratio } : Optional<QSize> {};
+    auto clip = m_clip_page_window_to_widget ? Optional<QSize> { widget_of_page().size() * device_pixel_ratio } : Optional<QSize> {};
     if (clip != m_page_window_clip) {
         auto region = clip.has_value() ? CreateRectRgn(0, 0, clip->width(), clip->height()) : nullptr;
         if (!clip.has_value() || region) {
@@ -122,7 +122,7 @@ void PageHost::place_remote_layer_window(LayerUpdateStage stage)
                 DeleteObject(region);
         }
     }
-    auto position = m_covered_widget->mapTo(m_covered_widget->window(), QPoint { 0, 0 }) * device_pixel_ratio;
+    auto position = widget_of_page().mapTo(m_covered_widget->window(), QPoint { 0, 0 }) * device_pixel_ratio;
     // Placing a window of another process waits for that process, so the page's window is only placed when it moves.
     if (m_remote_layer_window_position == position)
         return;

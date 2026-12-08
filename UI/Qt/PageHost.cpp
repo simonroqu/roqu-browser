@@ -116,6 +116,9 @@ void PageHost::show_view(WebContentView* view)
 #ifndef LADYBIRD_QT_USE_IOSURFACE_LAYER
     m_view_shown_before = view_shown_before;
 #endif
+#if defined(LADYBIRD_QT_USE_IOSURFACE_LAYER) || defined(LADYBIRD_QT_USE_WIN32_PAGE_WINDOW) || defined(LADYBIRD_QT_USE_VULKAN_WINDOW)
+    watch_widgets_that_place_the_page();
+#endif
     tell_hub_which_view_to_show();
     if (view && view_shown_before)
         m_time_left_to_keep_frame_of_view_shown_before.start();
@@ -132,6 +135,11 @@ void PageHost::show_view(WebContentView* view)
 #elif defined(LADYBIRD_QT_USE_VULKAN_WINDOW)
     shown_view_changed();
 #endif
+}
+
+QWidget& PageHost::widget_of_page() const
+{
+    return m_shown_view ? static_cast<QWidget&>(*m_shown_view) : *m_covered_widget;
 }
 
 void PageHost::create_in_hub()
@@ -221,7 +229,7 @@ void PageHost::watch_widgets_that_place_the_page()
             widget->removeEventFilter(this);
     }
     m_widgets_that_place_the_page.clear();
-    for (QWidget* widget = m_covered_widget; widget; widget = widget->parentWidget()) {
+    for (QWidget* widget = m_covered_widget ? &widget_of_page() : nullptr; widget; widget = widget->parentWidget()) {
         widget->installEventFilter(this);
         m_widgets_that_place_the_page.append(widget);
         if (widget->isWindow())
