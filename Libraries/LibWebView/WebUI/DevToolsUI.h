@@ -47,6 +47,10 @@ private:
     // Editing in Elements: the page answers each edit with the node it left (a new one for new HTML or a clone).
     void edit_node(JsonValue const&);
 
+    // Console: completing the input, and the properties of an object to expand.
+    void complete(JsonValue const&);
+    void load_properties(JsonValue const&);
+
     // Storage: the page's cookies, local and session storage, and IndexedDB.
     void load_storage(JsonValue const&);
     void edit_storage(JsonValue const&);

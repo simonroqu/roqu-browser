@@ -47,6 +47,191 @@
                 padding: 0 8px;
             }
 
+            /* The console's kinds of messages: chips with the kind's color and how many there are. */
+            #levels {
+                display: flex;
+                gap: 4px;
+            }
+
+            .chip {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                height: 24px;
+                padding: 0 8px;
+                border: none;
+                border-radius: 12px;
+                background: none;
+                color: var(--muted);
+                font: inherit;
+                font-size: 12px;
+                white-space: nowrap;
+                cursor: pointer;
+            }
+
+            .chip:hover {
+                background: var(--hover-faint);
+            }
+
+            .chip[aria-pressed="true"] {
+                background: var(--control);
+                color: var(--text);
+            }
+
+            .chip .count {
+                color: var(--muted);
+                font-variant-numeric: tabular-nums;
+            }
+
+            .dot.error {
+                background: var(--error);
+            }
+
+            .dot.warn {
+                background: var(--warning-icon);
+            }
+
+            .dot.info {
+                background: var(--link);
+            }
+
+            .dot.log {
+                background: var(--muted);
+            }
+
+            .dot.debug {
+                background: var(--brand);
+            }
+
+            label.check {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                margin: 0;
+                white-space: nowrap;
+                color: var(--muted);
+            }
+
+            /* Errors and warnings of the console, counted on its switch. */
+            .badge {
+                margin-left: 6px;
+                padding: 0 6px;
+                border-radius: 8px;
+                font-size: 11px;
+                line-height: 16px;
+                color: #fff;
+                font-variant-numeric: tabular-nums;
+            }
+
+            .badge.error {
+                background: var(--error);
+            }
+
+            .badge.warn {
+                background: var(--warning-icon);
+            }
+
+            .badge[hidden] {
+                display: none;
+            }
+
+            .message.info {
+                color: var(--link);
+            }
+
+            .message.navigation {
+                color: var(--muted);
+                font-style: italic;
+            }
+
+            /* An object in the console opens to show its properties. */
+            .expandable > .preview {
+                cursor: pointer;
+            }
+
+            .expandable > .preview::before {
+                content: "▸ ";
+                color: var(--muted);
+            }
+
+            .expandable.open > .preview::before {
+                content: "▾ ";
+            }
+
+            .properties {
+                display: block;
+                padding-left: 18px;
+            }
+
+            .property-name {
+                color: var(--brand);
+            }
+
+            .property-name.inherited {
+                color: var(--muted);
+            }
+
+            #completions {
+                position: absolute;
+                left: 34px;
+                bottom: 44px;
+                max-height: 220px;
+                min-width: 240px;
+                overflow-y: auto;
+                padding: 4px;
+                border-radius: 8px;
+                border: 1px solid var(--edge);
+                background: var(--page);
+                box-shadow: var(--popover-shadow);
+                z-index: 10;
+            }
+
+            #completions[hidden] {
+                display: none;
+            }
+
+            #completions div {
+                padding: 2px 8px;
+                border-radius: 4px;
+                white-space: nowrap;
+                cursor: pointer;
+            }
+
+            #completions div.active {
+                background: color-mix(in srgb, var(--link) 16%, transparent);
+            }
+
+            #completions,
+            #completions * {
+                font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+                font-size: 12px;
+                font-variant-ligatures: none;
+            }
+
+            #console-panel {
+                position: relative;
+            }
+
+            /* The second row: the shown panel's own tools. */
+            .subtoolbar {
+                padding-top: 4px;
+                padding-bottom: 4px;
+                background: var(--surface);
+                flex-wrap: wrap;
+                row-gap: 4px;
+            }
+
+            .subtoolbar:not(:has(> span:not([hidden]))) {
+                display: none;
+            }
+
+            .subtoolbar > span {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                flex-wrap: wrap;
+            }
+
             .toolbar .spacer {
                 flex: 1;
             }
@@ -751,14 +936,38 @@
     <body>
         <div class="toolbar">
             <div id="panels" class="segmented" role="radiogroup" aria-label="DevTools panel">
-                <label><input type="radio" name="panel" value="console" checked />Console</label>
+                <label
+                    ><input type="radio" name="panel" value="console" checked />Console<span
+                        id="badge-errors"
+                        class="badge error"
+                        hidden
+                    ></span
+                    ><span id="badge-warnings" class="badge warn" hidden></span
+                ></label>
                 <label><input type="radio" name="panel" value="elements" />Elements</label>
                 <label><input type="radio" name="panel" value="network" />Network</label>
                 <label><input type="radio" name="panel" value="storage" />Storage</label>
             </div>
+            <span class="spacer"></span>
+            <span id="status" class="description"></span>
+            <div id="dock" class="segmented" role="radiogroup" aria-label="Where DevTools dock">
+                <label title="Dock to the left"><input type="radio" name="dock" value="left" />◧</label>
+                <label title="Dock to the bottom"><input type="radio" name="dock" value="bottom" />⬓</label>
+                <label title="Dock to the right"><input type="radio" name="dock" value="right" />◨</label>
+            </div>
+        </div>
+        <div class="toolbar subtoolbar">
             <span data-panel-tools="console">
                 <button id="clear" class="secondary-button" title="Clear the console (Ctrl+L)">Clear</button>
                 <input id="filter" type="search" placeholder="Filter messages" spellcheck="false" />
+                <span id="levels" role="group" aria-label="Kinds of messages">
+                    <button class="chip" data-level="error" aria-pressed="true"><span class="dot error"></span>Errors <span class="count"></span></button>
+                    <button class="chip" data-level="warn" aria-pressed="true"><span class="dot warn"></span>Warnings <span class="count"></span></button>
+                    <button class="chip" data-level="info" aria-pressed="true"><span class="dot info"></span>Info <span class="count"></span></button>
+                    <button class="chip" data-level="log" aria-pressed="true"><span class="dot log"></span>Logs <span class="count"></span></button>
+                    <button class="chip" data-level="debug" aria-pressed="true"><span class="dot debug"></span>Debug <span class="count"></span></button>
+                </span>
+                <label class="check"><input id="preserve-log" type="checkbox" />Preserve log</label>
             </span>
             <span data-panel-tools="elements" hidden>
                 <button id="pick" class="secondary-button" aria-pressed="false" title="Pick an element in the page">
@@ -783,19 +992,13 @@
                     Reload page
                 </button>
             </span>
-            <span class="spacer"></span>
-            <span id="status" class="description"></span>
-            <div id="dock" class="segmented" role="radiogroup" aria-label="Where DevTools dock">
-                <label title="Dock to the left"><input type="radio" name="dock" value="left" />◧</label>
-                <label title="Dock to the bottom"><input type="radio" name="dock" value="bottom" />⬓</label>
-                <label title="Dock to the right"><input type="radio" name="dock" value="right" />◨</label>
-            </div>
         </div>
 
         <div id="console-panel" class="panel">
             <div id="messages" role="log" aria-live="polite">
                 <p id="empty">Messages of the page show here. Type JavaScript below to run it in the page.</p>
             </div>
+            <div id="completions" role="listbox" aria-label="Completions" hidden></div>
             <div class="prompt">
                 <span class="prefix" aria-hidden="true">›</span>
                 <input

@@ -81,6 +81,12 @@ void DevToolsUI::register_interfaces()
     register_interface("editStorage"sv, [this](auto const& data) {
         edit_storage(data);
     });
+    register_interface("complete"sv, [this](auto const& data) {
+        complete(data);
+    });
+    register_interface("properties"sv, [this](auto const& data) {
+        load_properties(data);
+    });
     register_interface("editNode"sv, [this](auto const& data) {
         edit_node(data);
     });
@@ -206,6 +212,7 @@ static JsonObject serialize_value(DebuggerValue const& value)
     case DebuggerValueType::Object:
         object.set("type"sv, "object"sv);
         object.set("class"sv, value.object_class);
+        object.set("objectId"sv, value.object_id);
         object.set("value"sv, value.text.to_utf8());
         object.set("grip"sv, value.grip_fields);
         break;
@@ -831,6 +838,62 @@ void DevToolsUI::edit_storage(JsonValue const& data)
     if (result.is_error())
         reply.set("error"sv, MUST(String::formatted("{}", result.error())));
     async_send_message("storageEdited"sv, move(reply));
+}
+
+// What could complete the console's input, as the page's names have it.
+void DevToolsUI::complete(JsonValue const& data)
+{
+    if (!m_tab_id.has_value() || !data.is_string())
+        return;
+    delegate().complete_console_input(tab_description(*m_tab_id), data.as_string(), [weak_this = make_weak_ptr<DevToolsUI>(), input = data.as_string()](auto result) {
+        auto self = weak_this.strong_ref();
+        if (!self)
+            return;
+        JsonObject reply;
+        reply.set("input"sv, input);
+        if (!result.is_error() && result.value().matches.has_value()) {
+            JsonArray matches;
+            for (auto const& match : *result.value().matches)
+                matches.must_append(match);
+            reply.set("matches"sv, move(matches));
+            reply.set("matchProp"sv, result.value().match_prop);
+        }
+        self->async_send_message("completions"sv, move(reply));
+    });
+}
+
+// The properties of an object the console shows, to expand it.
+void DevToolsUI::load_properties(JsonValue const& data)
+{
+    auto object_id = data.get_integer<u64>();
+    if (!m_tab_id.has_value() || !object_id.has_value())
+        return;
+    delegate().retrieve_debugger_object_properties(tab_description(*m_tab_id), *object_id, DebuggerObjectScope::Console,
+        [weak_this = make_weak_ptr<DevToolsUI>(), id = *object_id](ErrorOr<DebuggerObjectProperties, String> result) {
+            auto self = weak_this.strong_ref();
+            if (!self)
+                return;
+            JsonObject reply;
+            reply.set("objectId"sv, id);
+            if (result.is_error()) {
+                reply.set("error"sv, result.error());
+            } else {
+                JsonArray properties;
+                for (auto const& property : result.value().properties) {
+                    JsonObject entry;
+                    entry.set("name"sv, property.name.to_utf8());
+                    if (property.value.has_value())
+                        entry.set("value"sv, serialize_value(*property.value));
+                    else if (property.getter.has_value())
+                        entry.set("getter"sv, true);
+                    properties.must_append(move(entry));
+                }
+                reply.set("properties"sv, move(properties));
+                if (result.value().prototype.has_value())
+                    reply.set("prototype"sv, serialize_value(*result.value().prototype));
+            }
+            self->async_send_message("properties"sv, move(reply));
+        });
 }
 
 }

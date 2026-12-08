@@ -81,7 +81,82 @@ function valueSpan(grip, depth = 0) {
     const span = document.createElement("span");
     span.textContent = text;
     if (kind) span.className = `value-${kind}`;
+    // An object opens to show its properties, asked for when it opens.
+    if (grip && typeof grip === "object" && grip.type === "object" && grip.objectId && grip.class !== "Function") {
+        const wrapper = document.createElement("span");
+        wrapper.className = "expandable";
+        span.classList.add("preview");
+        wrapper.append(span);
+        span.addEventListener("click", event => {
+            event.stopPropagation();
+            toggleObject(wrapper, grip.objectId);
+        });
+        return wrapper;
+    }
     return span;
+}
+
+// A property's value as the browser sends it ({type, value, class, objectId, grip}), as a grip to show.
+function gripOfValue(value) {
+    switch (value?.type) {
+        case "object":
+            return { type: "object", class: value.class, objectId: value.objectId, ...(value.grip ?? {}) };
+        case "string":
+        case "number":
+        case "boolean":
+            return value.value;
+        case "bigint":
+            return { type: "BigInt", text: value.value };
+        case "null":
+            return null;
+        default:
+            return { type: "undefined" };
+    }
+}
+
+const pendingProperties = new Map(); // object ID → the element waiting for its properties
+
+function toggleObject(wrapper, objectId) {
+    const open = wrapper.classList.toggle("open");
+    let list = wrapper.querySelector(":scope > .properties");
+    if (!open) {
+        if (list) list.hidden = true;
+        return;
+    }
+    if (list) {
+        list.hidden = false;
+        return;
+    }
+    list = document.createElement("span");
+    list.className = "properties";
+    list.textContent = "…";
+    wrapper.append(list);
+    pendingProperties.set(objectId, list);
+    ladybird.sendMessage("properties", objectId);
+}
+
+function showProperties(data) {
+    const list = pendingProperties.get(data.objectId);
+    if (!list) return;
+    pendingProperties.delete(data.objectId);
+    list.replaceChildren();
+    if (data.error) {
+        list.textContent = data.error;
+        return;
+    }
+    const line = (name, value, inherited = false) => {
+        const row = document.createElement("div");
+        const label = document.createElement("span");
+        label.className = inherited ? "property-name inherited" : "property-name";
+        label.textContent = `${name}: `;
+        row.append(label, value);
+        list.append(row);
+    };
+    for (const property of data.properties) {
+        if (property.value) line(property.name, valueSpan(gripOfValue(property.value), 1));
+        else line(property.name, Object.assign(document.createElement("span"), { className: "value-null", textContent: "(getter)" }));
+    }
+    if (data.prototype && data.prototype.type === "object") line("[[Prototype]]", valueSpan(gripOfValue(data.prototype), 2), true);
 }
 
 function frameText(frame) {
@@ -98,10 +173,50 @@ function sourceLabel(frame) {
 
 let groupDepth = 0;
 
+// The kinds of messages to show, and how many of each there are.
+const LEVELS = ["error", "warn", "info", "log", "debug"];
+const shownLevels = new Set(LEVELS);
+const counts = Object.fromEntries(LEVELS.map(level => [level, 0]));
+const levelOf = className => {
+    if (className === "error" || className === "assert") return "error";
+    if (LEVELS.includes(className)) return className;
+    return ["input", "result", "navigation"].includes(className) ? null : "log";
+};
+
+function updateCounts() {
+    for (const chip of document.querySelectorAll("#levels .chip")) {
+        const count = counts[chip.dataset.level];
+        chip.querySelector(".count").textContent = count ? String(count) : "";
+    }
+    const errors = document.querySelector("#badge-errors");
+    const warnings = document.querySelector("#badge-warnings");
+    errors.hidden = counts.error === 0;
+    errors.textContent = String(counts.error);
+    warnings.hidden = counts.warn === 0;
+    warnings.textContent = String(counts.warn);
+}
+
+for (const chip of document.querySelectorAll("#levels .chip")) {
+    chip.addEventListener("click", () => {
+        const level = chip.dataset.level;
+        const shown = !shownLevels.has(level);
+        if (shown) shownLevels.add(level);
+        else shownLevels.delete(level);
+        chip.setAttribute("aria-pressed", shown ? "true" : "false");
+        messages.querySelectorAll(".message").forEach(applyFilter);
+    });
+}
+
 function addRow(className, build, source = "") {
     empty.hidden = true;
     const row = document.createElement("div");
     row.className = `message ${className}`;
+    const level = levelOf(className);
+    if (level) {
+        row.dataset.level = level;
+        counts[level]++;
+        updateCounts();
+    }
     row.style.paddingLeft = `${10 + groupDepth * 16}px`;
     const text = document.createElement("span");
     text.className = "text";
@@ -174,16 +289,22 @@ function showConsoleMessage(message) {
 
 function applyFilter(row) {
     const query = filter.value.trim().toLowerCase();
-    row.classList.toggle("hidden", query !== "" && !row.textContent.toLowerCase().includes(query));
+    const levelHidden = row.dataset.level !== undefined && !shownLevels.has(row.dataset.level);
+    row.classList.toggle("hidden", levelHidden || (query !== "" && !row.textContent.toLowerCase().includes(query)));
 }
 
 filter.addEventListener("input", () => messages.querySelectorAll(".message").forEach(applyFilter));
 
-document.querySelector("#clear").addEventListener("click", () => {
+function clearConsole() {
     messages.querySelectorAll(".message").forEach(row => row.remove());
     groupDepth = 0;
     empty.hidden = false;
-});
+    for (const level of LEVELS) counts[level] = 0;
+    updateCounts();
+}
+
+document.querySelector("#clear").addEventListener("click", clearConsole);
+const preserveLog = document.querySelector("#preserve-log");
 
 function run(source) {
     if (!source.trim()) return;
@@ -201,8 +322,79 @@ function run(source) {
     ladybird.sendMessage("evaluate", isObjectLiteral ? `(${source})` : source);
 }
 
+// Completion: the page's names that fit what is typed, in a list above the input.
+const completions = document.querySelector("#completions");
+let completionTimer = null;
+let completionMatches = [];
+let completionIndex = 0;
+let completionProp = "";
+
+function hideCompletions() {
+    completions.hidden = true;
+    completionMatches = [];
+}
+
+function showCompletions() {
+    completions.replaceChildren(
+        ...completionMatches.map((match, index) => {
+            const item = document.createElement("div");
+            item.textContent = match;
+            item.setAttribute("role", "option");
+            if (index === completionIndex) item.className = "active";
+            item.addEventListener("mousedown", event => {
+                event.preventDefault();
+                completionIndex = index;
+                acceptCompletion();
+            });
+            return item;
+        })
+    );
+    completions.hidden = completionMatches.length === 0;
+    completions.children[completionIndex]?.scrollIntoView({ block: "nearest" });
+}
+
+function acceptCompletion() {
+    const match = completionMatches[completionIndex];
+    if (match === undefined) return;
+    input.value = input.value.slice(0, input.value.length - completionProp.length) + match;
+    hideCompletions();
+}
+
+input.addEventListener("input", () => {
+    clearTimeout(completionTimer);
+    const value = input.value;
+    // Only while a name is being typed; the page is asked once typing pauses.
+    if (!/[\w$.]$/.test(value)) {
+        hideCompletions();
+        return;
+    }
+    completionTimer = setTimeout(() => ladybird.sendMessage("complete", value), 80);
+});
+
+input.addEventListener("blur", hideCompletions);
+
 input.addEventListener("keydown", event => {
+    if (completionMatches.length && !completions.hidden) {
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            const count = completionMatches.length;
+            completionIndex = (completionIndex + (event.key === "ArrowDown" ? 1 : count - 1)) % count;
+            showCompletions();
+            return;
+        }
+        if (event.key === "Tab" || (event.key === "Enter" && completionMatches[completionIndex] !== completionProp)) {
+            event.preventDefault();
+            acceptCompletion();
+            return;
+        }
+        if (event.key === "Escape") {
+            event.preventDefault();
+            hideCompletions();
+            return;
+        }
+    }
     if (event.key === "Enter") {
+        hideCompletions();
         event.preventDefault();
         run(input.value);
         input.value = "";
@@ -223,6 +415,22 @@ document.addEventListener("WebUIMessage", event => {
     const { name, data } = event.detail;
     if (name === "consoleMessage") {
         showConsoleMessage(data);
+    } else if (name === "properties") {
+        showProperties(data);
+    } else if (name === "completions") {
+        if (data.input !== input.value || !data.matches) {
+            if (data.input === input.value) hideCompletions();
+            return;
+        }
+        completionProp = data.matchProp ?? "";
+        completionMatches = data.matches.slice(0, 200);
+        completionIndex = 0;
+        showCompletions();
+    } else if (name === "navigationStarted") {
+        // A new page starts a new console, unless the log is kept.
+        if (!preserveLog.checked) clearConsole();
+        addRow("navigation", text => text.append(`Navigated to ${data}`));
+        status.textContent = data;
     } else if (name === "evaluated") {
         addRow(data.error ? "error" : "result", text => {
             const prefix = document.createElement("span");
@@ -234,7 +442,7 @@ document.addEventListener("WebUIMessage", event => {
                 return;
             }
             const value = data.value;
-            if (value.type === "object") text.append(valueSpan({ type: "object", class: value.class, ...value.grip }, 1));
+            if (value.type === "object") text.append(valueSpan({ type: "object", class: value.class, objectId: value.objectId, ...value.grip }, 1));
             else if (value.type === "string") text.append(valueSpan(value.value, 1));
             else if (value.type === "bigint") text.append(valueSpan({ type: "BigInt", text: value.value }));
             else if ("value" in value) text.append(valueSpan(value.value));
