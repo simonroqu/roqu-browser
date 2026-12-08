@@ -237,6 +237,14 @@ Changes to this list are their own commits and are not listed here.
 - **Tunable:** `PAGE_FRAME_WIDTH`, `PAGE_CORNER_RADIUS` at the top of `Tab.cpp`.
 - **Limits:** Square corners where the page has its own Vulkan window (fallback when the compositor can't take the dma-bufs), on X11, Windows and macOS. DevTools sit inside the frame with square corners.
 
+### Liquid glass
+- **Commits:** `1480e47d`
+- **What:** Settings → Appearance → "Liquid glass" (right under the accent color, `appearance.liquidGlass`, off by default). The chrome turns translucent and the desktop behind the window shows through, blurred by the compositor: dark or light glass with the Appearance mode, without a tint with the "System" accent, tinted in the accent's hue otherwise. The active tab and the address field become frosted panes with a fine light rim. Switches live.
+- **How:** The window paints one translucent tint (`ChromeColors::glass`) and the chrome's surfaces (strip, sidebar) are clear over it, so the glass looks the same everywhere; the toolbar color, which also fills the active tab, becomes a light pane (`make_glass` in `Theme.cpp`). `over()` in `ChromeStyle.cpp` composites correctly over translucent colors.
+- **Files:** `UI/Qt/Theme.{h,cpp}` (`set_liquid_glass`, `make_glass`, `LIGHT_GLASS_OPACITY`, `DARK_GLASS_OPACITY`), `UI/Qt/SystemAppearance.{h,cpp}` (`apply_liquid_glass`), `UI/Qt/BrowserWindow.cpp` (window background), `UI/Qt/ChromeStyle.cpp` (`over`), `UI/Qt/Tab.cpp` (square page corners over glass), `UI/Qt/main.cpp`, `Libraries/LibWebView/Settings.{h,cpp}`, `Base/res/ladybird/about-pages/settings.html` + `settings/appearance.js`.
+- **Tunable:** `LIGHT_GLASS_OPACITY`, `DARK_GLASS_OPACITY` in `Theme.cpp`. How strongly it blurs is the compositor's setting (Hyprland: `decoration:blur`).
+- **Limits:** Only on Wayland with a compositor that blurs translucent windows (not macOS, Windows, X11). Over the glass, the page's corners stay square (Wayland can only cover them in an opaque color, which would stand out). Menus, popovers and the floating address field stay opaque.
+
 ## Local build fixes
 
 ### Rust deprecations not as errors
