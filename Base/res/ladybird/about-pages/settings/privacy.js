@@ -222,6 +222,8 @@ const HIDDEN_PASSWORD = "••••••••";
 const savedLoginRows = new Map();
 const savedLoginKey = login => JSON.stringify([login.origin, login.username]);
 let pendingSavedLoginRequest = null;
+// "password": the page asks for the login password; "system": the system's own prompt asks; "none": no way to unlock.
+let savedLoginsUnlockMethod = "none";
 let editedLogin = null;
 
 const requestSavedLoginPassword = (login, action) =>
@@ -249,11 +251,16 @@ function updateSavedLogins(data) {
     }
     savedLoginsShow.hidden = true;
     savedLoginsActions.hidden = false;
-    savedLoginsExport.disabled = !data.canCheckPassword || data.logins.length === 0;
+    savedLoginsUnlockMethod = data.unlockMethod;
+    const canUnlock = data.unlockMethod !== "none";
+    savedLoginsExport.disabled = !canUnlock || data.logins.length === 0;
     savedLoginsSearchRow.hidden = data.logins.length === 0;
-    if (!data.canCheckPassword) {
+    if (data.unlockMethod === "system") {
         savedLoginsDescription.textContent =
-            "Roqu Browser can't check your login password on this system, so it can't show, copy or change passwords here.";
+            "Roqu Browser keeps the passwords it saves in your system's keychain. Showing, copying, changing or exporting them asks you to confirm it's you.";
+    } else if (!canUnlock) {
+        savedLoginsDescription.textContent =
+            "Roqu Browser can't check your login password on this system, so it can't show, copy, change or export passwords here.";
     }
     if (data.logins.length === 0) {
         const empty = document.createElement("p");
@@ -282,7 +289,7 @@ function updateSavedLogins(data) {
             element.className = "secondary-button";
             element.textContent = text;
             element.setAttribute("aria-label", ariaLabel);
-            element.disabled = !data.canCheckPassword && text !== "Remove";
+            element.disabled = !canUnlock && text !== "Remove";
             element.addEventListener("click", onClick);
             return element;
         };
@@ -411,12 +418,16 @@ document.addEventListener("WebUIMessage", event => {
         window.alert("Roqu Browser could not remove the passkey. It is still on this device.");
     } else if (event.detail.name === "loadSavedLogins") {
         updateSavedLogins(event.detail.data);
+    } else if (event.detail.name === "savedLoginsLocked" && savedLoginsUnlockMethod === "system") {
+        ladybird.sendMessage("unlockSavedLogins", { request: event.detail.data });
     } else if (event.detail.name === "savedLoginsLocked") {
         pendingSavedLoginRequest = event.detail.data;
         unlockStatus.textContent = "";
         unlockButton.disabled = false;
         unlockDialog.showModal();
         unlockPassword.focus();
+    } else if (event.detail.name === "savedLoginsUnlockFailed" && savedLoginsUnlockMethod === "system") {
+        // The user said no in the system's prompt, which said so itself.
     } else if (event.detail.name === "savedLoginsUnlockFailed") {
         unlockButton.disabled = false;
         unlockStatus.textContent = "That's not your login password. Try again.";

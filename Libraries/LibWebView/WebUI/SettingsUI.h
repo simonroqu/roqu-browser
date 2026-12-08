@@ -138,6 +138,8 @@ private:
     void delete_saved_login(JsonValue const&);
     void add_saved_login(JsonValue const&);
     void export_saved_logins();
+    void write_saved_logins_export();
+    void finish_unlocking_saved_logins(bool is_verified, Optional<JsonObject> const& request);
     bool saved_logins_unlocked() const;
     void send_saved_login_password(JsonObject const& request);
     MonotonicTime m_saved_logins_unlocked_until { MonotonicTime::now_coarse() };

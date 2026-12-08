@@ -144,7 +144,7 @@ unsafe fn login_strings(logins: *const FfiLogin, count: usize) -> Vec<LoginStrin
         return Vec::new();
     }
     // SAFETY: The caller says so.
-    let logins = unsafe { std::slice::from_raw_parts(logins, count) };
+    let logins = unsafe { ak::slice_from_raw_parts(logins, count) };
     logins
         .iter()
         .map(|login| {
@@ -247,12 +247,21 @@ pub enum KeyringError {
     Failed,
 }
 
-// The saved logins are one item in the system keyring (Secret Service, e.g. GNOME Keyring), which keeps them encrypted.
+// On Linux and the BSDs, the saved logins are one item in the system keyring (Secret Service, e.g. GNOME Keyring), which
+// keeps them encrypted. macOS keeps them in the keychain, Windows in a file that DPAPI encrypts.
+#[cfg(target_os = "macos")]
+pub use crate::saved_logins_macos::{read_keyring, write_keyring};
+#[cfg(windows)]
+pub use crate::saved_logins_windows::{read_keyring, write_keyring};
+
 // ponytail: talks to the keyring through libsecret's secret-tool instead of D-Bus; link libsecret if that's too slow.
+#[cfg(not(any(target_os = "macos", windows)))]
 const KEYRING_ATTRIBUTES: [&str; 4] = ["application", "org.ladybird.Ladybird", "type", "saved-logins"];
+#[cfg(not(any(target_os = "macos", windows)))]
 const KEYRING_LABEL: &str = "--label=Roqu Browser saved logins";
 
 /// The saved logins as their JSON, empty while there are none.
+#[cfg(not(any(target_os = "macos", windows)))]
 pub fn read_keyring() -> Result<Vec<u8>, KeyringError> {
     let output = std::process::Command::new("secret-tool")
         .arg("lookup")
@@ -271,6 +280,7 @@ pub fn read_keyring() -> Result<Vec<u8>, KeyringError> {
 }
 
 /// Replaces the saved logins with `json`.
+#[cfg(not(any(target_os = "macos", windows)))]
 pub fn write_keyring(json: &[u8]) -> Result<(), KeyringError> {
     use std::io::Write;
     let mut child = std::process::Command::new("secret-tool")
@@ -383,6 +393,25 @@ pub unsafe extern "C" fn webview_write_saved_logins_keyring(json: FfiBytes) -> F
     abort_on_panic(|| ffi_keyring_result(write_keyring(unsafe { json.as_slice() })))
 }
 
+/// Asks the user to confirm who they are in Windows' security dialog, with `message` saying why. Blocks until the
+/// user has answered; false where that isn't Windows.
+///
+/// # Safety
+/// The bytes are valid for the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn webview_verify_windows_user(message: FfiBytes) -> bool {
+    // SAFETY: The caller says so.
+    let message = unsafe { message.to_string_lossy() };
+    abort_on_panic(|| verify_windows_user(&message))
+}
+
+#[cfg(windows)]
+use crate::saved_logins_windows::verify_user as verify_windows_user;
+#[cfg(not(windows))]
+fn verify_windows_user(_message: &str) -> bool {
+    false
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn webview_can_check_user_password() -> bool {
     abort_on_panic(can_check_user_password)
@@ -424,6 +453,7 @@ pub fn write_new_private_file(
     bytes: &[u8],
 ) -> std::io::Result<std::path::PathBuf> {
     use std::io::Write;
+    #[cfg(unix)]
     use std::os::unix::fs::OpenOptionsExt;
     for number in 1.. {
         let name = match number {
@@ -431,12 +461,12 @@ pub fn write_new_private_file(
             _ => format!("{stem} ({number}).{extension}"),
         };
         let path = directory.join(name);
-        match std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .open(&path)
-        {
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        // NB: On Windows, a new file in the user's Downloads gets the folder's access list, the user's own.
+        #[cfg(unix)]
+        options.mode(0o600);
+        match options.open(&path) {
             Ok(mut file) => {
                 file.write_all(bytes)?;
                 return Ok(path);
@@ -467,7 +497,8 @@ pub unsafe extern "C" fn webview_export_saved_logins_csv(
         // SAFETY: The caller says so.
         let directory = unsafe { directory.to_string_lossy() };
         let csv = login_csv(&logins_from(&strings));
-        let Ok(path) = write_new_private_file(directory.as_ref(), "Roqu Browser passwords", "csv", csv.as_bytes()) else {
+        let Ok(path) = write_new_private_file(directory.as_ref(), "Roqu Browser passwords", "csv", csv.as_bytes())
+        else {
             return false;
         };
         let path = path.to_string_lossy();

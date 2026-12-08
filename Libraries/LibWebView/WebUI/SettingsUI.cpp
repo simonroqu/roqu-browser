@@ -978,7 +978,17 @@ static Optional<size_t> find_saved_login(Vector<SavedLogin> const& logins, JsonO
 void SettingsUI::load_saved_logins()
 {
     JsonObject data;
-    data.set("canCheckPassword"sv, can_check_user_password());
+    switch (saved_logins_unlock_method()) {
+    case SavedLoginsUnlock::LoginPassword:
+        data.set("unlockMethod"sv, "password"sv);
+        break;
+    case SavedLoginsUnlock::System:
+        data.set("unlockMethod"sv, "system"sv);
+        break;
+    case SavedLoginsUnlock::Unavailable:
+        data.set("unlockMethod"sv, "none"sv);
+        break;
+    }
     auto logins = read_saved_logins_from_keyring();
     if (logins.is_error()) {
         data.set("failed"sv, MUST(String::formatted("{}", logins.error())));
@@ -1046,35 +1056,51 @@ void SettingsUI::unlock_saved_logins(JsonValue const& data)
 {
     if (!data.is_object())
         return;
+    auto request_object = data.as_object().get_object("request"sv);
+    auto request = request_object.has_value() ? Optional<JsonObject> { *request_object } : Optional<JsonObject> {};
+    auto finish = [weak_this = make_weak_ptr<SettingsUI>(), request = move(request)](bool is_verified) mutable {
+        if (auto self = weak_this.strong_ref())
+            self->finish_unlocking_saved_logins(is_verified, request);
+    };
+
+    switch (saved_logins_unlock_method()) {
+    case SavedLoginsUnlock::System: {
+        auto is_export = request.has_value() && request->get_string("action"sv) == "export"sv;
+        verify_user_with_system(is_export ? "export your saved passwords"_string : "show your saved passwords"_string, move(finish));
+        return;
+    }
+    case SavedLoginsUnlock::LoginPassword:
+        break;
+    case SavedLoginsUnlock::Unavailable:
+        return;
+    }
+
     auto password = data.as_object().get_string("password"sv);
-    auto request = data.as_object().get_object("request"sv);
     if (!password.has_value())
         return;
-
     // NB: PAM takes a moment to answer a wrong password, on purpose, which the page waits for on a thread of its own.
     auto thread = Threading::Thread::construct("Login password check"sv,
-        [weak_this = make_weak_ptr<SettingsUI>(), main_thread_event_loop = Core::EventLoop::current_weak(),
-            password = password.release_value(), request = request.has_value() ? Optional<JsonObject> { *request } : Optional<JsonObject> {}]() mutable -> intptr_t {
+        [main_thread_event_loop = Core::EventLoop::current_weak(), password = password.release_value(), finish = move(finish)]() mutable -> intptr_t {
             auto correct = check_user_password(password);
-            main_thread_event_loop->deferred_invoke([weak_this = move(weak_this), correct, request = move(request)] {
-                auto self = weak_this.strong_ref();
-                if (!self)
-                    return;
-                if (!correct) {
-                    self->async_send_message("savedLoginsUnlockFailed"sv, JsonValue {});
-                    return;
-                }
-                self->m_saved_logins_unlocked_until = MonotonicTime::now_coarse() + SAVED_LOGINS_UNLOCK_DURATION;
-                self->async_send_message("savedLoginsUnlocked"sv, JsonValue {});
-                if (request.has_value() && request->get_string("action"sv) == "export"sv)
-                    self->export_saved_logins();
-                else if (request.has_value())
-                    self->send_saved_login_password(*request);
-            });
+            main_thread_event_loop->deferred_invoke([finish = move(finish), correct] mutable { finish(correct); });
             return 0;
         });
     thread->start();
     thread->detach();
+}
+
+void SettingsUI::finish_unlocking_saved_logins(bool is_verified, Optional<JsonObject> const& request)
+{
+    if (!is_verified) {
+        async_send_message("savedLoginsUnlockFailed"sv, JsonValue {});
+        return;
+    }
+    m_saved_logins_unlocked_until = MonotonicTime::now_coarse() + SAVED_LOGINS_UNLOCK_DURATION;
+    async_send_message("savedLoginsUnlocked"sv, JsonValue {});
+    if (request.has_value() && request->get_string("action"sv) == "export"sv)
+        write_saved_logins_export();
+    else if (request.has_value())
+        send_saved_login_password(*request);
 }
 
 void SettingsUI::update_saved_login(JsonValue const& data)
@@ -1162,15 +1188,16 @@ void SettingsUI::add_saved_login(JsonValue const& data)
     load_saved_logins();
 }
 
-// Writes every password to a plain CSV in Downloads, so it is unlocked first, like showing one.
+// Writes every password to a plain CSV in Downloads, so the user confirms it each time, even while the list is unlocked.
 void SettingsUI::export_saved_logins()
 {
-    if (!saved_logins_unlocked()) {
-        JsonObject request;
-        request.set("action"sv, "export"sv);
-        async_send_message("savedLoginsLocked"sv, move(request));
-        return;
-    }
+    JsonObject request;
+    request.set("action"sv, "export"sv);
+    async_send_message("savedLoginsLocked"sv, move(request));
+}
+
+void SettingsUI::write_saved_logins_export()
+{
     auto logins = read_saved_logins_from_keyring();
     if (logins.is_error()) {
         async_send_message("savedLoginFailed"sv, "Roqu Browser could not read the saved passwords from the keyring."_string);
