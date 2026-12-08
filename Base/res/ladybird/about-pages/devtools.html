@@ -126,6 +126,77 @@
             .panel-icon.sources { color: var(--warning-icon); }
             .panel-icon.network { color: var(--link); }
             .panel-icon.storage { color: var(--success); }
+            .panel-icon.accessibility { color: #0f9fb5; }
+
+            #source-header {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                padding: 4px 10px;
+                border-bottom: 1px solid var(--separator);
+            }
+
+            #source-header #source-title {
+                padding: 0;
+                border: none;
+            }
+
+            .file-icon.css {
+                background: var(--brand);
+                border-radius: 50%;
+            }
+
+            /* Accessibility: the tree of what assistive technology gets, and the selected node's details. */
+            #a11y-column {
+                flex: 3;
+                display: flex;
+                flex-direction: column;
+                min-width: 0;
+            }
+
+            #a11y-tree {
+                flex: 1;
+                overflow: auto;
+                padding: 4px 0;
+            }
+
+            #a11y-tree,
+            #a11y-tree * {
+                font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+                font-size: 12px;
+            }
+
+            .a11y-role {
+                color: #0f9fb5;
+                font-weight: 600;
+            }
+
+            .a11y-name {
+                color: var(--success);
+            }
+
+            .a11y-description {
+                color: var(--muted);
+            }
+
+            #a11y-details {
+                flex: 2;
+                overflow: auto;
+                padding: 8px 12px;
+                border-left: 1px solid var(--separator);
+            }
+
+            #a11y-details dl {
+                display: grid;
+                grid-template-columns: max-content 1fr;
+                gap: 4px 12px;
+                margin: 0 0 10px;
+            }
+
+            #a11y-details dt {
+                color: var(--muted);
+            }
 
             /* Errors and warnings of the console, counted on its switch. */
             .badge {
@@ -1410,6 +1481,10 @@
                 <label><input type="radio" name="panel" value="sources" /><span class="panel-icon sources">{}</span>Sources</label>
                 <label><input type="radio" name="panel" value="network" /><span class="panel-icon network">⇅</span>Network</label>
                 <label><input type="radio" name="panel" value="storage" /><span class="panel-icon storage">◫</span>Storage</label>
+                <label
+                    ><input type="radio" name="panel" value="accessibility" /><span class="panel-icon accessibility">◉</span
+                    >Accessibility</label
+                >
             </div>
             <span class="spacer"></span>
             <span id="status" class="description"></span>
@@ -1587,7 +1662,10 @@
             </div>
             <div class="resizer" data-resize="source-list-pane" data-side="before"></div>
             <div id="source-view-pane">
-                <div id="source-title" class="description">Choose a script to see its code.</div>
+                <div id="source-header">
+                    <span id="source-title" class="description">Choose a script to see its code.</span>
+                    <button id="pretty-print" class="secondary-button" title="Lay out minified code to read" hidden>{ }</button>
+                </div>
                 <div id="source-view" tabindex="0" aria-label="The script's code"><div id="source-lines"></div></div>
             </div>
             <div class="resizer" data-resize="debugger-pane" data-side="after"></div>
@@ -1610,11 +1688,25 @@
                 <div id="scopes"><p class="description">Not paused.</p></div>
             </div>
         </div>
+        <div id="accessibility-panel" class="panel" hidden>
+            <div id="a11y-column">
+                <div class="panel-toolbar">
+                    <button id="a11y-refresh" class="secondary-button">Refresh</button>
+                    <span class="description">Roles, names and descriptions, as assistive technology gets them.</span>
+                </div>
+                <div id="a11y-tree" role="tree" aria-label="Accessibility tree"></div>
+            </div>
+            <div class="resizer" data-resize="a11y-details" data-side="after"></div>
+            <div id="a11y-details">
+                <p class="description">Select a node to see what it says.</p>
+            </div>
+        </div>
         </div>
         <div id="drawer-resizer" class="resizer horizontal" data-resize="drawer" hidden></div>
         <div id="drawer" hidden></div>
         <script src="resource://ladybird/about-pages/devtools.js" type="module"></script>
         <script src="resource://ladybird/about-pages/devtools-layout.js" type="module"></script>
+        <script src="resource://ladybird/about-pages/devtools-accessibility.js" type="module"></script>
         <script src="resource://ladybird/about-pages/devtools-sources.js" type="module"></script>
         <script src="resource://ladybird/about-pages/devtools-storage.js" type="module"></script>
         <script src="resource://ladybird/about-pages/devtools-network.js" type="module"></script>

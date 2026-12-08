@@ -40,6 +40,7 @@ set(ABOUT_PAGES
     devtools-storage.js
     devtools-sources.js
     devtools-layout.js
+    devtools-accessibility.js
     downloads.html
     history.html
     licenses.html

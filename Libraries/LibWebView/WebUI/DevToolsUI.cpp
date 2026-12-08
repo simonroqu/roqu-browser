@@ -20,6 +20,8 @@
 #include <LibWebView/ViewImplementation.h>
 #include <LibWebView/WebUI/DevToolsUI.h>
 
+#include <RustFFI.h>
+
 namespace WebView {
 
 // NB: The browser implements these for the DevTools server, privately; they're public on the interface.
@@ -80,6 +82,19 @@ void DevToolsUI::register_interfaces()
     });
     register_interface("editStorage"sv, [this](auto const& data) {
         edit_storage(data);
+    });
+    register_interface("loadAccessibility"sv, [this](auto const&) {
+        load_accessibility();
+    });
+    register_interface("loadStyleSheets"sv, [this](auto const&) {
+        load_style_sheets();
+    });
+    register_interface("loadStyleSheet"sv, [this](auto const& data) {
+        if (auto index = data.template get_integer<size_t>(); m_tab_id.has_value() && index.has_value() && *index < m_style_sheets.size())
+            delegate().retrieve_style_sheet_source(tab_description(*m_tab_id), m_style_sheets[*index]);
+    });
+    register_interface("prettyPrint"sv, [this](auto const& data) {
+        pretty_print(data);
     });
     register_interface("loadSources"sv, [this](auto const&) {
         load_sources();
@@ -315,6 +330,8 @@ void DevToolsUI::detach()
     if (exchange(m_debugger_attached, false))
         delegate().detach_debugger(description);
     delegate().stop_listening_for_sources(description);
+    delegate().stop_listening_for_style_sheet_sources(description);
+    m_style_sheets.clear();
     delegate().stop_listening_for_console_messages(description);
     delegate().stop_listening_for_network_events(description);
     delegate().stop_listening_for_navigation_events(description);
@@ -1189,6 +1206,100 @@ void DevToolsUI::debugger_request(JsonValue const& data)
             self->async_send_message("frameEvaluated"sv, move(reply));
         });
     }
+}
+
+void DevToolsUI::load_accessibility()
+{
+    if (!m_tab_id.has_value())
+        return;
+    delegate().inspect_accessibility_tree(tab_description(*m_tab_id), [weak_this = make_weak_ptr<DevToolsUI>()](ErrorOr<JsonValue> tree) {
+        auto self = weak_this.strong_ref();
+        if (!self)
+            return;
+        if (tree.is_error())
+            self->async_send_message("accessibilityFailed"sv, MUST(String::formatted("{}", tree.error())));
+        else
+            self->async_send_message("accessibilityTree"sv, tree.release_value());
+    });
+}
+
+static StringView style_sheet_type_name(Web::CSS::StyleSheetIdentifier::Type type)
+{
+    switch (type) {
+    case Web::CSS::StyleSheetIdentifier::Type::StyleElement:
+        return "style"sv;
+    case Web::CSS::StyleSheetIdentifier::Type::LinkElement:
+        return "link"sv;
+    case Web::CSS::StyleSheetIdentifier::Type::ImportRule:
+        return "import"sv;
+    case Web::CSS::StyleSheetIdentifier::Type::UserAgent:
+        return "browser"sv;
+    case Web::CSS::StyleSheetIdentifier::Type::UserStyle:
+        return "user"sv;
+    }
+    return "style"sv;
+}
+
+// The page's style sheets, by their index here, which the panel asks a sheet's text with.
+void DevToolsUI::load_style_sheets()
+{
+    if (!m_tab_id.has_value())
+        return;
+    auto description = tab_description(*m_tab_id);
+    delegate().listen_for_style_sheet_sources(description, [weak_this = make_weak_ptr<DevToolsUI>()](Web::CSS::StyleSheetIdentifier const& identifier, Utf16String text) {
+        auto self = weak_this.strong_ref();
+        if (!self)
+            return;
+        auto index = self->m_style_sheets.find_first_index_if([&](auto const& sheet) {
+            return sheet.type == identifier.type && sheet.dom_element_unique_id == identifier.dom_element_unique_id && sheet.url == identifier.url;
+        });
+        if (!index.has_value())
+            return;
+        JsonObject reply;
+        reply.set("index"sv, *index);
+        reply.set("text"sv, text.to_utf8());
+        self->async_send_message("styleSheet"sv, move(reply));
+    });
+    delegate().retrieve_style_sheets(description, [weak_this = make_weak_ptr<DevToolsUI>()](auto result) {
+        auto self = weak_this.strong_ref();
+        if (!self)
+            return;
+        JsonArray sheets;
+        if (!result.is_error()) {
+            self->m_style_sheets = result.release_value();
+            for (size_t i = 0; i < self->m_style_sheets.size(); ++i) {
+                auto const& sheet = self->m_style_sheets[i];
+                // The browser's own sheets aren't the page's.
+                if (sheet.type == Web::CSS::StyleSheetIdentifier::Type::UserAgent)
+                    continue;
+                JsonObject object;
+                object.set("index"sv, i);
+                object.set("type"sv, style_sheet_type_name(sheet.type));
+                if (sheet.url.has_value())
+                    object.set("url"sv, sheet.url->to_utf8());
+                object.set("rules"sv, sheet.rule_count);
+                sheets.must_append(move(object));
+            }
+        }
+        self->async_send_message("styleSheets"sv, move(sheets));
+    });
+}
+
+// {key, text, css}: the text laid out to read (pretty_print.rs), back as "prettyPrinted" with the key.
+void DevToolsUI::pretty_print(JsonValue const& data)
+{
+    if (!data.is_object())
+        return;
+    auto const& request = data.as_object();
+    auto text = request.get_string("text"sv).value_or({});
+    String result;
+    FFI::webview_pretty_print({ text.bytes().data(), text.bytes().size() }, request.get_bool("css"sv).value_or(false), &result, [](void* context, FFI::FfiBytes bytes) {
+        *static_cast<String*>(context) = MUST(String::from_utf8(StringView { bytes.data, bytes.length }));
+    });
+    JsonObject reply;
+    reply.set("key"sv, request.get_string("key"sv).value_or({}));
+    reply.set("text"sv, move(result));
+    async_send_message("prettyPrinted"sv, move(reply));
 }
 
 }
