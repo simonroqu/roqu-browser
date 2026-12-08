@@ -24,6 +24,7 @@
 #include <UI/Qt/BackgroundTabLoader.h>
 #include <UI/Qt/BrowserWindow.h>
 #include <UI/Qt/ChromeLayout.h>
+#include <UI/Qt/ChromeLayoutSpec.h>
 #include <UI/Qt/ChromeStyle.h>
 #include <UI/Qt/DevToolsBanner.h>
 #include <UI/Qt/ExtensionPopover.h>
@@ -830,13 +831,12 @@ void BrowserWindow::update_tabs_display()
         update();
     }
 
-    m_tabs_container->set_vertical_tabs_enabled(settings.vertical_tabs_enabled);
+    // personal: The layout says where everything goes, and is taken at once, so the chrome is never laid out for a mix
+    //           of two layouts.
+    m_tabs_container->set_layout_spec(chrome_layout_spec(settings));
     m_tabs_container->set_vertical_tabs_expanded(m_sidebar_expanded);
     m_tabs_container->set_vertical_tabs_expand_on_hover(settings.vertical_tabs_expand_on_hover);
-    m_tabs_container->set_vertical_tabs_position(position);
-    m_tabs_container->set_everything_in_sidebar(settings.everything_in_sidebar);
     m_tabs_container->tab_bar()->set_horizontal_tab_min_width_preset(settings.horizontal_tab_min_width_preset);
-    m_tabs_container->set_compact_top_bar(settings.compact_top_bar);
 }
 
 void BrowserWindow::toggle_sidebar()

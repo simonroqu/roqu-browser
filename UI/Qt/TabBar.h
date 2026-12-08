@@ -19,6 +19,7 @@
 #include <AK/kmalloc.h>
 #include <LibWebView/BrowsingSession.h>
 #include <LibWebView/Settings.h>
+#include <UI/Qt/ChromeLayoutSpec.h>
 #include <UI/Qt/BookmarksBar.h>
 #include <UI/Qt/NotificationBar.h>
 #include <UI/Qt/PageHost.h>
@@ -389,6 +390,9 @@ public:
     QWidget& page_column() const { return *m_page_column; }
     ExtensionSidePanel* extension_side_panel() const { return m_extension_side_panel; }
     void set_extension_side_panel(ExtensionSidePanel*);
+    // personal: Takes the layout of the chrome, which says where everything goes (see ChromeLayoutSpec).
+    void set_layout_spec(ChromeLayoutSpec const&);
+    ChromeLayoutSpec const& layout_spec() const { return m_layout_spec; }
     // personal: With the tabs along the top, the toolbar sits in the tab strip, before the tabs.
     void set_compact_top_bar(bool);
     void set_vertical_tabs_expanded(bool);
@@ -563,6 +567,7 @@ private:
     bool m_vertical_tabs_enabled { false };
     bool m_everything_in_sidebar { false };
     bool m_compact_top_bar { false };
+    ChromeLayoutSpec m_layout_spec;
     bool compact_top_bar_shown() const;
     void update_compact_field_width();
     bool m_vertical_tabs_expanded { true };
