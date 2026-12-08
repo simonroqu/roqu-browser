@@ -38,6 +38,7 @@
 #include <QWidget>
 
 class QAction;
+class QSplitter;
 class QColorDialog;
 class QDialog;
 class QFileDialog;
@@ -107,6 +108,19 @@ public:
     }
 
     bool is_loaded() const { return m_view != nullptr; }
+
+    // personal: Roqu's own DevTools (about:devtools), docked below the page. Opening them the first time attaches them
+    // to the page; hiding them keeps what they collected.
+    void toggle_devtools();
+    // The page's view and the DevTools', for what the window passes on to every view it shows.
+    template<typename Callback>
+    void for_each_view(Callback&& callback)
+    {
+        if (m_view)
+            callback(*m_view);
+        if (m_devtools_view)
+            callback(*m_devtools_view);
+    }
     // Builds the tab's view and toolbar, and restores its history, if it hasn't loaded yet.
     void ensure_loaded();
 
@@ -257,6 +271,8 @@ private:
     QPointer<Tab> m_tab_to_activate_on_close;
     QPointer<LocationEdit> m_location_edit;
     WebContentView* m_view { nullptr };
+    WebContentView* m_devtools_view { nullptr };
+    QSplitter* m_devtools_splitter { nullptr };
     FindInPageWidget* m_find_in_page { nullptr };
     Optional<WakeLock::DisplaySleepInhibitor> m_screen_display_sleep_inhibitor;
     BrowserWindow* m_window { nullptr };

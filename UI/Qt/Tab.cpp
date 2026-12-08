@@ -67,6 +67,7 @@
 #include <QPixmap>
 #include <QPushButton>
 #include <QResizeEvent>
+#include <QSplitter>
 #include <QTimeEdit>
 #include <QTimer>
 #include <QToolButton>
@@ -237,7 +238,12 @@ void Tab::initialize(Optional<u64> hub_view_id)
     m_hover_label->setContentsMargins(4, 2, 4, 2);
     m_hover_label->setAutoFillBackground(true);
 
-    tab_layout->addWidget(m_view);
+    // personal: The page shares the tab with Roqu's DevTools, below it, once they're open.
+    m_devtools_splitter = new QSplitter(Qt::Vertical, this);
+    m_devtools_splitter->setChildrenCollapsible(false);
+    m_devtools_splitter->setHandleWidth(1);
+    m_devtools_splitter->addWidget(m_view);
+    tab_layout->addWidget(m_devtools_splitter);
 
     // NB: A page can block many requests in a burst while it loads, so the open popover catches up with them at most
     //     ten times a second rather than for each one.
@@ -1218,6 +1224,38 @@ void Tab::set_window(BrowserWindow& window)
     m_view->set_window_size({ window.width(), window.height() });
 }
 
+void Tab::toggle_devtools()
+{
+    if (!is_loaded())
+        return;
+    if (m_devtools_view) {
+        auto show = m_devtools_view->isHidden();
+        m_devtools_view->setVisible(show);
+        if (show)
+            m_devtools_view->setFocus();
+        else
+            m_view->setFocus();
+        return;
+    }
+
+    auto initial_state = WebContentViewInitialState {
+        .is_private = m_window->is_private(),
+        .maximum_frames_per_second = m_window->refresh_rate(),
+        .display_id = m_window->display_id(),
+        .high_dynamic_range_headroom = m_window->high_dynamic_range_headroom(),
+        .owner_view_id = m_view->view_id(),
+        .is_tab = false,
+    };
+    m_devtools_view = new WebContentView(this, {}, initial_state);
+    m_devtools_splitter->addWidget(m_devtools_view);
+    update_chrome_style();
+    // The page keeps two thirds of the tab.
+    auto height = m_devtools_splitter->height();
+    m_devtools_splitter->setSizes({ height * 2 / 3, height / 3 });
+    m_devtools_view->load(URL::Parser::basic_parse(ByteString::formatted("about:devtools?tab={}", m_view->view_id())).release_value());
+    m_devtools_view->setFocus();
+}
+
 void Tab::set_pinned(bool pinned)
 {
     m_is_pinned = pinned;
@@ -1668,6 +1706,12 @@ void Tab::update_chrome_style()
         hover_surface, hover_text, hover_border, m_hover_text_is_on_right ? "left" : "right", HOVER_TEXT_CORNER_RADIUS);
     if (m_hover_label->styleSheet() != hover_label_style)
         m_hover_label->setStyleSheet(hover_label_style);
+    // personal: The line between the page and Roqu's DevTools is a separator like the others.
+    if (m_devtools_splitter) {
+        auto splitter_style = qformatted("QSplitter::handle {{ background: {}; }}", ChromeStyle::style_sheet_color(ChromeStyle::chrome_separator(Theme::chrome_palette(*this))));
+        if (m_devtools_splitter->styleSheet() != splitter_style)
+            m_devtools_splitter->setStyleSheet(splitter_style);
+    }
     m_is_updating_chrome_style = false;
 }
 

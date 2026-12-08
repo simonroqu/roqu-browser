@@ -463,13 +463,21 @@ void Application::create_application_actions(PageOptions const& options)
     m_view_source_action->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_U));
 #endif
 
-    m_toggle_devtools_action = add_menu_action(*m_inspect_menu, "Enable DevTools"sv, []() {
-        HubConnection::the().async_toggle_devtools_enabled();
+    // personal: Roqu's own DevTools, docked below the tab, take the shortcuts that open DevTools in other browsers.
+    auto* roqu_devtools_action = add_menu_action(*m_inspect_menu, "Toggle DevTools"sv, [this]() {
+        if (auto* tab = active_tab())
+            tab->toggle_devtools();
     });
-    m_toggle_devtools_action->setShortcuts({
-        QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_I),
-        QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_C),
+    roqu_devtools_action->setShortcuts({
         QKeySequence(Qt::Key_F12),
+        QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_I),
+        QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_J),
+    });
+
+    // personal: Roqu's own DevTools replace Firefox's (over the DevTools server), so the action that switches the server
+    //           on is in no menu. It stays for the code that updates it; the server is still there behind --devtools.
+    m_toggle_devtools_action = make_action("Enable Firefox DevTools"sv, []() {
+        HubConnection::the().async_toggle_devtools_enabled();
     });
     update_devtools_action(options.devtools_enabled);
 
@@ -762,7 +770,7 @@ void Application::update_actions_for_active_view() const
 
 void Application::update_devtools_action(bool enabled)
 {
-    m_toggle_devtools_action->setText(enabled ? "Disable DevTools" : "Enable DevTools");
+    m_toggle_devtools_action->setText(enabled ? "Disable Firefox DevTools" : "Enable Firefox DevTools");
 }
 
 void Application::update_website_color_scheme_actions()

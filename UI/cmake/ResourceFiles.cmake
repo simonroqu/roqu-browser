@@ -33,6 +33,8 @@ set(ABOUT_PAGES
     bookmarks.html
     certificate.html
     crashes.html
+    devtools.html
+    devtools.js
     downloads.html
     history.html
     licenses.html
