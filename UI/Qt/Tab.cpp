@@ -1455,7 +1455,7 @@ void Tab::update_page_frame()
 {
     if (!m_view)
         return;
-    auto is_framed = !m_window->isFullScreen();
+    auto is_framed = Application::settings().appearance().show_page_frame && !m_window->isFullScreen();
     auto width = is_framed ? PAGE_FRAME_WIDTH : 0;
     layout()->setContentsMargins(width, width, width, width);
     m_view->set_corner_rounding(is_framed ? PAGE_CORNER_RADIUS : 0, page_frame_color(*this));

@@ -2456,7 +2456,9 @@ void BrowserWindow::appearance_changed()
 
     for_each_tab([](Tab& tab) {
         tab.view().update_palette();
+        tab.update_page_frame();
     });
+    m_tabs_container->page_frame_changed();
 }
 
 void BrowserWindow::new_tab_page_url_changed()

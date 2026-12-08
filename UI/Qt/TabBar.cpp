@@ -5386,7 +5386,14 @@ void TabWidget::rebuild_layout_for_vertical_tabs()
     }
 }
 
-// personal: No divider runs along the sidebar's edge toward the page, which the frame around the page sets apart.
+void TabWidget::page_frame_changed()
+{
+    update_chrome_style();
+    m_vertical_tab_bar_column->update();
+}
+
+// A divider runs along the sidebar's edge toward the page.
+// personal: Not with the frame around the page, which sets the page apart.
 void TabWidget::paint_vertical_tabs_column()
 {
     QPainter painter(m_vertical_tab_bar_column);
@@ -5396,14 +5403,23 @@ void TabWidget::paint_vertical_tabs_column()
 
     auto const& chrome = Theme::chrome(*this);
     auto column_rect = m_vertical_tab_bar_column->rect();
+    auto page_edge_x = vertical_tabs_are_on_right() ? column_rect.left() : column_rect.right();
+    auto divider_color = chrome.divider;
+    if (Application::settings().appearance().show_page_frame)
+        divider_color = Qt::transparent;
 
     // NB: While the sidebar opens or closes, its top row turns between its own color and the toolbar's, which the
     //     collapsed sidebar sits below, so that the corner doesn't change color at once as the layout switches.
+    auto top_row_height = 0;
     if (m_vertical_tabs_toggling) {
         auto collapsedness = vertical_tabs_toggle_collapsedness();
-        auto top_row_height = WindowToolbar::toolbar_height(should_show_window_controls_in_tab_toolbar());
+        top_row_height = WindowToolbar::toolbar_height(should_show_window_controls_in_tab_toolbar());
         painter.fillRect(QRect(0, 0, column_rect.width(), top_row_height), ChromeStyle::mix(chrome.sidebar, chrome.toolbar, collapsedness));
+        auto faded_divider = divider_color;
+        faded_divider.setAlphaF(faded_divider.alphaF() * (1 - collapsedness));
+        painter.fillRect(QRect(page_edge_x, 0, 1, top_row_height), faded_divider);
     }
+    painter.fillRect(QRect(page_edge_x, top_row_height, 1, column_rect.height() - top_row_height), divider_color);
 }
 
 void TabWidget::update_vertical_tabs_column_margins()
@@ -5803,6 +5819,10 @@ void TabWidget::update_chrome_style()
 
     m_is_updating_chrome_style = true;
     auto style_sheet = ChromeStyle::tab_widget_style_sheet(Theme::chrome_palette(*this));
+    // personal: The frame around the page sets the sidebar apart without a line along its edge.
+    if (Application::settings().appearance().show_page_frame)
+        style_sheet += "QWidget#LadybirdVerticalTabBar { border-right-color: transparent; }"
+                       "QWidget#LadybirdVerticalTabBar[verticalTabsPosition=\"right\"] { border-left-color: transparent; }";
     m_tab_bar_row->setStyleSheet(style_sheet);
     m_vertical_tab_bar_column->setStyleSheet(style_sheet);
     m_vertical_tabs_content_separator->setStyleSheet(style_sheet);

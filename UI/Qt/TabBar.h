@@ -322,6 +322,8 @@ public:
     LadybirdButton& ladybird_button() const { return *m_ladybird_button; }
 
     TabBar* tab_bar() const { return m_tab_bar; }
+    // personal: Restyles the sidebar's edge after the page frame was switched on or off.
+    void page_frame_changed();
 
     // Whether a tab dragged to a position, in the given widget, lands in the tab strip rather than leaving it.
     bool tab_drop_area_contains(QWidget const&, QPoint position) const;
