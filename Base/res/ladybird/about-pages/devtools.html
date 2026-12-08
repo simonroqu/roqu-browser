@@ -43,6 +43,10 @@
                 width: 220px;
             }
 
+            #dock label {
+                padding: 0 8px;
+            }
+
             .toolbar .spacer {
                 flex: 1;
             }
@@ -609,6 +613,11 @@
             </span>
             <span class="spacer"></span>
             <span id="status" class="description"></span>
+            <div id="dock" class="segmented" role="radiogroup" aria-label="Where DevTools dock">
+                <label title="Dock to the left"><input type="radio" name="dock" value="left" />◧</label>
+                <label title="Dock to the bottom"><input type="radio" name="dock" value="bottom" />⬓</label>
+                <label title="Dock to the right"><input type="radio" name="dock" value="right" />◨</label>
+            </div>
         </div>
 
         <div id="console-panel" class="panel">
