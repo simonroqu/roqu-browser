@@ -161,6 +161,8 @@ public:
     // How much the page is dimmed under a page dialog, from 0 to 1, where the page is presented above anything Qt paints
     // over it.
     void set_page_dim(qreal);
+    // personal: Rounds the page's corners, which then show the color of the frame around the page.
+    void set_corner_rounding(int radius, QColor color);
     // A card that floats over the page, such as the find bar. Qt paints it above the page, so whatever presents the
     // page above Qt's painting steps aside while it shows.
     void add_floating_surface(QWidget&);
@@ -212,6 +214,9 @@ signals:
     void urls_dropped(QList<QUrl> const&);
 
 private:
+    int m_corner_radius { 0 };
+    QColor m_corner_color;
+
     // ^RemoteView
     virtual void did_request_context_menu(WebView::ContextMenuRequest const&) override;
     virtual Optional<ScreenRects> screen_rects() const override;

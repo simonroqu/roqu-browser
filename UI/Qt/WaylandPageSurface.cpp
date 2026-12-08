@@ -13,8 +13,11 @@
 
 #include <QGuiApplication>
 #include <QImage>
+#include <QPainter>
+#include <QPainterPath>
 #include <QPlatformSurfaceEvent>
 #include <QTimer>
+#include <QtMath>
 #include <QWindow>
 
 #include <libdrm/drm_fourcc.h>
@@ -87,6 +90,11 @@ WaylandPageSurface::WaylandPageSurface(Globals globals)
     auto* empty_region = wl_compositor_create_region(m_globals.compositor);
     wl_surface_set_input_region(m_surface, empty_region);
     wl_surface_set_input_region(m_overlay_surface, empty_region);
+    for (auto& corner : m_corners) {
+        corner.surface = wl_compositor_create_surface(m_globals.compositor);
+        corner.viewport = wp_viewporter_get_viewport(m_globals.viewporter, corner.surface);
+        wl_surface_set_input_region(corner.surface, empty_region);
+    }
     wl_region_destroy(empty_region);
 }
 
@@ -109,6 +117,10 @@ WaylandPageSurface::~WaylandPageSurface()
 
     for (auto* buffer : m_overlay_buffers)
         wl_buffer_destroy(buffer);
+    for (auto& corner : m_corners) {
+        wp_viewport_destroy(corner.viewport);
+        wl_surface_destroy(corner.surface);
+    }
     wp_viewport_destroy(m_overlay_viewport);
     wl_surface_destroy(m_overlay_surface);
     wp_viewport_destroy(m_viewport);
@@ -177,6 +189,9 @@ bool WaylandPageSurface::ensure_subsurface(QWindow& parent)
     // NB: A new subsurface goes on top of its siblings, so the overlay is above the page. It stays synchronized, so
     //     that what it shows and where it shows it change together.
     m_overlay_subsurface = wl_subcompositor_get_subsurface(m_globals.subcompositor, m_overlay_surface, parent_surface);
+    // NB: The corners go on top of the page and its overlay.
+    for (auto& corner : m_corners)
+        corner.subsurface = wl_subcompositor_get_subsurface(m_globals.subcompositor, corner.surface, parent_surface);
     m_parent_surface = parent_surface;
     m_parent_surface_id = wl_proxy_get_id(reinterpret_cast<wl_proxy*>(parent_surface));
     return true;
@@ -198,6 +213,12 @@ void WaylandPageSurface::destroy_subsurface()
     if (m_overlay_subsurface) {
         wl_subsurface_destroy(m_overlay_subsurface);
         m_overlay_subsurface = nullptr;
+    }
+    for (auto& corner : m_corners) {
+        if (corner.subsurface) {
+            wl_subsurface_destroy(corner.subsurface);
+            corner.subsurface = nullptr;
+        }
     }
     m_parent_surface = nullptr;
     m_parent_surface_id = 0;
@@ -451,11 +472,13 @@ WaylandPageSurface::PresentResult WaylandPageSurface::present(QWindow& parent, F
     m_presented_buffer = buffer;
     m_presented_source = frame.source;
     m_presented_destination = frame.destination;
+    show_corners({ frame.position, frame.destination });
     return PresentResult::Presented;
 }
 
 void WaylandPageSurface::hide()
 {
+    hide_corners();
     if (!m_is_attached)
         return;
     wl_surface_attach(m_surface, nullptr, 0, 0);
@@ -479,21 +502,18 @@ void WaylandPageSurface::set_synchronized(bool synchronized)
         wl_subsurface_set_desync(m_subsurface);
 }
 
-bool WaylandPageSurface::show_overlay(QWindow& parent, QImage const& image, QPoint position)
+wl_buffer* WaylandPageSurface::create_overlay_buffer(QImage const& image)
 {
-    if (image.isNull() || !ensure_subsurface(parent))
-        return false;
-
     // NB: Wayland's ARGB8888 is Qt's premultiplied ARGB32 on a little-endian machine.
     auto pixels = image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
     auto size = static_cast<size_t>(pixels.sizeInBytes());
     auto fd = memfd_create("ladybird-overlay", MFD_CLOEXEC);
     if (fd < 0)
-        return false;
+        return nullptr;
     auto* memory = ftruncate(fd, static_cast<off_t>(size)) == 0 ? mmap(nullptr, size, PROT_WRITE, MAP_SHARED, fd, 0) : MAP_FAILED;
     if (memory == MAP_FAILED) {
         ::close(fd);
-        return false;
+        return nullptr;
     }
     memcpy(memory, pixels.constBits(), size);
     munmap(memory, size);
@@ -507,6 +527,17 @@ bool WaylandPageSurface::show_overlay(QWindow& parent, QImage const& image, QPoi
     };
     wl_buffer_add_listener(buffer, &buffer_listener, this);
     m_overlay_buffers.append(buffer);
+    return buffer;
+}
+
+bool WaylandPageSurface::show_overlay(QWindow& parent, QImage const& image, QPoint position)
+{
+    if (image.isNull() || !ensure_subsurface(parent))
+        return false;
+
+    auto* buffer = create_overlay_buffer(image);
+    if (!buffer)
+        return false;
 
     auto logical_size = image.deviceIndependentSize().toSize();
     wl_subsurface_set_position(m_overlay_subsurface, position.x(), position.y());
@@ -525,6 +556,74 @@ void WaylandPageSurface::hide_overlay()
     wl_surface_attach(m_overlay_surface, nullptr, 0, 0);
     wl_surface_commit(m_overlay_surface);
     m_overlay_is_attached = false;
+}
+
+void WaylandPageSurface::set_corner_rounding(int radius, QColor color, qreal device_pixel_ratio)
+{
+    if (radius == m_corner_radius && color == m_corner_color && device_pixel_ratio == m_corner_device_pixel_ratio)
+        return;
+    m_corner_radius = radius;
+    m_corner_color = color;
+    m_corner_device_pixel_ratio = device_pixel_ratio;
+    hide_corners();
+    if (m_is_attached && m_position.has_value())
+        show_corners({ *m_position, m_presented_destination });
+}
+
+void WaylandPageSurface::show_corners(QRect page_rect)
+{
+    if (m_corner_radius <= 0 || !m_subsurface || page_rect.width() < 2 * m_corner_radius || page_rect.height() < 2 * m_corner_radius) {
+        hide_corners();
+        return;
+    }
+    if (m_corner_page_rect == page_rect)
+        return;
+
+    auto radius = m_corner_radius;
+    if (!m_corner_page_rect.has_value()) {
+        // One image holds all four corners: the frame's color around a circle.
+        auto pixels = qCeil(radius * m_corner_device_pixel_ratio);
+        QImage image(2 * pixels, 2 * pixels, QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::transparent);
+        {
+            QPainter painter(&image);
+            painter.setRenderHint(QPainter::Antialiasing);
+            QPainterPath frame;
+            frame.addRect(QRectF(image.rect()));
+            QPainterPath page;
+            page.addEllipse(QRectF(image.rect()));
+            painter.fillPath(frame.subtracted(page), m_corner_color);
+        }
+        for (size_t i = 0; i < m_corners.size(); ++i) {
+            auto* buffer = create_overlay_buffer(image.copy((i % 2) * pixels, (i / 2) * pixels, pixels, pixels));
+            if (!buffer)
+                return;
+            wp_viewport_set_destination(m_corners[i].viewport, radius, radius);
+            wl_surface_attach(m_corners[i].surface, buffer, 0, 0);
+            wl_surface_damage_buffer(m_corners[i].surface, 0, 0, INT32_MAX, INT32_MAX);
+            wl_surface_commit(m_corners[i].surface);
+        }
+    }
+
+    // NB: Like the page's, the corners' positions take effect when the browser window commits next.
+    auto right = page_rect.x() + page_rect.width() - radius;
+    auto bottom = page_rect.y() + page_rect.height() - radius;
+    wl_subsurface_set_position(m_corners[0].subsurface, page_rect.x(), page_rect.y());
+    wl_subsurface_set_position(m_corners[1].subsurface, right, page_rect.y());
+    wl_subsurface_set_position(m_corners[2].subsurface, page_rect.x(), bottom);
+    wl_subsurface_set_position(m_corners[3].subsurface, right, bottom);
+    m_corner_page_rect = page_rect;
+}
+
+void WaylandPageSurface::hide_corners()
+{
+    if (!m_corner_page_rect.has_value())
+        return;
+    for (auto& corner : m_corners) {
+        wl_surface_attach(corner.surface, nullptr, 0, 0);
+        wl_surface_commit(corner.surface);
+    }
+    m_corner_page_rect.clear();
 }
 
 void WaylandPageSurface::overlay_buffer_released(void* data, wl_buffer* buffer)

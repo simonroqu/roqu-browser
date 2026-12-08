@@ -96,6 +96,9 @@ public:
     Tab(BrowserWindow* window, DeferredTab);
     virtual ~Tab() override;
 
+    // personal: The page sits in a frame of the chrome's color with rounded corners, except in full screen.
+    void update_page_frame();
+
     WebContentView& view()
     {
         VERIFY(m_view);
@@ -233,6 +236,7 @@ private:
     void activate_if_in_background();
     bool m_is_new_tab_entry { false };
     virtual void resizeEvent(QResizeEvent*) override;
+    virtual void paintEvent(QPaintEvent*) override;
     virtual void hideEvent(QHideEvent*) override;
     virtual void showEvent(QShowEvent*) override;
     virtual bool event(QEvent*) override;

@@ -1450,6 +1450,7 @@ void WebContentView::update_page_surface(PageSurfaceContent content)
         m_page_surface->set_synchronized(true);
 
     m_page_surface->forget_buffers_except(backing_stores().shared_image_buffers());
+    m_page_surface->set_corner_rounding(m_corner_radius, m_corner_color, device_pixel_ratio());
     auto result = m_page_surface->present(*parent, frame);
     if (result == WaylandPageSurface::PresentResult::Failed) {
         give_up_on_page_surface();

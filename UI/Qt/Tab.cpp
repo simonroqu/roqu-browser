@@ -76,6 +76,9 @@
 namespace Ladybird {
 
 static constexpr int HOVER_TEXT_CORNER_RADIUS = 4;
+// personal: The frame around the page.
+static constexpr int PAGE_FRAME_WIDTH = 6;
+static constexpr int PAGE_CORNER_RADIUS = 8;
 static constexpr int HOVER_TEXT_VERTICAL_PADDING = 2 + 1;
 
 // The calendar's month buttons get chevrons in the palette's text color, since the style's own arrows stay dark in dark
@@ -244,6 +247,7 @@ void Tab::initialize(Optional<u64> hub_view_id)
     m_devtools_splitter->setHandleWidth(1);
     m_devtools_splitter->addWidget(m_view);
     tab_layout->addWidget(m_devtools_splitter);
+    update_page_frame();
 
     // NB: A page can block many requests in a burst while it loads, so the open popover catches up with them at most
     //     ten times a second rather than for each one.
@@ -1438,10 +1442,38 @@ void Tab::update_tab_title()
     emit title_changed(tab_index(), title());
 }
 
+// The frame takes the color of the chrome beside the page: the sidebar's with vertical tabs, otherwise the toolbar's.
+static QColor page_frame_color(QWidget const& widget)
+{
+    auto palette = Theme::chrome_palette(widget);
+    if (Application::settings().tab_settings().vertical_tabs_enabled)
+        return ChromeStyle::chrome_sidebar_background(palette);
+    return ChromeStyle::chrome_background(palette);
+}
+
+void Tab::update_page_frame()
+{
+    if (!m_view)
+        return;
+    auto is_framed = !m_window->isFullScreen();
+    auto width = is_framed ? PAGE_FRAME_WIDTH : 0;
+    layout()->setContentsMargins(width, width, width, width);
+    m_view->set_corner_rounding(is_framed ? PAGE_CORNER_RADIUS : 0, page_frame_color(*this));
+    update();
+}
+
+void Tab::paintEvent(QPaintEvent*)
+{
+    QPainter painter(this);
+    painter.fillRect(rect(), page_frame_color(*this));
+}
+
 void Tab::tab_settings_changed()
 {
     if (!is_loaded())
         return;
+
+    update_page_frame();
 
     view().update_action_icons();
     apply_devtools_dock();

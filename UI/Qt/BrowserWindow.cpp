@@ -2439,6 +2439,8 @@ void BrowserWindow::changeEvent(QEvent* event)
             m_fullscreen_mode->exit(FullscreenMode::ExitInitiatedBy::UI);
         }
     }
+    if (event->type() == QEvent::PaletteChange || event->type() == QEvent::ApplicationPaletteChange || event->type() == QEvent::ThemeChange || event->type() == QEvent::WindowStateChange)
+        for_each_tab([](auto& tab) { tab.update_page_frame(); });
     QWidget::changeEvent(event);
 }
 

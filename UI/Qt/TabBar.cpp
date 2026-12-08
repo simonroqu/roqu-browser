@@ -5386,7 +5386,7 @@ void TabWidget::rebuild_layout_for_vertical_tabs()
     }
 }
 
-// A divider runs along the sidebar's edge toward the page.
+// personal: No divider runs along the sidebar's edge toward the page, which the frame around the page sets apart.
 void TabWidget::paint_vertical_tabs_column()
 {
     QPainter painter(m_vertical_tab_bar_column);
@@ -5396,20 +5396,14 @@ void TabWidget::paint_vertical_tabs_column()
 
     auto const& chrome = Theme::chrome(*this);
     auto column_rect = m_vertical_tab_bar_column->rect();
-    auto page_edge_x = vertical_tabs_are_on_right() ? column_rect.left() : column_rect.right();
 
     // NB: While the sidebar opens or closes, its top row turns between its own color and the toolbar's, which the
     //     collapsed sidebar sits below, so that the corner doesn't change color at once as the layout switches.
-    auto top_row_height = 0;
     if (m_vertical_tabs_toggling) {
         auto collapsedness = vertical_tabs_toggle_collapsedness();
-        top_row_height = WindowToolbar::toolbar_height(should_show_window_controls_in_tab_toolbar());
+        auto top_row_height = WindowToolbar::toolbar_height(should_show_window_controls_in_tab_toolbar());
         painter.fillRect(QRect(0, 0, column_rect.width(), top_row_height), ChromeStyle::mix(chrome.sidebar, chrome.toolbar, collapsedness));
-        auto faded_divider = chrome.divider;
-        faded_divider.setAlphaF(faded_divider.alphaF() * (1 - collapsedness));
-        painter.fillRect(QRect(page_edge_x, 0, 1, top_row_height), faded_divider);
     }
-    painter.fillRect(QRect(page_edge_x, top_row_height, 1, column_rect.height() - top_row_height), chrome.divider);
 }
 
 void TabWidget::update_vertical_tabs_column_margins()
