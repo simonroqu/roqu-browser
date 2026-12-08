@@ -324,9 +324,30 @@ void DevToolsUI::detach()
     delegate().did_disconnect_devtools_client(description);
 }
 
+// A string runs as the console's input; {code, tag} runs for another panel (editing a CSS rule), whose answer goes back
+// as "evaluatedFor" with the tag rather than to the console.
 void DevToolsUI::evaluate(JsonValue const& data)
 {
-    if (!m_tab_id.has_value() || !data.is_string())
+    if (!m_tab_id.has_value())
+        return;
+    if (data.is_object()) {
+        auto code = data.as_object().get_string("code"sv).value_or({});
+        auto tag = data.as_object().get_string("tag"sv).value_or({});
+        delegate().evaluate_javascript(tab_description(*m_tab_id), code, [weak_this = make_weak_ptr<DevToolsUI>(), tag](ErrorOr<DebuggerValue> result) {
+            auto self = weak_this.strong_ref();
+            if (!self)
+                return;
+            JsonObject reply;
+            reply.set("tag"sv, tag);
+            if (result.is_error())
+                reply.set("error"sv, MUST(String::formatted("{}", result.error())));
+            else
+                reply.set("value"sv, serialize_value(result.value()));
+            self->async_send_message("evaluatedFor"sv, move(reply));
+        });
+        return;
+    }
+    if (!data.is_string())
         return;
     delegate().evaluate_javascript(tab_description(*m_tab_id), data.as_string(), [weak_this = make_weak_ptr<DevToolsUI>()](ErrorOr<DebuggerValue> result) {
         auto self = weak_this.strong_ref();

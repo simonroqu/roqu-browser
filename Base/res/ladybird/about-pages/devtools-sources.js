@@ -24,9 +24,21 @@ const sources = new Map(); // key → source description
 const texts = new Map(); // key → its lines
 const breakpoints = new Map(); // key → Map(line → { condition })
 let selectedKey = null;
+// Breakpoints of the page before a navigation, by the script's URL: set again once the same script comes.
+const carriedBreakpoints = new Map(); // url → Map(line → { condition })
 let visible = false;
 let attached = false;
 let paused = null; // { frames, frame (index), line, key }
+
+function addSource(source) {
+    const key = keyOf(source);
+    sources.set(key, source);
+    const carried = source.url ? carriedBreakpoints.get(source.url) : null;
+    if (carried) {
+        carriedBreakpoints.delete(source.url);
+        for (const [line, { condition }] of carried) setBreakpoint(key, line, condition);
+    }
+}
 
 function nameOf(source) {
     const url = source.url ?? source.displayUrl;
@@ -392,10 +404,10 @@ document.addEventListener("devtools-panel", event => {
 document.addEventListener("WebUIMessage", event => {
     const { name, data } = event.detail;
     if (name === "sources") {
-        for (const source of data) sources.set(keyOf(source), source);
+        for (const source of data) addSource(source);
         renderList();
     } else if (name === "sourceAdded") {
-        sources.set(keyOf(data), data);
+        addSource(data);
         renderList();
     } else if (name === "source") {
         const key = keyOf(data);
@@ -412,7 +424,13 @@ document.addEventListener("WebUIMessage", event => {
     } else if (name === "scopes") {
         showScopes(data);
     } else if (name === "navigationStarted") {
-        // A new page has new scripts; breakpoints are kept by line, as other browsers keep them for the same file.
+        // A new page has new scripts; breakpoints are kept by the script's URL and line, as other browsers keep them.
+        for (const [key, lines] of breakpoints) {
+            const url = sources.get(key)?.url;
+            if (url && lines.size) carriedBreakpoints.set(url, new Map(lines));
+        }
+        breakpoints.clear();
+        refreshBreakpoints();
         sources.clear();
         texts.clear();
         selectedKey = null;
