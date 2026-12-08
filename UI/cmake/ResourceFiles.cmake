@@ -35,6 +35,7 @@ set(ABOUT_PAGES
     crashes.html
     devtools.html
     devtools.js
+    devtools-elements.js
     downloads.html
     history.html
     licenses.html

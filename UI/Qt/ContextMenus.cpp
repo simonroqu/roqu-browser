@@ -194,12 +194,16 @@ static void add_copy_link_to_highlight_action(QMenu& menu, RemoteView& view, Con
 
 // The element is the one under the cursor when the context menu opened, so a page that changes while the menu is open
 // still has the element the user clicked on.
+// personal: It opens Roqu's DevTools of the tab, which select the element once they listen; it's only on a tab's page.
 static void add_inspect_element_action(QMenu& menu, u64 view_id, ContextMenuRequest const& request)
 {
-    if (!request.can_inspect_element)
+    auto* tab = Application::the().active_tab();
+    if (!request.can_inspect_element || !tab || !tab->is_loaded() || tab->view().view_id() != view_id)
         return;
     menu.addSeparator();
-    add_menu_action(menu, "Inspect Element"sv, [view_id]() {
+    add_menu_action(menu, "Inspect Element"sv, [view_id, tab = QPointer<Tab> { tab }]() {
+        if (tab)
+            tab->show_devtools();
         HubConnection::the().async_view_inspect_context_menu_element(view_id);
     });
 }

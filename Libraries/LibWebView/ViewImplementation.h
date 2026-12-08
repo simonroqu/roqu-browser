@@ -882,6 +882,8 @@ public:
 
     // What the application offers in a context menu, it asks the view to do.
     void inspect_context_menu_element();
+    // personal: Gives a listener that came after "Inspect Element" was chosen (Roqu's DevTools, opened by it) the element.
+    void deliver_waiting_inspect_element();
     void replace_context_menu_misspelling(Utf16String const&);
     void ignore_misspelling(Utf16String const&);
     void learn_misspelling(Utf16String const&);
@@ -1132,6 +1134,7 @@ protected:
     Optional<u64> m_inspect_element_hit_test_request_id;
     Optional<Web::UniqueNodeID> m_inspect_element_node_id;
     bool m_inspect_element_activated_before_hit_test { false };
+    bool m_inspect_element_waits_for_listener { false };
 
     struct PendingInputEvent {
         Web::InputEvent event;

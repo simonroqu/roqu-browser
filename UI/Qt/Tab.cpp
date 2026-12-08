@@ -1226,15 +1226,21 @@ void Tab::set_window(BrowserWindow& window)
 
 void Tab::toggle_devtools()
 {
+    if (m_devtools_view && !m_devtools_view->isHidden()) {
+        m_devtools_view->hide();
+        m_view->setFocus();
+        return;
+    }
+    show_devtools();
+}
+
+void Tab::show_devtools()
+{
     if (!is_loaded())
         return;
     if (m_devtools_view) {
-        auto show = m_devtools_view->isHidden();
-        m_devtools_view->setVisible(show);
-        if (show)
-            m_devtools_view->setFocus();
-        else
-            m_view->setFocus();
+        m_devtools_view->show();
+        m_devtools_view->setFocus();
         return;
     }
 

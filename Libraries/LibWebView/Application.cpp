@@ -4652,6 +4652,8 @@ void Application::listen_for_inspect_element_requests(DevTools::TabDescription c
         return;
 
     view->on_inspect_element_request = move(on_inspect_element_request);
+    // personal: Roqu's DevTools listen once Inspect Element has opened them.
+    view->deliver_waiting_inspect_element();
 }
 
 void Application::stop_listening_for_inspect_element_requests(DevTools::TabDescription const& description) const
