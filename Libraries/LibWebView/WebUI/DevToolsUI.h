@@ -6,7 +6,10 @@
 
 #pragma once
 
+#include <AK/ByteBuffer.h>
+#include <AK/HashMap.h>
 #include <AK/Optional.h>
+#include <AK/Vector.h>
 #include <LibCore/Timer.h>
 #include <LibWebView/WebUI.h>
 
@@ -37,10 +40,22 @@ private:
     void schedule_dom_changed();
     void watch_dom(JsonValue const&);
 
+    // Network: the tab's requests, with their response bodies kept here until the panel asks for one.
+    void listen_for_network();
+    void send_response_body(JsonValue const&);
+
     Optional<u64> m_tab_id;
     bool m_node_picker_active { false };
     // NB: A page can change its DOM many times a second; the panel hears of it at most this often.
     RefPtr<Core::Timer> m_dom_changed_timer;
+
+    struct ResponseBody {
+        ByteBuffer data;
+        bool truncated { false };
+    };
+    HashMap<u64, ResponseBody> m_response_bodies;
+    Vector<u64> m_response_body_order;
+    size_t m_response_bodies_size { 0 };
 };
 
 }

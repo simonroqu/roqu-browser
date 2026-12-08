@@ -4,9 +4,12 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
+#include <AK/Base64.h>
 #include <AK/JsonArray.h>
 #include <AK/JsonObject.h>
+#include <AK/Utf8View.h>
 #include <LibDevTools/Actors/TabActor.h>
+#include <LibRequests/NetworkError.h>
 #include <LibWebCommon/WebView/ConsoleOutput.h>
 #include <LibWebCommon/WebView/DOMNodeProperties.h>
 #include <LibWebCommon/WebView/Debugger.h>
@@ -16,6 +19,17 @@
 #include <LibWebView/WebUI/DevToolsUI.h>
 
 namespace WebView {
+
+// NB: The browser implements these for the DevTools server, privately; they're public on the interface.
+static DevTools::DevToolsDelegate const& delegate()
+{
+    return Application::the();
+}
+
+static DevTools::TabDescription tab_description(u64 tab_id)
+{
+    return { .id = tab_id, .title = {}, .url = {} };
+}
 
 DevToolsUI::~DevToolsUI()
 {
@@ -49,17 +63,13 @@ void DevToolsUI::register_interfaces()
     register_interface("watchDom"sv, [this](auto const& data) {
         watch_dom(data);
     });
-}
-
-// NB: The browser implements these for the DevTools server, privately; they're public on the interface.
-static DevTools::DevToolsDelegate const& delegate()
-{
-    return Application::the();
-}
-
-static DevTools::TabDescription tab_description(u64 tab_id)
-{
-    return { .id = tab_id, .title = {}, .url = {} };
+    register_interface("loadResponseBody"sv, [this](auto const& data) {
+        send_response_body(data);
+    });
+    register_interface("reloadPage"sv, [this](auto const&) {
+        if (m_tab_id.has_value())
+            delegate().reload_tab(tab_description(*m_tab_id), false);
+    });
 }
 
 static StringView level_name(JS::ConsoleLogLevel level)
@@ -230,6 +240,8 @@ void DevToolsUI::attach(JsonValue const& data)
         message.set("properties"sv, move(properties.properties));
         self->async_send_message("nodeProperties"sv, move(message));
     });
+    listen_for_network();
+
     // NB: "Inspect Element" shows in the page's context menu while someone listens for it.
     application.listen_for_inspect_element_requests(description, [weak_this = make_weak_ptr<DevToolsUI>()](Web::UniqueNodeID node_id) {
         if (auto self = weak_this.strong_ref())
@@ -258,6 +270,11 @@ void DevToolsUI::detach()
     delegate().stop_listening_for_dom_mutations(description);
     delegate().stop_listening_for_dom_properties(description);
     delegate().stop_listening_for_console_messages(description);
+    delegate().stop_listening_for_network_events(description);
+    delegate().stop_listening_for_navigation_events(description);
+    m_response_bodies.clear();
+    m_response_body_order.clear();
+    m_response_bodies_size = 0;
     delegate().did_disconnect_devtools_client(description);
 }
 
@@ -386,6 +403,166 @@ void DevToolsUI::watch_dom(JsonValue const& data)
     } else {
         delegate().stop_listening_for_dom_mutations(description);
     }
+}
+
+// What the panel keeps of a response body; the rest only counts.
+static constexpr size_t maximum_response_body_size = 2 * MiB;
+static constexpr size_t maximum_response_bodies_size = 64 * MiB;
+
+static JsonArray serialize_headers(Vector<HTTP::Header> const& headers)
+{
+    JsonArray array;
+    for (auto const& header : headers) {
+        JsonArray pair;
+        pair.must_append(String::from_utf8_with_replacement_character(header.name));
+        pair.must_append(String::from_utf8_with_replacement_character(header.value));
+        array.must_append(move(pair));
+    }
+    return array;
+}
+
+void DevToolsUI::listen_for_network()
+{
+    auto description = tab_description(*m_tab_id);
+    delegate().listen_for_network_events(
+        description,
+        [weak_this = make_weak_ptr<DevToolsUI>()](DevTools::DevToolsDelegate::NetworkRequestData request) {
+            auto self = weak_this.strong_ref();
+            if (!self)
+                return;
+            JsonObject message;
+            message.set("id"sv, request.request_id);
+            message.set("url"sv, request.url);
+            message.set("method"sv, request.method);
+            message.set("start"sv, request.start_time.milliseconds_since_epoch());
+            message.set("requestHeaders"sv, serialize_headers(request.request_headers));
+            message.set("requestBodySize"sv, request.request_body.size());
+            // A form or JSON body shows as text; a big or binary one only by its size.
+            if (!request.request_body.is_empty() && request.request_body.size() <= 64 * KiB && Utf8View { StringView { request.request_body.bytes() } }.validate())
+                message.set("requestBody"sv, MUST(String::from_utf8(StringView { request.request_body.bytes() })));
+            if (request.initiator_type.has_value())
+                message.set("initiator"sv, *request.initiator_type);
+            message.set("isNavigation"sv, request.is_navigation_request);
+            self->async_send_message("networkRequest"sv, move(message));
+        },
+        [weak_this = make_weak_ptr<DevToolsUI>()](DevTools::DevToolsDelegate::NetworkResponseData response) {
+            auto self = weak_this.strong_ref();
+            if (!self)
+                return;
+            JsonObject message;
+            message.set("id"sv, response.request_id);
+            message.set("status"sv, response.status_code);
+            if (response.reason_phrase.has_value())
+                message.set("statusText"sv, *response.reason_phrase);
+            message.set("responseHeaders"sv, serialize_headers(response.response_headers));
+            switch (response.cache_state) {
+            case Requests::CacheState::NotCached:
+                message.set("cache"sv, "network"sv);
+                break;
+            case Requests::CacheState::Local:
+                message.set("cache"sv, "cache"sv);
+                break;
+            case Requests::CacheState::Validated:
+                message.set("cache"sv, "validated"sv);
+                break;
+            }
+            self->async_send_message("networkResponse"sv, move(message));
+        },
+        [weak_this = make_weak_ptr<DevToolsUI>()](u64 request_id, ByteBuffer data) {
+            auto self = weak_this.strong_ref();
+            if (!self)
+                return;
+            auto& body = self->m_response_bodies.ensure(request_id, [&] {
+                self->m_response_body_order.append(request_id);
+                return ResponseBody {};
+            });
+            auto room = maximum_response_body_size - min(body.data.size(), maximum_response_body_size);
+            if (data.size() > room)
+                body.truncated = true;
+            auto kept = min(room, data.size());
+            body.data.append(data.bytes().trim(kept));
+            self->m_response_bodies_size += kept;
+            // The oldest bodies go first once all of them would take too much memory.
+            while (self->m_response_bodies_size > maximum_response_bodies_size && !self->m_response_body_order.is_empty()) {
+                auto oldest = self->m_response_body_order.take_first();
+                if (auto removed = self->m_response_bodies.take(oldest); removed.has_value())
+                    self->m_response_bodies_size -= removed->data.size();
+            }
+        },
+        [weak_this = make_weak_ptr<DevToolsUI>()](DevTools::DevToolsDelegate::NetworkRequestCompleteData complete) {
+            auto self = weak_this.strong_ref();
+            if (!self)
+                return;
+            JsonObject message;
+            message.set("id"sv, complete.request_id);
+            message.set("size"sv, complete.body_size);
+            auto const& timing = complete.timing_info;
+            message.set("transferSize"sv, timing.encoded_body_size);
+            JsonObject timing_object;
+            timing_object.set("dnsStart"sv, timing.domain_lookup_start_microseconds);
+            timing_object.set("dnsEnd"sv, timing.domain_lookup_end_microseconds);
+            timing_object.set("connectStart"sv, timing.connect_start_microseconds);
+            timing_object.set("connectEnd"sv, timing.connect_end_microseconds);
+            timing_object.set("secureConnectStart"sv, timing.secure_connect_start_microseconds);
+            timing_object.set("requestStart"sv, timing.request_start_microseconds);
+            timing_object.set("responseStart"sv, timing.response_start_microseconds);
+            timing_object.set("responseEnd"sv, timing.response_end_microseconds);
+            message.set("timing"sv, move(timing_object));
+            if (complete.network_error.has_value())
+                message.set("error"sv, Requests::network_error_to_string(*complete.network_error));
+            self->async_send_message("networkFinished"sv, move(message));
+        });
+
+    delegate().listen_for_navigation_events(
+        description,
+        [weak_this = make_weak_ptr<DevToolsUI>()](String url) {
+            auto self = weak_this.strong_ref();
+            if (!self)
+                return;
+            // A new page starts a new list, as in other browsers.
+            self->m_response_bodies.clear();
+            self->m_response_body_order.clear();
+            self->m_response_bodies_size = 0;
+            self->async_send_message("navigationStarted"sv, url);
+        },
+        [weak_this = make_weak_ptr<DevToolsUI>()](String url, String title) {
+            auto self = weak_this.strong_ref();
+            if (!self)
+                return;
+            JsonObject message;
+            message.set("url"sv, url);
+            message.set("title"sv, title);
+            self->async_send_message("navigationFinished"sv, move(message));
+        });
+}
+
+// The body as text if it is UTF-8, as a data URL if it is an image, and otherwise only its size.
+void DevToolsUI::send_response_body(JsonValue const& data)
+{
+    if (!data.is_object())
+        return;
+    auto request_id = data.as_object().get_integer<u64>("id"sv);
+    Optional<String> mime_type;
+    if (auto type = data.as_object().get_string("mimeType"sv); type.has_value())
+        mime_type = *type;
+    if (!request_id.has_value())
+        return;
+    JsonObject reply;
+    reply.set("id"sv, *request_id);
+    auto body = m_response_bodies.get(*request_id);
+    if (!body.has_value()) {
+        reply.set("missing"sv, true);
+        async_send_message("responseBody"sv, move(reply));
+        return;
+    }
+    reply.set("size"sv, body->data.size());
+    reply.set("truncated"sv, body->truncated);
+    auto bytes = StringView { body->data.bytes() };
+    if (mime_type.has_value() && mime_type->starts_with_bytes("image/"sv) && !body->truncated)
+        reply.set("dataURL"sv, MUST(String::formatted("data:{};base64,{}", *mime_type, MUST(encode_base64(body->data.bytes())))));
+    else if (Utf8View { bytes }.validate())
+        reply.set("text"sv, MUST(String::from_utf8(bytes)));
+    async_send_message("responseBody"sv, move(reply));
 }
 
 }
