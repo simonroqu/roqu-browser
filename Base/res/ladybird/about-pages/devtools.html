@@ -112,6 +112,21 @@
                 color: var(--muted);
             }
 
+            /* Each panel has its color, on its switch. */
+            .panel-icon {
+                margin-right: 6px;
+                white-space: nowrap;
+                font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+                font-size: 11px;
+                font-weight: 700;
+            }
+
+            .panel-icon.console { color: var(--muted); }
+            .panel-icon.elements { color: var(--brand); }
+            .panel-icon.sources { color: var(--warning-icon); }
+            .panel-icon.network { color: var(--link); }
+            .panel-icon.storage { color: var(--success); }
+
             /* Errors and warnings of the console, counted on its switch. */
             .badge {
                 margin-left: 6px;
@@ -365,8 +380,82 @@
                 font-variant-ligatures: none;
             }
 
-            #dom-tree {
+            #dom-column {
                 flex: 3;
+                display: flex;
+                flex-direction: column;
+                min-width: 0;
+            }
+
+            /* The selected element's ancestors, each one click away. */
+            #breadcrumbs {
+                display: flex;
+                flex-wrap: nowrap;
+                overflow-x: auto;
+                gap: 2px;
+                padding: 4px 8px;
+                border-top: 1px solid var(--separator);
+                background: var(--surface);
+                white-space: nowrap;
+            }
+
+            #breadcrumbs button {
+                padding: 1px 6px;
+                border: none;
+                border-radius: 4px;
+                background: none;
+                font: inherit;
+                cursor: pointer;
+            }
+
+            #breadcrumbs button:hover {
+                background: var(--hover-faint);
+            }
+
+            #breadcrumbs button.current {
+                background: color-mix(in srgb, var(--link) 16%, transparent);
+            }
+
+            #breadcrumbs,
+            #breadcrumbs * {
+                font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+                font-size: 12px;
+            }
+
+            .crumb-id {
+                color: var(--warning);
+            }
+
+            .crumb-class {
+                color: var(--link);
+            }
+
+            .dom-row.match {
+                box-shadow: inset 3px 0 var(--warning-icon);
+            }
+
+            #dom-search {
+                width: 180px;
+            }
+
+            .style-rule.browser {
+                opacity: 0.75;
+            }
+
+            .style-rule.inline-style {
+                cursor: text;
+            }
+
+            .style-rule input.inline-edit {
+                width: 100%;
+                height: 22px;
+                padding: 0 4px;
+                border-radius: 4px;
+                font: inherit;
+            }
+
+            #dom-tree {
+                flex: 1;
                 overflow: auto;
                 padding: 4px 0;
                 outline: none;
@@ -1070,7 +1159,7 @@
 
             .network-row {
                 display: grid;
-                grid-template-columns: minmax(160px, 1fr) 64px 64px 110px 80px 72px;
+                grid-template-columns: minmax(160px, 1fr) 64px 64px 96px 80px 72px minmax(120px, 1fr);
                 gap: 8px;
                 padding: 2px 10px;
                 border-bottom: 1px solid var(--separator-soft);
@@ -1096,7 +1185,7 @@
                 grid-template-columns: minmax(120px, 1fr) 56px 72px 64px;
             }
 
-            #network-panel:has(#network-details:not([hidden])) :is(.col-method, .col-type) {
+            #network-panel:has(#network-details:not([hidden])) :is(.col-method, .col-type, .col-waterfall) {
                 display: none;
             }
 
@@ -1122,6 +1211,36 @@
             .network-row .col-size,
             .network-row .col-time {
                 text-align: right;
+            }
+
+            /* The waterfall: when each request started and how long it took, colored by its kind. */
+            .col-waterfall {
+                position: relative;
+            }
+
+            .waterfall-bar {
+                position: absolute;
+                top: 5px;
+                height: 8px;
+                min-width: 2px;
+                border-radius: 4px;
+                background: var(--muted);
+            }
+
+            .waterfall-bar.document { background: var(--link); }
+            .waterfall-bar.script { background: var(--warning-icon); }
+            .waterfall-bar.style { background: var(--brand); }
+            .waterfall-bar.image { background: var(--success); }
+            .waterfall-bar.fetch { background: #0f9fb5; }
+            .waterfall-bar.font { background: #c2410c; }
+            .waterfall-bar.media { background: #be185d; }
+            .waterfall-bar.pending { opacity: 0.5; }
+
+            .copy-buttons {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 6px;
+                margin-bottom: 8px;
             }
 
             #network-empty {
@@ -1218,17 +1337,19 @@
         <div class="toolbar">
             <div id="panels" class="segmented" role="radiogroup" aria-label="DevTools panel">
                 <label
-                    ><input type="radio" name="panel" value="console" checked />Console<span
+                    ><input type="radio" name="panel" value="console" checked /><span class="panel-icon console">›_</span>Console<span
                         id="badge-errors"
                         class="badge error"
                         hidden
                     ></span
                     ><span id="badge-warnings" class="badge warn" hidden></span
                 ></label>
-                <label><input type="radio" name="panel" value="elements" />Elements</label>
-                <label><input type="radio" name="panel" value="sources" />Sources</label>
-                <label><input type="radio" name="panel" value="network" />Network</label>
-                <label><input type="radio" name="panel" value="storage" />Storage</label>
+                <label
+                    ><input type="radio" name="panel" value="elements" /><span class="panel-icon elements">&lt;/&gt;</span>Elements</label
+                >
+                <label><input type="radio" name="panel" value="sources" /><span class="panel-icon sources">{}</span>Sources</label>
+                <label><input type="radio" name="panel" value="network" /><span class="panel-icon network">⇅</span>Network</label>
+                <label><input type="radio" name="panel" value="storage" /><span class="panel-icon storage">◫</span>Storage</label>
             </div>
             <span class="spacer"></span>
             <span id="status" class="description"></span>
@@ -1255,6 +1376,9 @@
                 <button id="pick" class="secondary-button" aria-pressed="false" title="Pick an element in the page">
                     Pick element
                 </button>
+                <input id="dom-search" type="search" placeholder="Find in elements" spellcheck="false" />
+                <span id="dom-search-count" class="description"></span>
+                <label class="check"><input id="browser-styles" type="checkbox" />Browser styles</label>
             </span>
             <span data-panel-tools="network" hidden>
                 <button id="network-clear" class="secondary-button" title="Clear the list">Clear</button>
@@ -1295,7 +1419,10 @@
         </div>
 
         <div id="elements-panel" class="panel" hidden>
-            <div id="dom-tree" role="tree" aria-label="Elements of the page" tabindex="0"></div>
+            <div id="dom-column">
+                <div id="dom-tree" role="tree" aria-label="Elements of the page" tabindex="0"></div>
+                <nav id="breadcrumbs" aria-label="Path to the selected element"></nav>
+            </div>
             <div id="node-sidebar">
                 <p id="no-node" class="description">Select an element to see its box and styles.</p>
                 <section id="node-details" hidden>
@@ -1343,6 +1470,7 @@
                         <span class="col-type">Type</span>
                         <span class="col-size">Size</span>
                         <span class="col-time">Time</span>
+                        <span class="col-waterfall">Waterfall</span>
                     </div>
                     <div id="network-rows"></div>
                     <p id="network-empty" class="description">
