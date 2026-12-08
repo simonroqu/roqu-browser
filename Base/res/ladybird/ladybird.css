@@ -248,6 +248,7 @@ input[type="checkbox"][switch]:focus-visible {
 
 input[type="number"],
 input[type="search"],
+input[type="password"],
 input[type="text"],
 input[type="url"],
 select {
@@ -266,6 +267,7 @@ select {
 
 input[type="number"]:focus,
 input[type="search"]:focus,
+input[type="password"]:focus,
 input[type="text"]:focus,
 input[type="url"]:focus,
 select:focus-visible {
@@ -288,6 +290,7 @@ select:not(:disabled) {
    drawn by its container, such as a search field with an icon, can keep its own background with a plain :hover. */
 input[type="number"]:where(:not(:disabled, :focus)):hover,
 input[type="search"]:where(:not(:disabled, :focus)):hover,
+input[type="password"]:where(:not(:disabled, :focus)):hover,
 input[type="text"]:where(:not(:disabled, :focus)):hover,
 input[type="url"]:where(:not(:disabled, :focus)):hover,
 select:where(:not(:disabled, :focus-visible)):hover {

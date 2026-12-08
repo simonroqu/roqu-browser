@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
+#include <LibCore/File.h>
+#include <LibCore/System.h>
 #include <LibTest/TestCase.h>
 #include <LibURL/Parser.h>
 #include <LibWebView/SavedLogins.h>
@@ -59,6 +61,34 @@ TEST_CASE(round_trip_and_merge)
     WebView::merge_saved_logins(stored, { { "https://example.com"_string, "old"_string, "changed"_string, 300 } });
     EXPECT_EQ(stored.size(), 3u);
     EXPECT_EQ(stored.last().password, "changed"sv);
+}
+
+TEST_CASE(export_csv_imports_again)
+{
+    auto logins = TRY_OR_FAIL(WebView::parse_login_csv(zen_csv));
+    auto directory = ByteString::formatted("/tmp/roqu-export-test-{}", getpid());
+    MUST(Core::System::mkdir(directory, 0700));
+    auto path = TRY_OR_FAIL(WebView::export_saved_logins_csv(logins, directory));
+    auto file = TRY_OR_FAIL(Core::File::open(path, Core::File::OpenMode::Read));
+    auto csv = TRY_OR_FAIL(file->read_until_eof());
+    auto exported = TRY_OR_FAIL(WebView::parse_login_csv(StringView { csv.bytes() }));
+    MUST(Core::System::unlink(path));
+    MUST(Core::System::rmdir(directory));
+
+    EXPECT_EQ(exported.size(), logins.size());
+    for (size_t i = 0; i < logins.size(); ++i) {
+        EXPECT_EQ(exported[i].origin, logins[i].origin);
+        EXPECT_EQ(exported[i].username, logins[i].username);
+        EXPECT_EQ(exported[i].password, logins[i].password);
+    }
+}
+
+TEST_CASE(origin_of_typed_site)
+{
+    EXPECT_EQ(WebView::saved_login_origin_of(" accounts.bahn.de/login "sv), "https://accounts.bahn.de"_string);
+    EXPECT_EQ(WebView::saved_login_origin_of("http://192.168.1.1:8080/"sv), "http://192.168.1.1:8080"_string);
+    EXPECT(!WebView::saved_login_origin_of("file:///etc/passwd"sv).has_value());
+    EXPECT(!WebView::saved_login_origin_of(""sv).has_value());
 }
 
 TEST_CASE(fill_script)

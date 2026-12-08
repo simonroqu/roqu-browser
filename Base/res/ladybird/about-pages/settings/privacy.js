@@ -207,6 +207,13 @@ const editForm = document.querySelector("#saved-login-edit-form");
 const editTitle = document.querySelector("#saved-login-edit-title");
 const editUsername = document.querySelector("#saved-login-edit-username");
 const editPassword = document.querySelector("#saved-login-edit-password");
+const savedLoginsActions = document.querySelector("#saved-logins-actions");
+const savedLoginsExport = document.querySelector("#saved-logins-export");
+const addDialog = document.querySelector("#saved-login-add-dialog");
+const addForm = document.querySelector("#saved-login-add-form");
+const addSite = document.querySelector("#saved-login-add-site");
+const addUsername = document.querySelector("#saved-login-add-username");
+const addPassword = document.querySelector("#saved-login-add-password");
 
 // How long a shown password stays visible.
 const SHOWN_PASSWORD_DURATION_MS = 30000;
@@ -241,6 +248,8 @@ function updateSavedLogins(data) {
         return;
     }
     savedLoginsShow.hidden = true;
+    savedLoginsActions.hidden = false;
+    savedLoginsExport.disabled = !data.canCheckPassword || data.logins.length === 0;
     savedLoginsSearchRow.hidden = data.logins.length === 0;
     if (!data.canCheckPassword) {
         savedLoginsDescription.textContent =
@@ -364,6 +373,25 @@ editDialog.addEventListener("close", () => {
     editedLogin = null;
 });
 
+document.querySelector("#saved-logins-add").addEventListener("click", () => {
+    addDialog.showModal();
+    addSite.focus();
+});
+addForm.addEventListener("submit", event => {
+    event.preventDefault();
+    if (!addSite.value.trim() || !addPassword.value) return;
+    ladybird.sendMessage("addSavedLogin", { site: addSite.value, username: addUsername.value, password: addPassword.value });
+});
+document.querySelector("#saved-login-add-close").addEventListener("click", () => addDialog.close());
+addDialog.addEventListener("close", () => addForm.reset());
+
+savedLoginsExport.addEventListener("click", () => {
+    const warning =
+        "Export all saved passwords to a CSV file in your Downloads folder?\n\n" +
+        "The file isn't encrypted: anyone who can open it can read every password. Delete it once you have imported it.";
+    if (window.confirm(warning)) ladybird.sendMessage("exportSavedLogins");
+});
+
 globalPrivacyControlToggle.addEventListener("change", () => {
     ladybird.sendMessage("setGlobalPrivacyControl", globalPrivacyControlToggle.checked);
 });
@@ -397,6 +425,10 @@ document.addEventListener("WebUIMessage", event => {
         unlockDialog.close();
     } else if (event.detail.name === "savedLoginPassword") {
         receiveSavedLoginPassword(event.detail.data);
+    } else if (event.detail.name === "savedLoginAdded") {
+        addDialog.close();
+    } else if (event.detail.name === "savedLoginsExported") {
+        window.alert(`The passwords are in ${event.detail.data}.\n\nDelete the file once you have imported it.`);
     } else if (event.detail.name === "savedLoginFailed") {
         window.alert(event.detail.data);
     }

@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <AK/ByteString.h>
 #include <AK/Error.h>
 #include <AK/Optional.h>
 #include <AK/String.h>
@@ -29,6 +30,13 @@ WEBVIEW_API ErrorOr<Vector<SavedLogin>> parse_login_csv(StringView);
 
 // Logins of new_logins replace those of the same origin and username.
 WEBVIEW_API void merge_saved_logins(Vector<SavedLogin>& logins, Vector<SavedLogin> new_logins);
+
+// The web origin of a site that the user typed (a URL, or a host that gets https://), if it has one.
+WEBVIEW_API Optional<String> saved_login_origin_of(StringView site);
+
+// Writes the logins as a password CSV that other browsers and password managers import, to a new file in directory
+// that only the user can read, and returns its path.
+WEBVIEW_API ErrorOr<ByteString> export_saved_logins_csv(Vector<SavedLogin> const&, StringView directory);
 
 WEBVIEW_API String serialize_saved_logins(Vector<SavedLogin> const&);
 WEBVIEW_API ErrorOr<Vector<SavedLogin>> parse_saved_logins(StringView json);

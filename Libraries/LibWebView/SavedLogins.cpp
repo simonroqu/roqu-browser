@@ -433,6 +433,30 @@ static Error keyring_error(FFI::FfiKeyringResult result)
     return Error::from_string_literal("secret-tool could not use the keyring");
 }
 
+Optional<String> saved_login_origin_of(StringView site)
+{
+    site = site.trim_whitespace();
+    if (site.is_empty())
+        return {};
+    if (site.contains("://"sv))
+        return web_origin_of(site);
+    return web_origin_of(ByteString::formatted("https://{}", site));
+}
+
+ErrorOr<ByteString> export_saved_logins_csv(Vector<SavedLogin> const& logins, StringView directory)
+{
+    auto ffi = ffi_logins(logins);
+    ByteString path;
+    auto written = FFI::webview_export_saved_logins_csv(ffi.logins.data(), ffi.logins.size(),
+        { reinterpret_cast<u8 const*>(directory.characters_without_null_termination()), directory.length() },
+        &path, [](void* context, FFI::FfiBytes bytes) {
+            *static_cast<ByteString*>(context) = ByteString { reinterpret_cast<char const*>(bytes.data), bytes.length };
+        });
+    if (!written)
+        return Error::from_string_literal("Could not write the file");
+    return path;
+}
+
 ErrorOr<Vector<SavedLogin>> read_saved_logins_from_keyring()
 {
     ByteBuffer json;
