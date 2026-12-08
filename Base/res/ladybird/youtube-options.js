@@ -38,7 +38,11 @@
             'yt-tab-shape[tab-title="Shorts"]',
         ],
         homeFeed: ['ytd-browse[page-subtype="home"] ytd-rich-grid-renderer'],
+        // NB: YouTube marks the home page (page-subtype) only after it has drawn the chips; html[roqu-home] is set from the
+        //     address before that.
         homeChips: [
+            "html[roqu-home] ytd-feed-filter-chip-bar-renderer",
+            "html[roqu-home] #chips-wrapper",
             'ytd-browse[page-subtype="home"] ytd-feed-filter-chip-bar-renderer',
             'ytd-browse[page-subtype="home"] #chips-wrapper',
         ],
@@ -103,6 +107,11 @@
 
     // What else each option changes in YouTube's style, as whole rules.
     const RESTYLED = {
+        // The header's frosted glass is as tall as the header and the chips; without the chips, its lower half would
+        // lie over the first row of videos.
+        homeChips: [
+            "html[roqu-home] #frosted-glass.with-chipbar { height: var(--ytd-masthead-height, 56px) !important; }",
+        ],
         // The player takes the room of the theater mode's chat column.
         liveChat: [
             "ytd-watch-flexy[live-chat-present-and-expanded] #player-full-bleed-container { width: 100% !important; max-width: none !important; flex: 1 1 auto !important; }",
@@ -151,7 +160,20 @@
         style.id = "roqu-youtube-options";
         style.textContent = css;
         root.append(style);
+        markHome(location.href);
     };
+
+    // Marks the root while the page is YouTube's home page, from its address, so rules for the home page hold from
+    // the first frame. YouTube moves between its pages without loading them: yt-navigate-start says where to, before
+    // the new page draws.
+    const markHome = url => {
+        const path = new URL(url, location.href).pathname;
+        document.documentElement?.toggleAttribute("roqu-home", path === "/" || (isTest && path === "/home/"));
+    };
+    window.addEventListener("yt-navigate-start", event => markHome(event.detail?.url ?? location.href));
+    window.addEventListener("yt-navigate-finish", () => markHome(location.href));
+    window.addEventListener("popstate", () => markHome(location.href));
+
     if (css) addStyle();
 
     // The page a URL leads to instead, or null where it stays.
