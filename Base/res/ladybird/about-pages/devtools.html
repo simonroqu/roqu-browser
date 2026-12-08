@@ -409,6 +409,177 @@
                 word-break: break-word;
             }
 
+            /* Storage: the kinds on the left, the selected kind's entries beside them. */
+            #storage-kinds {
+                display: flex;
+                flex-direction: column;
+                gap: 2px;
+                padding: 8px;
+                width: 180px;
+                flex: none;
+                border-right: 1px solid var(--separator);
+            }
+
+            .storage-kind {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                padding: 6px 8px;
+                border: none;
+                border-radius: 6px;
+                background: none;
+                color: var(--text);
+                font: inherit;
+                text-align: left;
+                cursor: pointer;
+            }
+
+            .storage-kind:hover {
+                background: var(--hover-faint);
+            }
+
+            .storage-kind.selected {
+                background: var(--control);
+                font-weight: 600;
+            }
+
+            .dot {
+                width: 8px;
+                height: 8px;
+                border-radius: 50%;
+                flex: none;
+            }
+
+            .dot.cookies {
+                background: var(--warning-icon);
+            }
+
+            .dot.local {
+                background: var(--link);
+            }
+
+            .dot.session {
+                background: var(--brand);
+            }
+
+            .dot.indexeddb {
+                background: var(--success);
+            }
+
+            #storage-main {
+                flex: 1;
+                display: flex;
+                flex-direction: column;
+                min-width: 0;
+            }
+
+            .storage-tools {
+                display: flex;
+                gap: 6px;
+            }
+
+            .details-toolbar button {
+                white-space: nowrap;
+            }
+
+            #storage-filter {
+                width: 200px;
+            }
+
+            #storage-table {
+                flex: 1;
+                overflow: auto;
+            }
+
+            #storage-table,
+            #storage-table * {
+                font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+                font-size: 12px;
+                font-variant-ligatures: none;
+            }
+
+            #storage-table table {
+                width: 100%;
+                border-collapse: collapse;
+                table-layout: fixed;
+            }
+
+            #storage-table th {
+                position: sticky;
+                top: 0;
+                background: var(--page);
+                color: var(--muted);
+                font-weight: normal;
+                text-align: left;
+                border-bottom: 1px solid var(--separator);
+            }
+
+            #storage-table th,
+            #storage-table td {
+                padding: 3px 10px;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            #storage-table td {
+                border-bottom: 1px solid var(--separator-soft);
+            }
+
+            #storage-table tr.selected td {
+                background: color-mix(in srgb, var(--link) 16%, transparent);
+            }
+
+            #storage-table tbody tr:hover td {
+                background: var(--hover-faint);
+            }
+
+            /* Cookies: name and value get the room, the flags only what they need. */
+            #storage-table.cookies th:nth-child(1) { width: 18%; }
+            #storage-table.cookies th:nth-child(2) { width: 30%; }
+            #storage-table.cookies th:nth-child(3) { width: 16%; }
+            #storage-table.cookies th:nth-child(4) { width: 8%; }
+            #storage-table.cookies th:nth-child(5) { width: 14%; }
+            #storage-table.cookies th:nth-child(n + 6) { width: 64px; }
+
+            #storage-table td.key {
+                color: var(--warning);
+            }
+
+            #storage-table td.flag {
+                color: var(--success);
+            }
+
+            #storage-table input.inline-edit {
+                width: 100%;
+                height: 20px;
+                padding: 0 4px;
+                border-radius: 4px;
+                font: inherit;
+            }
+
+            #storage-note {
+                padding: 4px 10px;
+                border-top: 1px solid var(--separator);
+            }
+
+            .json-tree {
+                padding: 6px 10px;
+            }
+
+            .json-tree details {
+                padding-left: 14px;
+            }
+
+            .json-tree summary {
+                cursor: default;
+                margin-left: -14px;
+            }
+
+            .json-key {
+                color: var(--warning);
+            }
+
             /* Network: the list of requests, and the selected one's details beside it. */
             #network-main {
                 flex: 3;
@@ -583,6 +754,7 @@
                 <label><input type="radio" name="panel" value="console" checked />Console</label>
                 <label><input type="radio" name="panel" value="elements" />Elements</label>
                 <label><input type="radio" name="panel" value="network" />Network</label>
+                <label><input type="radio" name="panel" value="storage" />Storage</label>
             </div>
             <span data-panel-tools="console">
                 <button id="clear" class="secondary-button" title="Clear the console (Ctrl+L)">Clear</button>
@@ -706,7 +878,29 @@
                 <div id="network-detail-body"></div>
             </div>
         </div>
+        <div id="storage-panel" class="panel" hidden>
+            <nav id="storage-kinds" role="listbox" aria-label="Kinds of storage">
+                <button class="storage-kind selected" data-kind="cookies"><span class="dot cookies"></span>Cookies</button>
+                <button class="storage-kind" data-kind="local"><span class="dot local"></span>Local storage</button>
+                <button class="storage-kind" data-kind="session"><span class="dot session"></span>Session storage</button>
+                <button class="storage-kind" data-kind="indexeddb"><span class="dot indexeddb"></span>IndexedDB</button>
+            </nav>
+            <div id="storage-main">
+                <div class="details-toolbar">
+                    <span class="storage-tools">
+                        <button id="storage-refresh" class="secondary-button">Refresh</button>
+                        <button id="storage-add" class="secondary-button">Add</button>
+                        <button id="storage-delete" class="secondary-button">Delete</button>
+                        <button id="storage-clear" class="secondary-button">Clear all</button>
+                    </span>
+                    <input id="storage-filter" type="search" placeholder="Filter" spellcheck="false" />
+                </div>
+                <div id="storage-table"></div>
+                <p id="storage-note" class="description"></p>
+            </div>
+        </div>
         <script src="resource://ladybird/about-pages/devtools.js" type="module"></script>
+        <script src="resource://ladybird/about-pages/devtools-storage.js" type="module"></script>
         <script src="resource://ladybird/about-pages/devtools-network.js" type="module"></script>
         <script src="resource://ladybird/about-pages/devtools-elements.js" type="module"></script>
     </body>

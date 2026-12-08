@@ -10,6 +10,7 @@
 #include <AK/Utf8View.h>
 #include <LibDevTools/Actors/TabActor.h>
 #include <LibRequests/NetworkError.h>
+#include <LibURL/Parser.h>
 #include <LibWebCommon/WebView/Attribute.h>
 #include <LibWebCommon/WebView/ConsoleOutput.h>
 #include <LibWebCommon/WebView/DOMNodeProperties.h>
@@ -27,9 +28,15 @@ static DevTools::DevToolsDelegate const& delegate()
     return Application::the();
 }
 
+// NB: Cookies and storage are those of the tab's page, which they find by its URL.
 static DevTools::TabDescription tab_description(u64 tab_id)
 {
-    return { .id = tab_id, .title = {}, .url = {} };
+    DevTools::TabDescription description { .id = tab_id, .title = {}, .url = {} };
+    if (auto view = ViewImplementation::find_view_by_id(tab_id); view.has_value()) {
+        description.url = view->url().to_string();
+        description.title = view->title().to_well_formed_utf8();
+    }
+    return description;
 }
 
 DevToolsUI::~DevToolsUI()
@@ -67,6 +74,12 @@ void DevToolsUI::register_interfaces()
     register_interface("setDock"sv, [](auto const& data) {
         if (data.is_string())
             Application::settings().set_devtools_dock(data.as_string());
+    });
+    register_interface("loadStorage"sv, [this](auto const& data) {
+        load_storage(data);
+    });
+    register_interface("editStorage"sv, [this](auto const& data) {
+        edit_storage(data);
     });
     register_interface("editNode"sv, [this](auto const& data) {
         edit_node(data);
@@ -646,6 +659,178 @@ void DevToolsUI::edit_node(JsonValue const& data)
         delegate().clone_dom_node(description, node, move(on_complete));
     else if (*action == "remove"sv)
         delegate().remove_dom_node(description, node, move(on_complete));
+}
+
+static JsonObject serialize_cookie(HTTP::Cookie::Cookie const& cookie)
+{
+    JsonObject object;
+    object.set("name"sv, cookie.name);
+    object.set("value"sv, cookie.value);
+    object.set("domain"sv, cookie.domain);
+    object.set("path"sv, cookie.path);
+    object.set("expires"sv, cookie.persistent ? JsonValue { cookie.expiry_time.milliseconds_since_epoch() } : JsonValue {});
+    object.set("secure"sv, cookie.secure);
+    object.set("httpOnly"sv, cookie.http_only);
+    object.set("hostOnly"sv, cookie.host_only);
+    object.set("sameSite"sv, HTTP::Cookie::same_site_to_string(cookie.same_site));
+    object.set("partitionKey"sv, cookie.partition_key.to_utf8());
+    object.set("created"sv, cookie.creation_time.milliseconds_since_epoch());
+    object.set("lastAccess"sv, cookie.last_access_time.milliseconds_since_epoch());
+    return object;
+}
+
+static HTTP::Cookie::Cookie cookie_from_json(JsonObject const& object)
+{
+    HTTP::Cookie::Cookie cookie;
+    cookie.name = object.get_string("name"sv).value_or({});
+    cookie.value = object.get_string("value"sv).value_or({});
+    cookie.domain = object.get_string("domain"sv).value_or({});
+    cookie.path = object.get_string("path"sv).value_or("/"_string);
+    cookie.secure = object.get_bool("secure"sv).value_or(false);
+    cookie.http_only = object.get_bool("httpOnly"sv).value_or(false);
+    cookie.host_only = object.get_bool("hostOnly"sv).value_or(true);
+    cookie.same_site = HTTP::Cookie::same_site_from_string(object.get_string("sameSite"sv).value_or({}));
+    cookie.partition_key = Utf16String::from_utf8(object.get_string("partitionKey"sv).value_or({}));
+    auto now = UnixDateTime::now();
+    cookie.creation_time = now;
+    cookie.last_access_time = now;
+    if (auto expires = object.get_double_with_precision_loss("expires"sv); expires.has_value()) {
+        cookie.persistent = true;
+        cookie.expiry_time = UnixDateTime::from_milliseconds_since_epoch(static_cast<i64>(*expires));
+    }
+    return cookie;
+}
+
+static Optional<Web::StorageAPI::StorageEndpointType> storage_type_of(StringView kind)
+{
+    if (kind == "local"sv)
+        return Web::StorageAPI::StorageEndpointType::LocalStorage;
+    if (kind == "session"sv)
+        return Web::StorageAPI::StorageEndpointType::SessionStorage;
+    return {};
+}
+
+// The page's storage of one kind: its cookies (all of the jar's; the panel keeps the page's site's), its local or
+// session storage, or its IndexedDB databases. An object asks for the records of an IndexedDB object store instead:
+// {host, path, offset}, 50 at a time.
+void DevToolsUI::load_storage(JsonValue const& data)
+{
+    if (!m_tab_id.has_value())
+        return;
+    auto description = tab_description(*m_tab_id);
+
+    if (data.is_object()) {
+        auto const& request = data.as_object();
+        auto path = request.get_string("path"sv).value_or({});
+        JsonArray names;
+        names.must_append(path);
+        JsonObject options;
+        options.set("offset"sv, request.get_integer<u64>("offset"sv).value_or(0));
+        delegate().inspect_indexed_database_objects(description, request.get_string("host"sv).value_or({}), move(names), move(options),
+            [weak_this = make_weak_ptr<DevToolsUI>(), path](ErrorOr<JsonObject> result) {
+                auto self = weak_this.strong_ref();
+                if (!self)
+                    return;
+                JsonObject reply;
+                reply.set("path"sv, path);
+                if (result.is_error())
+                    reply.set("error"sv, MUST(String::formatted("{}", result.error())));
+                else
+                    reply.set("result"sv, result.release_value());
+                self->async_send_message("indexedDBRecords"sv, move(reply));
+            });
+        return;
+    }
+    if (!data.is_string())
+        return;
+
+    auto kind = data.as_string();
+    auto send = [weak_this = make_weak_ptr<DevToolsUI>(), kind](JsonValue items, Optional<String> error = {}) {
+        auto self = weak_this.strong_ref();
+        if (!self)
+            return;
+        JsonObject reply;
+        reply.set("kind"sv, kind);
+        reply.set("items"sv, move(items));
+        if (error.has_value())
+            reply.set("error"sv, *error);
+        self->async_send_message("storage"sv, move(reply));
+    };
+
+    if (kind == "cookies"sv) {
+        JsonArray cookies;
+        for (auto const& cookie : delegate().cookies(description))
+            cookies.must_append(serialize_cookie(cookie));
+        send(move(cookies));
+    } else if (auto type = storage_type_of(kind); type.has_value()) {
+        delegate().inspect_storage(description, *type, [send = move(send)](auto result) mutable {
+            if (result.is_error()) {
+                send(JsonArray {}, MUST(String::formatted("{}", result.error())));
+                return;
+            }
+            JsonArray items;
+            for (auto const& item : result.value()) {
+                JsonArray pair;
+                pair.must_append(item.name);
+                pair.must_append(item.value);
+                items.must_append(move(pair));
+            }
+            send(move(items));
+        });
+    } else if (kind == "indexeddb"sv) {
+        delegate().inspect_indexed_database_storage(description, [send = move(send)](ErrorOr<JsonObject> result) mutable {
+            if (result.is_error())
+                send(JsonObject {}, MUST(String::formatted("{}", result.error())));
+            else
+                send(result.release_value());
+        });
+    }
+}
+
+void DevToolsUI::edit_storage(JsonValue const& data)
+{
+    if (!m_tab_id.has_value() || !data.is_object())
+        return;
+    auto const& request = data.as_object();
+    auto action = request.get_string("action"sv).value_or({});
+    auto description = tab_description(*m_tab_id);
+    auto origin = URL::Parser::basic_parse(description.url).map([](auto const& url) { return url.origin().serialize(); }).value_or({});
+    ErrorOr<void> result {};
+
+    if (action == "setCookie"sv) {
+        auto cookie = request.get_object("cookie"sv);
+        auto old_cookie = request.get_object("old"sv);
+        if (cookie.has_value())
+            result = delegate().set_cookie(description, old_cookie.has_value() ? Optional<HTTP::Cookie::Cookie> { cookie_from_json(*old_cookie) } : Optional<HTTP::Cookie::Cookie> {}, cookie_from_json(*cookie));
+    } else if (action == "deleteCookies"sv) {
+        Vector<HTTP::Cookie::Cookie> cookies;
+        if (auto list = request.get_array("cookies"sv); list.has_value()) {
+            list->for_each([&](JsonValue const& entry) {
+                if (entry.is_object())
+                    cookies.append(cookie_from_json(entry.as_object()));
+            });
+        }
+        delegate().delete_cookies(description, move(cookies));
+    } else if (auto type = storage_type_of(request.get_string("kind"sv).value_or({})); type.has_value()) {
+        auto key = request.get_string("key"sv).value_or({});
+        if (action == "setItem"sv) {
+            auto set = delegate().set_storage_item(description, *type, origin, key, request.get_string("value"sv).value_or({}));
+            if (set.is_error())
+                result = set.release_error();
+        } else if (action == "removeItem"sv) {
+            auto removed = delegate().remove_storage_item(description, *type, origin, key);
+            if (removed.is_error())
+                result = removed.release_error();
+        } else if (action == "clear"sv) {
+            result = delegate().clear_storage(description, *type, origin);
+        }
+    }
+
+    JsonObject reply;
+    reply.set("kind"sv, request.get_string("kind"sv).value_or(action.starts_with_bytes("setCookie"sv) || action == "deleteCookies"sv ? "cookies"_string : String {}));
+    if (result.is_error())
+        reply.set("error"sv, MUST(String::formatted("{}", result.error())));
+    async_send_message("storageEdited"sv, move(reply));
 }
 
 }

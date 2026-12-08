@@ -47,6 +47,10 @@ private:
     // Editing in Elements: the page answers each edit with the node it left (a new one for new HTML or a clone).
     void edit_node(JsonValue const&);
 
+    // Storage: the page's cookies, local and session storage, and IndexedDB.
+    void load_storage(JsonValue const&);
+    void edit_storage(JsonValue const&);
+
     Optional<u64> m_tab_id;
     bool m_node_picker_active { false };
     // NB: A page can change its DOM many times a second; the panel hears of it at most this often.
