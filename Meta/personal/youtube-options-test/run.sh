@@ -79,6 +79,16 @@ load '["shortsAsVideos"]' "/shorts/abc123"
 grep -q 'GET /watch?v=abc123' "$LOG/server" && pass "Shorts open as normal videos" || fail "Shorts open as normal videos"
 load '["homeToSubscriptions"]' "/"
 grep -q 'GET /feed/subscriptions' "$LOG/server" && pass "home leads to subscriptions" || fail "home leads to subscriptions"
+# A playing video's address loses the time it was opened at, and keeps it without the option.
+for options in '["resumeSaved"]' '[]'; do
+    load "$options" "/watch/?v=abc&t=60s"
+    search=$(result | python3 -c 'import json, sys; print(json.loads(sys.stdin.read() or "{}").get("search"))')
+    if [ "$options" = "[]" ]; then
+        [ "$search" = "?v=abc&t=60s" ] && pass "the time stays without the option" || fail "the time stays without the option ($search)"
+    else
+        [ "$search" = "?v=abc" ] && pass "the time leaves a playing video's address" || fail "the time leaves a playing video's address ($search)"
+    fi
+done
 load '[]' "/shorts/abc123"
 grep -q 'GET /watch?v=abc123' "$LOG/server" && fail "Shorts stay Shorts without the option" || pass "Shorts stay Shorts without the option"
 

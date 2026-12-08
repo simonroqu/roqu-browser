@@ -46,6 +46,7 @@
         <div class="iv-branding" data-option="cards">Watermark</div>
         <div class="ytp-ce-element" data-option="endScreen">End card</div>
         <div class="html5-endscreen" data-option="endScreen">End screen</div>
+        <video></video>
         <button class="ytp-autonav-toggle-button" aria-checked="true">Autoplay</button>
     </div>
     <ytd-watch-metadata>
@@ -80,6 +81,9 @@
         }, 500);
     }
 
+    // The video plays, as far as the script can tell.
+    Object.defineProperty(document.querySelector("video"), "currentTime", { get: () => 5 });
+
     // The autoplay switch turns off when clicked, as YouTube's does.
     const toggle = document.querySelector(".ytp-autonav-toggle-button");
     toggle.addEventListener("click", () => toggle.setAttribute("aria-checked", "false"));
@@ -98,6 +102,7 @@
             shown,
             autoplay: toggle.getAttribute("aria-checked"),
             names: window.roquYouTubeOptionNames ?? [],
+            search: location.search,
         };
         fetch(`/result?${encodeURIComponent(JSON.stringify(report))}`);
     }, 2500);

@@ -147,6 +147,7 @@ const YOUTUBE_OPTION_GROUPS = [
             { id: "related", label: "Hide suggested videos", description: "The videos next to or below the player" },
             { id: "endScreen", label: "Hide the end screen", description: "Suggestions, end cards and the autoplay countdown at the end of a video" },
             { id: "cards", label: "Hide info cards", description: "Cards and the channel's watermark over the video" },
+            { id: "resumeSaved", label: "Resume where you left off", description: "Reloading a video continues where you stopped, not at the time in the link it was opened from" },
             { id: "noAutoplay", label: "Turn off autoplay", description: "The next video doesn't start by itself" },
             { id: "comments", label: "Hide comments", description: "" },
             { id: "description", label: "Hide the description", description: "" },
