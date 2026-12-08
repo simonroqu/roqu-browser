@@ -23,6 +23,7 @@ pub mod flow;
 pub mod hybrid;
 pub mod passkey_vault;
 pub mod qr_code;
+pub mod pretty_print;
 pub mod saved_logins;
 #[cfg(target_os = "macos")]
 mod saved_logins_macos;

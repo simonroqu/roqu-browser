@@ -11,6 +11,7 @@
 #include <AK/Optional.h>
 #include <AK/Vector.h>
 #include <LibCore/Timer.h>
+#include <LibWebCommon/CSS/StyleSheetIdentifier.h>
 #include <LibWebView/WebUI.h>
 
 namespace WebView {
@@ -56,6 +57,12 @@ private:
     void load_source(JsonValue const&);
     void debugger_request(JsonValue const&);
     bool m_debugger_attached { false };
+
+    // Accessibility, the page's style sheets, and laying out minified code.
+    void load_accessibility();
+    void load_style_sheets();
+    void pretty_print(JsonValue const&);
+    Vector<Web::CSS::StyleSheetIdentifier> m_style_sheets;
 
     // Storage: the page's cookies, local and session storage, and IndexedDB.
     void load_storage(JsonValue const&);

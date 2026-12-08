@@ -30,6 +30,11 @@ let visible = false;
 let attached = false;
 let paused = null; // { frames, frame (index), line, key }
 
+// The page's style sheets come along in the list, by their index in the browser's list ("css:<index>").
+const prettyButton = document.querySelector("#pretty-print");
+const showingPretty = new Set(); // keys shown laid out
+const isCSS = key => key.startsWith("css:");
+
 function addSource(source) {
     const key = keyOf(source);
     sources.set(key, source);
@@ -41,6 +46,7 @@ function addSource(source) {
 }
 
 function nameOf(source) {
+    if (source.css && !source.url) return `<style> ${source.index}`;
     const url = source.url ?? source.displayUrl;
     try {
         const parsed = new URL(url);
@@ -83,7 +89,7 @@ function renderList() {
                 item.classList.toggle("selected", key === selectedKey);
                 item.title = source.url ?? source.displayUrl;
                 const icon = document.createElement("span");
-                icon.className = source.inline ? "file-icon inline" : "file-icon";
+                icon.className = source.css ? "file-icon css" : source.inline ? "file-icon inline" : "file-icon";
                 item.append(icon, name);
                 item.addEventListener("click", () => openSource(key));
                 fragment.append(item);
@@ -99,7 +105,10 @@ function openSource(key, line = null) {
     selectedKey = key;
     renderList();
     const source = sources.get(key);
-    sourceTitle.textContent = source ? (source.url ?? source.displayUrl) : "";
+    sourceTitle.textContent = source ? (source.url ?? source.displayUrl ?? nameOf(source)) : "";
+    prettyButton.hidden = false;
+    prettyButton.classList.toggle("primary-button", showingPretty.has(key));
+    prettyButton.classList.toggle("secondary-button", !showingPretty.has(key));
     if (texts.has(key)) {
         showCode(line);
         return;
@@ -108,8 +117,26 @@ function openSource(key, line = null) {
     sourceLines.style.height = "0";
     sourceTitle.textContent += " (loading…)";
     pendingLine = line;
-    ladybird.sendMessage("loadSource", { doc: source.doc, script: source.script });
+    if (isCSS(key)) ladybird.sendMessage("loadStyleSheet", source.index);
+    else ladybird.sendMessage("loadSource", { doc: source.doc, script: source.script });
 }
+
+// The { } button: the code laid out to read, and back. Breakpoints are set in the code as it came.
+prettyButton.addEventListener("click", () => {
+    if (selectedKey === null) return;
+    const key = selectedKey;
+    if (showingPretty.has(key)) {
+        showingPretty.delete(key);
+        openSource(key);
+        return;
+    }
+    if (texts.has(`${key}:pretty`)) {
+        showingPretty.add(key);
+        openSource(key);
+        return;
+    }
+    ladybird.sendMessage("prettyPrint", { key, text: (texts.get(key) ?? []).join("\n"), css: isCSS(key) });
+});
 
 let pendingLine = null;
 
@@ -148,7 +175,7 @@ function colorLine(text, element) {
 
 let renderedRange = null;
 function showCode(line = null) {
-    const lines = texts.get(selectedKey) ?? [];
+    const lines = shownLines() ?? [];
     sourceLines.style.height = `${lines.length * LINE_HEIGHT}px`;
     // Wide enough for its longest line (capped), so it scrolls sideways.
     const longest = Math.min(lines.reduce((max, text) => Math.max(max, text.length), 0), 20000);
@@ -158,14 +185,16 @@ function showCode(line = null) {
     renderVisibleLines();
 }
 
+const shownLines = () => texts.get(showingPretty.has(selectedKey) ? `${selectedKey}:pretty` : selectedKey);
+
 function renderVisibleLines() {
-    const lines = texts.get(selectedKey);
+    const lines = shownLines();
     if (!lines) return;
     const first = Math.max(0, Math.floor(sourceView.scrollTop / LINE_HEIGHT) - OVERSCAN);
     const last = Math.min(lines.length, Math.ceil((sourceView.scrollTop + sourceView.clientHeight) / LINE_HEIGHT) + OVERSCAN);
     if (renderedRange && renderedRange[0] === first && renderedRange[1] === last) return;
     renderedRange = [first, last];
-    const lineBreakpoints = breakpoints.get(selectedKey);
+    const lineBreakpoints = showingPretty.has(selectedKey) ? null : breakpoints.get(selectedKey);
     const currentLine = paused && paused.key === selectedKey ? paused.line : null;
     const fragment = document.createDocumentFragment();
     for (let index = first; index < last; index++) {
@@ -242,7 +271,7 @@ function refreshBreakpoints() {
 
 sourceLines.addEventListener("click", event => {
     const gutter = event.target.closest(".gutter");
-    if (!gutter || selectedKey === null) return;
+    if (!gutter || selectedKey === null || isCSS(selectedKey) || showingPretty.has(selectedKey)) return;
     const line = Number(gutter.parentElement.dataset.line);
     if (breakpoints.get(selectedKey)?.has(line)) removeBreakpoint(selectedKey, line);
     else setBreakpoint(selectedKey, line);
@@ -250,7 +279,7 @@ sourceLines.addEventListener("click", event => {
 
 sourceLines.addEventListener("contextmenu", event => {
     const gutter = event.target.closest(".gutter");
-    if (!gutter || selectedKey === null) return;
+    if (!gutter || selectedKey === null || isCSS(selectedKey) || showingPretty.has(selectedKey)) return;
     event.preventDefault();
     const line = Number(gutter.parentElement.dataset.line);
     const condition = window.prompt(`Pause at line ${line} only if:`, breakpoints.get(selectedKey)?.get(line)?.condition ?? "");
@@ -395,7 +424,10 @@ document.addEventListener("devtools-panel", event => {
     visible = shown;
     if (shown) {
         ensureAttached();
-        if (sources.size === 0) ladybird.sendMessage("loadSources");
+        if (sources.size === 0) {
+            ladybird.sendMessage("loadSources");
+            ladybird.sendMessage("loadStyleSheets");
+        }
         renderedRange = null;
         requestAnimationFrame(renderVisibleLines);
     }
@@ -409,6 +441,21 @@ document.addEventListener("WebUIMessage", event => {
     } else if (name === "sourceAdded") {
         addSource(data);
         renderList();
+    } else if (name === "styleSheets") {
+        for (const sheet of data) sources.set(`css:${sheet.index}`, { ...sheet, css: true, displayUrl: sheet.url });
+        renderList();
+    } else if (name === "styleSheet") {
+        const key = `css:${data.index}`;
+        texts.set(key, data.text.split(/\r\n|\r|\n/));
+        if (key === selectedKey) {
+            sourceTitle.textContent = sourceTitle.textContent.replace(" (loading…)", "");
+            showCode(pendingLine);
+            pendingLine = null;
+        }
+    } else if (name === "prettyPrinted") {
+        texts.set(`${data.key}:pretty`, data.text.split("\n"));
+        showingPretty.add(data.key);
+        if (data.key === selectedKey) openSource(data.key);
     } else if (name === "source") {
         const key = keyOf(data);
         texts.set(key, data.error ? [`// ${data.error}`] : data.text.split(/\r\n|\r|\n/));
@@ -437,6 +484,10 @@ document.addEventListener("WebUIMessage", event => {
         sourceLines.replaceChildren();
         sourceTitle.textContent = "Choose a script to see its code.";
         renderList();
-        if (visible) ladybird.sendMessage("loadSources");
+        showingPretty.clear();
+        if (visible) {
+            ladybird.sendMessage("loadSources");
+            ladybird.sendMessage("loadStyleSheets");
+        }
     }
 });
