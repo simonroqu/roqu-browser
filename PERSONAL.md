@@ -229,10 +229,11 @@ Changes to this list are their own commits and are not listed here.
 - **Limits:** No Windows (Ladybird doesn't release for Windows yet), no Linux arm64, no Intel Mac, no .deb/.rpm (they would clash with Ladybird's packages). Ladybird's own workflows stay in the repo but only run in Ladybird's repository.
 
 ### Page frame with rounded corners
-- **Commits:** `c11f366e`
-- **What:** The page sits in a 6 px frame in the chrome's color (the sidebar's with vertical tabs, otherwise the toolbar's), with corners rounded by 8 px, like Arc/Zen. The frame follows the theme. In full screen it goes away. The sidebar no longer has a line along its edge toward the page (it used to have one everywhere but macOS); the frame sets it apart.
+- **Commits:** `c11f366e`, `9552910a`
+- **What:** The page sits in a 6 px frame in the chrome's color (the sidebar's with vertical tabs, otherwise the toolbar's), with corners rounded by 8 px, like Arc/Zen. The frame follows the theme. In full screen it goes away. While it shows, the sidebar has no line along its edge toward the page (the frame sets it apart).
+- **Switch:** Settings → Appearance → "Show border around websites" (`appearance.showPageFrame`, on by default). Off, the page sits flush against the chrome as before, with the sidebar's edge line.
 - **How:** The tab paints the frame's color around the page (`Tab::update_page_frame`, `Tab::paintEvent`). On Wayland the compositor shows the page's dma-bufs as they are and can't round them, so four small subsurfaces above the page cover its corners in the frame's color (`WaylandPageSurface::set_corner_rounding`, `show_corners`). Where Qt paints the page (e.g. under the floating address field's dimming), `WebContentView::paintEvent` paints the corners.
-- **Files:** `UI/Qt/Tab.{h,cpp}`, `UI/Qt/BrowserWindow.cpp` (theme and full screen changes), `UI/Qt/WebContentView.{h,cpp}` (`set_corner_rounding`), `UI/Qt/WebContentViewLinux.cpp`, `UI/Qt/WaylandPageSurface.{h,cpp}`, `UI/Qt/TabBar.cpp` + `UI/Qt/ChromeStyle.cpp` (no edge line).
+- **Files:** `UI/Qt/Tab.{h,cpp}`, `UI/Qt/BrowserWindow.cpp` (theme and full screen changes), `UI/Qt/WebContentView.{h,cpp}` (`set_corner_rounding`), `UI/Qt/WebContentViewLinux.cpp`, `UI/Qt/WaylandPageSurface.{h,cpp}`, `UI/Qt/TabBar.{h,cpp}` (no edge line, `page_frame_changed`), `Libraries/LibWebView/Settings.{h,cpp}`, `Base/res/ladybird/about-pages/settings.html` + `settings/appearance.js`.
 - **Tunable:** `PAGE_FRAME_WIDTH`, `PAGE_CORNER_RADIUS` at the top of `Tab.cpp`.
 - **Limits:** Square corners where the page has its own Vulkan window (fallback when the compositor can't take the dma-bufs), on X11, Windows and macOS. DevTools sit inside the frame with square corners.
 
