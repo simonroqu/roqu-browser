@@ -242,6 +242,7 @@ document.addEventListener("WebUIMessage", event => {
         });
     } else if (name === "attached") {
         status.textContent = data.url;
+        for (const choice of dockChoices) choice.checked = choice.value === data.dock;
         input.focus();
     } else if (name === "attachFailed") {
         status.textContent = data;
@@ -251,6 +252,10 @@ document.addEventListener("WebUIMessage", event => {
 
 // The panels: one shows at a time. Others hear of it through "devtools-panel" events, and can ask for one with a
 // "devtools-show-panel" event.
+// Where DevTools dock (left, bottom, right); the browser remembers it for every tab.
+const dockChoices = [...document.querySelectorAll('input[name="dock"]')];
+for (const choice of dockChoices) choice.addEventListener("change", () => ladybird.sendMessage("setDock", choice.value));
+
 const panelChoices = [...document.querySelectorAll('input[name="panel"]')];
 function showPanel(name) {
     for (const choice of panelChoices) choice.checked = choice.value === name;

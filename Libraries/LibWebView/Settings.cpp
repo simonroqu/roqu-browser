@@ -31,6 +31,7 @@ static constexpr auto RESTORE_PREVIOUS_SESSION_KEY = "restorePreviousSession"sv;
 
 static constexpr auto LANGUAGES_KEY = "languages"sv;
 static constexpr auto SPELLING_KEY = "spelling"sv;
+static constexpr auto DEVTOOLS_DOCK_KEY = "devtoolsDock"sv;
 static constexpr auto SPELLING_ENABLED_KEY = "enabled"sv;
 static constexpr auto SPELLING_LANGUAGES_KEY = "languages"sv;
 static constexpr auto TRANSLATION_PREFERS_HIGHER_QUALITY_KEY = "translationPrefersHigherQuality"sv;
@@ -491,6 +492,9 @@ void Settings::load_from_json(JsonValue const& json_value)
     if (auto languages = json.get(LANGUAGES_KEY); languages.has_value())
         m_languages = parse_json_languages(*languages);
 
+    if (auto dock = json.get_string(DEVTOOLS_DOCK_KEY); dock.has_value() && dock->is_one_of("bottom"sv, "right"sv, "left"sv))
+        m_devtools_dock = *dock;
+
     if (auto spelling = json.get_object(SPELLING_KEY); spelling.has_value()) {
         m_spell_checking_enabled = spelling->get_bool(SPELLING_ENABLED_KEY).value_or(true);
         if (auto languages = spelling->get_array(SPELLING_LANGUAGES_KEY); languages.has_value()) {
@@ -706,7 +710,8 @@ void Settings::replace_with_json(JsonValue const& json, PersistChange persist_ch
     auto languages_changed = changed(LANGUAGES_KEY);
     auto appearance_changed = changed(APPEARANCE_KEY);
     auto content_settings_changed = changed(CONTENT_SETTINGS_KEY);
-    auto tab_settings_changed = changed(TAB_SETTINGS_KEY);
+    // personal: The DevTools' dock is laid out with the tab, so it counts as a tab setting.
+    auto tab_settings_changed = changed(TAB_SETTINGS_KEY) || changed(DEVTOOLS_DOCK_KEY);
     auto browsing_behavior_changed = changed(BROWSING_BEHAVIOR_KEY);
     auto search_engine_settings_changed = changed(SEARCH_ENGINE_KEY);
     auto autoplay_settings_changed = changed(AUTOPLAY_KEY);
@@ -927,6 +932,7 @@ JsonValue Settings::serialize_json() const
         spelling.set(SPELLING_LANGUAGES_KEY, move(spelling_languages));
     }
     settings.set(SPELLING_KEY, move(spelling));
+    settings.set(DEVTOOLS_DOCK_KEY, m_devtools_dock);
     settings.set(TRANSLATION_PREFERS_HIGHER_QUALITY_KEY, m_translation_prefers_higher_quality);
 
     JsonObject appearance;
@@ -1783,6 +1789,16 @@ void Settings::set_cookie_banners(bool enabled, bool accept_all)
     m_cookie_banners_enabled = enabled;
     m_cookie_banners_accept_all = accept_all;
     persist_settings();
+}
+
+void Settings::set_devtools_dock(StringView dock)
+{
+    if (!dock.is_one_of("bottom"sv, "right"sv, "left"sv) || m_devtools_dock == dock)
+        return;
+    m_devtools_dock = MUST(String::from_utf8(dock));
+    persist_settings();
+    for (auto& observer : m_observers)
+        observer.tab_settings_changed();
 }
 
 void Settings::set_spell_checking_enabled(bool enabled)

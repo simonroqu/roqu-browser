@@ -1255,11 +1255,28 @@ void Tab::show_devtools()
     m_devtools_view = new WebContentView(this, {}, initial_state);
     m_devtools_splitter->addWidget(m_devtools_view);
     update_chrome_style();
-    // The page keeps two thirds of the tab.
-    auto height = m_devtools_splitter->height();
-    m_devtools_splitter->setSizes({ height * 2 / 3, height / 3 });
+    apply_devtools_dock(true);
     m_devtools_view->load(URL::Parser::basic_parse(ByteString::formatted("about:devtools?tab={}", m_view->view_id())).release_value());
     m_devtools_view->setFocus();
+}
+
+// The DevTools dock below the page, or beside it on the right or the left, as Settings says; the page keeps two thirds.
+void Tab::apply_devtools_dock(bool force)
+{
+    if (!m_devtools_view)
+        return;
+    auto dock = Application::settings().devtools_dock();
+    auto orientation = dock == "bottom"sv ? Qt::Vertical : Qt::Horizontal;
+    auto devtools_first = dock == "left"sv;
+    if (!force && m_devtools_splitter->orientation() == orientation && (m_devtools_splitter->indexOf(m_devtools_view) == 0) == devtools_first)
+        return;
+    m_devtools_splitter->setOrientation(orientation);
+    m_devtools_splitter->insertWidget(devtools_first ? 0 : 1, m_devtools_view);
+    auto length = orientation == Qt::Vertical ? m_devtools_splitter->height() : m_devtools_splitter->width();
+    if (devtools_first)
+        m_devtools_splitter->setSizes({ length / 3, length * 2 / 3 });
+    else
+        m_devtools_splitter->setSizes({ length * 2 / 3, length / 3 });
 }
 
 void Tab::set_pinned(bool pinned)
@@ -1427,6 +1444,7 @@ void Tab::tab_settings_changed()
         return;
 
     view().update_action_icons();
+    apply_devtools_dock();
 }
 
 void Tab::config_variable_changed(WebView::ConfigVariableID variable)

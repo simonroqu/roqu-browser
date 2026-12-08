@@ -113,6 +113,7 @@ public:
     // to the page; hiding them keeps what they collected.
     void toggle_devtools();
     void show_devtools();
+    void apply_devtools_dock(bool force = false);
     // The page's view and the DevTools', for what the window passes on to every view it shows.
     template<typename Callback>
     void for_each_view(Callback&& callback)

@@ -272,6 +272,7 @@ struct WEBVIEW_API SettingsData {
     bool m_ubo_scriptlets_enabled { true };
     bool m_spell_checking_enabled { true };
     Optional<Vector<String>> m_spelling_languages;
+    String m_devtools_dock { "bottom"_string };
     HashTable<String> m_youtube_options;
 
     DNSSettings m_dns_settings { SystemDNS() };
@@ -421,6 +422,9 @@ public:
     void set_spell_checking_enabled(bool);
     Optional<Vector<String>> const& spelling_languages() const { return m_spelling_languages; }
     void set_spelling_languages(Vector<String>);
+    // personal: where Roqu's DevTools dock in the tab: "bottom", "right" or "left".
+    StringView devtools_dock() const { return m_devtools_dock; }
+    void set_devtools_dock(StringView);
     // personal: uBlock Origin's scriptlets for `##+js(...)` filters, and its lists, which alone may use trusted ones.
     bool ubo_scriptlets_enabled() const { return m_ubo_scriptlets_enabled; }
     void set_ubo_scriptlets_enabled(bool);

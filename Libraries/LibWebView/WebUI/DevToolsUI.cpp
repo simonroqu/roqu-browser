@@ -64,6 +64,10 @@ void DevToolsUI::register_interfaces()
     register_interface("watchDom"sv, [this](auto const& data) {
         watch_dom(data);
     });
+    register_interface("setDock"sv, [](auto const& data) {
+        if (data.is_string())
+            Application::settings().set_devtools_dock(data.as_string());
+    });
     register_interface("editNode"sv, [this](auto const& data) {
         edit_node(data);
     });
@@ -255,6 +259,7 @@ void DevToolsUI::attach(JsonValue const& data)
     auto view = ViewImplementation::find_view_by_id(*tab_id);
     JsonObject tab;
     tab.set("url"sv, view->url().to_string());
+    tab.set("dock"sv, Application::settings().devtools_dock());
     async_send_message("attached"sv, move(tab));
 }
 
