@@ -229,7 +229,7 @@ Changes to this list are their own commits and are not listed here.
 - **Limits:** No Windows (Ladybird doesn't release for Windows yet), no Linux arm64, no Intel Mac, no .deb/.rpm (they would clash with Ladybird's packages). Ladybird's own workflows stay in the repo but only run in Ladybird's repository.
 
 ### Page frame with rounded corners
-- **Commits:** `f19a9ed2`, `7a41a3ff`, `646ad336`, `c05ecb95`
+- **Commits:** `f19a9ed2`, `7a41a3ff`, `646ad336`, `c05ecb95`, `9dc49b4e`
 - **What:** The page sits in a 6 px frame in the chrome's color (the sidebar's with vertical tabs, otherwise the toolbar's), with corners rounded by 8 px, like Arc/Zen. Where a bar runs right above the page (toolbar row, tab strip), the frame has no top edge; its edges and color come from the chrome layout (`ChromeLayoutSpec::page_frame`, `page_frame_surface`). The frame follows the theme. In full screen it goes away. With the tabs on the side there is no line along the sidebar's edge or under the toolbar, frame or not: the sidebar's color sets the page apart (the edge line only shows while it's hovered or dragged for resizing).
 - **Switch:** Settings → Appearance → "Show border around websites" (`appearance.showPageFrame`, on by default). Off, the page sits flush against the chrome.
 - **How:** The tab paints the frame's color around the page (`Tab::update_page_frame`, `Tab::paintEvent`). On Wayland the compositor shows the page's dma-bufs as they are and can't round them, so four small subsurfaces above the page cover its corners in the frame's color (`WaylandPageSurface::set_corner_rounding`, `show_corners`). Where Qt paints the page (e.g. under the floating address field's dimming), `WebContentView::paintEvent` paints the corners.
