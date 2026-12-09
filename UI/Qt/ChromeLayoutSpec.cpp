@@ -25,9 +25,9 @@ ChromeLayoutSpec chrome_layout_spec(WebView::TabSettings const& settings)
     spec.sidebar_on_right = spec.has_sidebar() && settings.vertical_tabs_position == WebView::VerticalTabsPosition::Right;
 
     // The toolbar's row, wherever it is: across the window, or in the compact tab strip.
-    spec.toolbar_row = { LeadingSidebarSlot, NavigationButtons, AddressField, ExtensionButtons, Extensions, Downloads, Feedback, Update, TrailingSidebarSlot };
+    spec.toolbar_row = { LeadingSidebarSlot, NavigationButtons, AddressField, ExtensionButtons, Extensions, Downloads, Update, TrailingSidebarSlot };
     // In the open sidebar, the toolbar's other buttons sit in its footer.
-    spec.sidebar_footer = { ExtensionButtons, Extensions, Downloads, Feedback, Update };
+    spec.sidebar_footer = { ExtensionButtons, Extensions, Downloads, Update };
 
     switch (spec.kind) {
     case ChromeLayoutKind::TabsOnTop:
