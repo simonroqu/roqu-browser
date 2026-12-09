@@ -2433,6 +2433,19 @@ void WebContentView::set_bookmarks_bar_overlay_height([[maybe_unused]] int heigh
 #endif
 }
 
+void WebContentView::set_chrome_overlay_height([[maybe_unused]] int height)
+{
+#ifdef LADYBIRD_QT_USE_VULKAN_WINDOW
+    if (m_chrome_overlay_height == height)
+        return;
+
+    m_chrome_overlay_height = height;
+    if (is_shown_by_page_host())
+        m_page_host->shown_view_changed_hover_expanded_chrome();
+    schedule_repaint();
+#endif
+}
+
 void WebContentView::did_open_view()
 {
     set_crash_overlay_visible(false);

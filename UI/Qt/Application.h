@@ -203,6 +203,7 @@ public:
     void update_reopen_recently_closed_actions() const;
     void update_actions_for_active_view() const;
     void update_vertical_tabs_action() const;
+    void update_focus_mode_action() const;
 
     enum class ForBrowserWindow : u8 {
         No,
@@ -224,6 +225,7 @@ public:
     QAction* new_private_window_action() const { return m_new_private_window_action; }
     QAction* reopen_recently_closed_tab_action() const { return m_reopen_recently_closed_tab_action; }
     QAction* search_tabs_action() const { return m_search_tabs_action; }
+    QAction* toggle_focus_mode_action() const { return m_toggle_focus_mode_action; }
 
     QAction* open_settings_action() const { return m_open_settings_action; }
     QAction* open_downloads_action() const { return m_open_downloads_action; }
@@ -477,6 +479,7 @@ private:
     QAction* m_move_focus_action { nullptr };
 
     QAction* m_toggle_sidebar_action { nullptr };
+    QAction* m_toggle_focus_mode_action { nullptr };
     QAction* m_toggle_menu_bar_action { nullptr };
 
     QAction* m_find_in_page_action { nullptr };

@@ -413,6 +413,8 @@ static constexpr auto FOLDER_ICON_PATH = "M2.5 2.5h3l2 2h6a1 1 0 0 1 1 1v7a1 1 0
 static constexpr auto FEEDBACK_ICON_PATH = "M4 1.5h7a2.5 2.5 0 0 1 2.5 2.5v5a2.5 2.5 0 0 1-2.5 2.5H7l-2.5 2.5v-2.5H4a2.5 2.5 0 0 1-2.5-2.5V4a2.5 2.5 0 0 1 2.5-2.5zM7.5 4.25v1.6M7.5 8.75v.01"sv;
 // A puzzle piece, with a knob on its top and its right.
 static constexpr auto EXTENSIONS_ICON_PATH = "M2.5 4.5h3a1.5 1.5 0 1 1 3 0h3v3a1.5 1.5 0 1 1 0 3v3h-9z"sv;
+// personal: The four corners of a viewfinder around a dot, for focus mode.
+static constexpr auto FOCUS_MODE_ICON_PATH = "M1.5 5.5v-2a2 2 0 0 1 2-2h2M9.5 1.5h2a2 2 0 0 1 2 2v2M13.5 9.5v2a2 2 0 0 1-2 2h-2M5.5 13.5h-2a2 2 0 0 1-2-2v-2M7.5 6a1.5 1.5 0 1 1 0 3a1.5 1.5 0 1 1 0-3z"sv;
 static constexpr auto EXTERNAL_LINK_ICON_PATH = "M6.5 2.5h-3a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-3M9.5 1.5h4v4M13.5 1.5l-6 6"sv;
 
 // The window controls of Windows and Linux are drawn on a 10 px box in the middle of the icon.
@@ -446,6 +448,8 @@ static StringView chrome_icon_path(ChromeIcon icon)
         return NEW_TAB_ICON_PATH;
     case ChromeIcon::AllTabs:
         return ALL_TABS_ICON_PATH;
+    case ChromeIcon::FocusMode:
+        return FOCUS_MODE_ICON_PATH;
     case ChromeIcon::Stop:
     case ChromeIcon::Close:
     case ChromeIcon::TabClose:

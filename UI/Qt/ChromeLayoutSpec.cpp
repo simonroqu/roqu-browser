@@ -61,6 +61,14 @@ ChromeLayoutSpec chrome_layout_spec(WebView::TabSettings const& settings)
         spec.sidebar_header = { RoquButtons, Stretch, NavigationButtons };
         break;
     }
+
+    // In focus mode, no bar takes room beside the page: the page has the frame all around, in the color of the strip or
+    // the sidebar that shows over it.
+    spec.focus_mode = settings.focus_mode;
+    if (spec.focus_mode) {
+        spec.page_frame = {};
+        spec.page_frame_surface = spec.has_sidebar() ? ChromeSurface::Sidebar : ChromeSurface::TabStrip;
+    }
     return spec;
 }
 
