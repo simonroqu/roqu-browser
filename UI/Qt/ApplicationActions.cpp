@@ -114,6 +114,7 @@ QMenuBar* Application::create_application_menu_bar(ForBrowserWindow for_browser_
         view_menu->addSeparator();
 
         view_menu->addAction(m_toggle_sidebar_action);
+        view_menu->addAction(m_toggle_focus_mode_action);
         view_menu->addSeparator();
 
         view_menu->addAction(m_reload_action);
@@ -188,6 +189,7 @@ void Application::add_global_application_actions(QWidget& parent)
     if (m_bookmarks)
         parent.addAction(m_bookmarks->toggle_bookmark_bar_action());
     parent.addAction(m_toggle_sidebar_action);
+    parent.addAction(m_toggle_focus_mode_action);
     parent.addAction(m_focus_location_action);
     parent.addAction(m_navigate_back_action);
     parent.addAction(m_navigate_forward_action);
@@ -354,6 +356,16 @@ void Application::create_application_actions(PageOptions const& options)
     m_toggle_sidebar_action->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_S));
 #endif
     update_vertical_tabs_action();
+
+    // personal: Focus mode hides the chrome in every window.
+    m_toggle_focus_mode_action = make_action("&Focus Mode"sv, []() {
+        auto tab_settings = settings().tab_settings();
+        tab_settings.focus_mode = !tab_settings.focus_mode;
+        settings().set_tab_settings(tab_settings);
+    });
+    m_toggle_focus_mode_action->setCheckable(true);
+    m_toggle_focus_mode_action->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_F));
+    update_focus_mode_action();
 
     m_toggle_menu_bar_action = make_action("Show Menu Bar"sv, []() {
         auto appearance = settings().appearance();
@@ -790,6 +802,16 @@ void Application::update_vertical_tabs_action() const
     auto expanded = window ? window->is_sidebar_expanded() : tab_settings.vertical_tabs_expanded;
     m_toggle_sidebar_action->setText(expanded ? "Hide Sidebar" : "Show Sidebar");
     m_toggle_sidebar_action->setToolTip(m_toggle_sidebar_action->text());
+    update_focus_mode_action();
+}
+
+void Application::update_focus_mode_action() const
+{
+    if (!m_toggle_focus_mode_action)
+        return;
+    auto focus_mode = Application::settings().tab_settings().focus_mode;
+    m_toggle_focus_mode_action->setChecked(focus_mode);
+    m_toggle_focus_mode_action->setToolTip(qformatted("{}  {}", focus_mode ? "Leave Focus Mode" : "Focus Mode", m_toggle_focus_mode_action->shortcut().toString(QKeySequence::NativeText)));
 }
 
 }

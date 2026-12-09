@@ -222,6 +222,13 @@ static constexpr qreal HORIZONTAL_TAB_SEPARATOR_WIDTH = 1;
 static constexpr qreal HORIZONTAL_TAB_SEPARATOR_HEIGHT = 16;
 static constexpr int TAB_CONTENT_HORIZONTAL_INSET = 8;
 static constexpr int VERTICAL_TABS_HOVER_COLLAPSE_POLL_INTERVAL_MS = 250;
+// personal: Focus mode.
+// The invisible strip at the edge, narrow enough to leave what is at the page's edge clickable.
+static constexpr int FOCUS_MODE_EDGE_SIZE = 8;
+// The chrome shows at once, and stays this long after the pointer has left it, so that it doesn't flicker as the pointer
+// slips off it for a moment.
+static constexpr int FOCUS_MODE_HIDE_DELAY_MS = 400;
+static constexpr int FOCUS_MODE_HIDE_POLL_INTERVAL_MS = 50;
 // A tab's close button is a smaller square than its speaker button, and both draw their icons at the same size. The
 // close button takes clicks from the whole height of its tab, in a slot a little wider than its square.
 static constexpr int TAB_CLOSE_BUTTON_SIZE = 18;
@@ -3327,6 +3334,31 @@ bool TabBar::start_window_move()
     return handle->startSystemMove();
 }
 
+// personal: Tells focus mode of the pointer's moves anywhere in the application, as the pointer reaching the window's
+//           edge is over the page, which takes its events.
+class FocusModeHoverFilter final : public QObject {
+public:
+    FocusModeHoverFilter(Function<void(Optional<QPoint>)> on_pointer_moved, QObject* parent)
+        : QObject(parent)
+        , m_on_pointer_moved(move(on_pointer_moved))
+    {
+    }
+
+    virtual bool eventFilter(QObject*, QEvent* event) override
+    {
+        // NB: QCursor::pos() only catches up with a move once it has been handled, so the move tells where the pointer is.
+        if (event->type() == QEvent::MouseMove)
+            m_on_pointer_moved(static_cast<QMouseEvent*>(event)->globalPosition().toPoint());
+        // NB: Whether the pointer has left the window is only known once every widget it was in has had its leave event.
+        else if (event->type() == QEvent::Leave)
+            QTimer::singleShot(0, this, [this] { m_on_pointer_moved({}); });
+        return false;
+    }
+
+private:
+    Function<void(Optional<QPoint>)> m_on_pointer_moved;
+};
+
 TabWidget::TabWidget(WebView::IsPrivate is_private, QWidget* parent)
     : QWidget(parent)
     , m_show_all_tabs_button(Application::settings().appearance().show_all_tabs_button)
@@ -3397,6 +3429,19 @@ TabWidget::TabWidget(WebView::IsPrivate is_private, QWidget* parent)
         show_all_tabs();
     });
 
+    // personal: The focus mode button sits beside the all-tabs button, wherever that goes.
+    auto* focus_mode_button = new ChromeHeaderButton(this);
+    focus_mode_button->set_size(ALL_TABS_BUTTON_SIZE);
+    m_focus_mode_button = focus_mode_button;
+    m_focus_mode_button->setObjectName("LadybirdFocusModeButton");
+    m_focus_mode_button->setAutoRaise(true);
+    m_focus_mode_button->setIconSize(QSize(16, 16));
+    m_focus_mode_button->setFocusPolicy(Qt::NoFocus);
+    m_focus_mode_button->setToolTip(Application::the().toggle_focus_mode_action()->toolTip());
+    QObject::connect(m_focus_mode_button, &QToolButton::clicked, this, [] {
+        Application::the().toggle_focus_mode_action()->trigger();
+    });
+
     m_bookmarks_menu_button = new ChromeHeaderButton(this);
     m_bookmarks_menu_button->setObjectName("LadybirdSidebarBookmarksButton");
     m_bookmarks_menu_button->set_size(ALL_TABS_BUTTON_SIZE);
@@ -3432,6 +3477,7 @@ TabWidget::TabWidget(WebView::IsPrivate is_private, QWidget* parent)
     ladybird_buttons_layout->setSpacing(ALL_TABS_BUTTON_LEADING_GAP - LADYBIRD_BUTTON_FOCUS_RING_ROOM);
     ladybird_buttons_layout->addWidget(m_ladybird_button, 0, Qt::AlignVCenter);
     ladybird_buttons_layout->addWidget(m_all_tabs_button, 0, Qt::AlignVCenter);
+    ladybird_buttons_layout->addWidget(m_focus_mode_button, 0, Qt::AlignVCenter);
     m_ladybird_buttons->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
 
     // The toolbar keeps room for the Ladybird button while a picture stands in for it.
@@ -3554,6 +3600,22 @@ TabWidget::TabWidget(WebView::IsPrivate is_private, QWidget* parent)
     connect(m_vertical_tabs_hover_collapse_timer, &QTimer::timeout, this, [this]() {
         update_vertical_tabs_hover_expanded();
     });
+
+    // personal: In focus mode, the chrome slides in over the page and back out.
+    m_focus_reveal_animation = new QVariantAnimation(this);
+    m_focus_reveal_animation->setEasingCurve(QEasingCurve::OutCubic);
+    connect(m_focus_reveal_animation, &QVariantAnimation::valueChanged, this, [this](QVariant const& value) {
+        set_focus_reveal_progress(value.toReal());
+    });
+    m_focus_mode_hover_filter = new FocusModeHoverFilter([this](Optional<QPoint> pointer) {
+        if (pointer.has_value())
+            m_focus_pointer_position = *pointer;
+        update_focus_mode_hover();
+    },
+        this);
+    m_focus_hide_timer = new QTimer(this);
+    m_focus_hide_timer->setInterval(FOCUS_MODE_HIDE_POLL_INTERVAL_MS);
+    connect(m_focus_hide_timer, &QTimer::timeout, this, &TabWidget::update_focus_mode_hover);
 
     m_main_layout = new QVBoxLayout(this);
     m_main_layout->setSpacing(0);
@@ -3898,6 +3960,23 @@ void TabWidget::set_layout_spec(ChromeLayoutSpec const& spec)
         m_vertical_tabs_position = position;
         set_vertical_tabs_hover_expanded(false);
     }
+    if (m_focus_mode != spec.focus_mode) {
+        m_focus_mode = spec.focus_mode;
+        m_focus_hide_timer->stop();
+        m_focus_reveal_animation->stop();
+        m_focus_revealed = false;
+        m_focus_reveal_progress = 0;
+        set_vertical_tabs_hover_expanded(false);
+        // NB: Only the pointer's moves tell that it has come to the window's edge.
+        if (m_focus_mode)
+            qApp->installEventFilter(m_focus_mode_hover_filter);
+        else
+            qApp->removeEventFilter(m_focus_mode_hover_filter);
+        m_focus_mode_button->setChecked(m_focus_mode);
+        m_focus_mode_button->setToolTip(Application::the().toggle_focus_mode_action()->toolTip());
+        update_bookmarks_bar_visibility();
+        update_vertical_tabs_content_overlay();
+    }
     auto everything_in_sidebar_changed = m_everything_in_sidebar != spec.toolbar_in_sidebar();
     m_everything_in_sidebar = spec.toolbar_in_sidebar();
     m_compact_top_bar = spec.toolbar_in_tab_strip();
@@ -4103,24 +4182,31 @@ void TabWidget::float_sidebar_buttons_while_toggling()
 
         m_ladybird_button->show();
         make_image(m_floating_all_tabs_button, *m_all_tabs_button);
+        make_image(m_floating_focus_mode_button, *m_focus_mode_button);
         make_image(m_floating_sidebar_toggle, *m_vertical_tabs_toggle_button);
 
         m_all_tabs_button->hide();
+        m_focus_mode_button->hide();
         m_vertical_tabs_toggle_button->hide();
         m_floating_all_tabs_button->setVisible(m_show_all_tabs_button);
+        m_floating_focus_mode_button->show();
         m_floating_sidebar_toggle->setVisible(m_show_sidebar_button);
         set_picture_opacity(*m_floating_all_tabs_button, 1);
 
         auto& all_tabs = *m_floating_all_tabs_button;
+        auto& focus_mode = *m_floating_focus_mode_button;
         auto& toggle = *m_floating_sidebar_toggle;
 
         auto gap = m_toolbar->trailing_sidebar_slot().layout()->spacing();
-        auto toggle_x = m_show_all_tabs_button ? all_tabs.width() : 0;
-        if (m_show_all_tabs_button && m_show_sidebar_button)
+        // personal: The focus mode button follows all-tabs.
+        auto focus_mode_x = m_show_all_tabs_button ? all_tabs.width() + gap : 0;
+        auto toggle_x = focus_mode_x + focus_mode.width();
+        if (m_show_sidebar_button)
             toggle_x += gap;
         auto buttons_width = toggle_x + (m_show_sidebar_button ? toggle.width() : 0);
         auto strip_left = width() - m_toolbar->trailing_sidebar_slot_right_inset(m_window_controls_visible) - buttons_width;
         all_tabs.move(0, center_y(all_tabs));
+        focus_mode.move(focus_mode_x, center_y(focus_mode));
         toggle.move(toggle_x, center_y(toggle));
 
         if (controls_float) {
@@ -4136,6 +4222,7 @@ void TabWidget::float_sidebar_buttons_while_toggling()
 
     make_image(m_floating_ladybird_button, *m_ladybird_button);
     make_image(m_floating_all_tabs_button, *m_all_tabs_button);
+    make_image(m_floating_focus_mode_button, *m_focus_mode_button);
     make_image(m_floating_sidebar_toggle, *m_vertical_tabs_toggle_button);
 
     // NB: Once the toolbar is in the sidebar, the footer shows the real all-tabs button, which fades with it.
@@ -4144,29 +4231,37 @@ void TabWidget::float_sidebar_buttons_while_toggling()
     auto toggle_floats = m_show_sidebar_button && !sidebar_toggle_stays_in_corner();
     m_ladybird_button->hide();
     m_all_tabs_button->setVisible(m_show_all_tabs_button && button_is_in_footer);
+    m_focus_mode_button->setVisible(button_is_in_footer);
     m_vertical_tabs_toggle_button->setVisible(m_show_sidebar_button && !toggle_floats);
     m_floating_ladybird_button->show();
     m_floating_all_tabs_button->setVisible(m_show_all_tabs_button && !button_is_in_footer);
+    m_floating_focus_mode_button->setVisible(!button_is_in_footer);
     m_floating_sidebar_toggle->setVisible(toggle_floats);
 
     auto opacity = moves_toolbar ? clamp(1 - (static_cast<qreal>(sidebar_opening_time()) / TOOLBAR_ROW_FADE_DURATION), 0.0, 1.0) : 1.0;
     set_picture_opacity(*m_floating_all_tabs_button, opacity);
+    set_picture_opacity(*m_floating_focus_mode_button, opacity);
 
     auto column_origin = m_vertical_tab_bar_column->mapTo(this, QPoint());
 
     auto& ladybird = *m_floating_ladybird_button;
     auto& all_tabs = *m_floating_all_tabs_button;
+    auto& focus_mode = *m_floating_focus_mode_button;
     auto& toggle = *m_floating_sidebar_toggle;
 
     if (controls_float)
         m_floating_window_controls->move(vertical_tabs_side_margin(true), center_y(*m_floating_window_controls));
 
     auto ladybird_x = sidebar_ladybird_button_inset(vertical_tabs_hold_window_controls()) - LADYBIRD_BUTTON_FOCUS_RING_ROOM;
-    auto all_tabs_x = ladybird_x + ladybird.width() + m_ladybird_buttons->layout()->spacing();
-    auto after_leading_buttons_x = m_show_all_tabs_button ? all_tabs_x + all_tabs.width() : ladybird_x + ladybird.width();
+    auto spacing = m_ladybird_buttons->layout()->spacing();
+    auto all_tabs_x = ladybird_x + ladybird.width() + spacing;
+    // personal: The focus mode button follows all-tabs.
+    auto focus_mode_x = m_show_all_tabs_button ? all_tabs_x + all_tabs.width() + spacing : all_tabs_x;
+    auto after_leading_buttons_x = focus_mode_x + focus_mode.width();
     auto toggle_x = max(after_leading_buttons_x + m_toolbar->sidebar_slot().layout()->spacing(), current_vertical_tabs_width() - vertical_tabs_side_margin(true) - SIDEBAR_TOGGLE_PAGE_SIDE_MARGIN - toggle.width());
     ladybird.move(ladybird_x, center_y(ladybird));
     all_tabs.move(all_tabs_x, center_y(all_tabs));
+    focus_mode.move(focus_mode_x, center_y(focus_mode));
     toggle.move(toggle_x, center_y(toggle));
     auto strip_width = toggle_floats ? toggle_x + toggle.width() : button_is_in_footer ? ladybird_x + ladybird.width()
                                                                                        : after_leading_buttons_x;
@@ -4544,6 +4639,7 @@ void TabWidget::resizeEvent(QResizeEvent* event)
     update_compact_field_width();
     update_tab_layout();
     slide_page_with_toggling_sidebar();
+    place_focus_mode_chrome();
 }
 
 // The stacked layout sizes only the current page, so the tabs behind it keep stale geometry: Qt's default 100x30 for
@@ -4669,6 +4765,11 @@ void TabWidget::update_all_tabs_button_for_rail()
     size_policy.setRetainSizeWhenHidden(m_show_all_tabs_button && !in_rail);
     m_all_tabs_button->setSizePolicy(size_policy);
     m_all_tabs_button->setVisible(m_show_all_tabs_button && !in_rail);
+    // personal: Nor is there room for the focus mode button.
+    auto focus_size_policy = m_focus_mode_button->sizePolicy();
+    focus_size_policy.setRetainSizeWhenHidden(!in_rail);
+    m_focus_mode_button->setSizePolicy(focus_size_policy);
+    m_focus_mode_button->setVisible(!in_rail);
 }
 
 bool TabWidget::has_right_sidebar_layout() const
@@ -4683,7 +4784,8 @@ bool TabWidget::window_controls_are_on_left() const
 
 int TabWidget::vertical_tabs_layout_width() const
 {
-    if (!m_tab_bar_visible)
+    // personal: In focus mode, the sidebar takes no room beside the page.
+    if (!m_tab_bar_visible || m_focus_mode)
         return 0;
     // NB: While the sidebar opens or closes, the page keeps its room, and resizes once at the end.
     if (m_vertical_tabs_toggling)
@@ -4735,12 +4837,13 @@ int TabWidget::minimum_vertical_tabs_expanded_width() const
 {
     if (m_ladybird_buttons && has_right_sidebar_layout()) {
         auto top_row_width = vertical_tabs_side_margin(true) + SIDEBAR_TOGGLE_PAGE_SIDE_MARGIN + m_toolbar->trailing_sidebar_slot_right_inset(m_window_controls_visible);
+        auto gap = m_toolbar->trailing_sidebar_slot().layout()->spacing();
+        // personal: The focus mode button follows all-tabs.
+        top_row_width += m_focus_mode_button->sizeHint().width();
         if (m_show_all_tabs_button)
-            top_row_width += m_all_tabs_button->sizeHint().width();
+            top_row_width += m_all_tabs_button->sizeHint().width() + gap;
         if (m_show_sidebar_button)
-            top_row_width += COLLAPSED_VERTICAL_TABS_TOGGLE_BUTTON_SIZE.width();
-        if (m_show_all_tabs_button && m_show_sidebar_button)
-            top_row_width += m_toolbar->trailing_sidebar_slot().layout()->spacing();
+            top_row_width += COLLAPSED_VERTICAL_TABS_TOGGLE_BUTTON_SIZE.width() + gap;
         return max(VERTICAL_TABS_MIN_EXPANDED_WIDTH, top_row_width);
     }
 
@@ -4754,6 +4857,8 @@ int TabWidget::minimum_vertical_tabs_expanded_width() const
     } else {
         if (m_show_all_tabs_button)
             top_row_width += m_ladybird_buttons->layout()->spacing() + m_all_tabs_button->sizeHint().width();
+        // personal: The focus mode button follows all-tabs.
+        top_row_width += m_ladybird_buttons->layout()->spacing() + m_focus_mode_button->sizeHint().width();
         if (m_show_sidebar_button)
             top_row_width += SIDEBAR_TOGGLE_MINIMUM_GAP + VERTICAL_TABS_TOGGLE_BUTTON_SIZE;
     }
@@ -4824,6 +4929,7 @@ void TabWidget::rebuild_layout()
     all_tabs_button_size_policy.setRetainSizeWhenHidden(m_show_all_tabs_button);
     m_all_tabs_button->setSizePolicy(all_tabs_button_size_policy);
     place_all_tabs_and_sidebar_toggle();
+    place_focus_mode_button();
     update_all_tabs_button_for_rail();
     if (m_tab_bar->tab_layout() == TabLayout::Horizontal)
         m_vertical_tabs_toggle_button->hide();
@@ -4891,8 +4997,16 @@ void TabWidget::rebuild_layout()
     update_tab_chrome_visibility();
     update_tab_layout();
     place_toolbar_sidebar_buttons();
+    // personal: In focus mode, the tab strip and the toolbar lie over the page rather than above it.
+    if (m_focus_mode) {
+        m_main_layout->removeWidget(m_tab_bar_row);
+        m_main_layout->removeWidget(m_toolbar);
+        m_toolbar_follows_page_column = false;
+        m_toolbar_placeholder->hide();
+    }
     m_main_layout->activate();
     place_toolbar_over_page_column();
+    place_focus_mode_chrome();
 }
 
 void TabWidget::rebuild_layout_for_horizontal_tabs()
@@ -5531,7 +5645,8 @@ void TabWidget::add_page_to_page_column()
 
 void TabWidget::update_bookmarks_bar_visibility()
 {
-    m_bookmarks_bar->set_suppressed(bookmarks_are_in_sidebar());
+    // personal: Focus mode hides the bookmarks bar along with the rest of the chrome.
+    m_bookmarks_bar->set_suppressed(bookmarks_are_in_sidebar() || m_focus_mode);
 
     auto index = m_page_column_layout->indexOf(m_bookmarks_bar);
     if (m_bookmarks_bar->shows_over_page() && index != -1)
@@ -5803,6 +5918,12 @@ void TabWidget::update_tab_chrome_visibility()
     m_toolbar->setVisible(m_tab_bar_visible && !hides_toolbar_with_collapsed_sidebar());
     m_toolbar_placeholder->setVisible(m_tab_bar_visible && m_toolbar_follows_page_column);
     m_vertical_tab_bar_column->setVisible(m_tab_bar_visible && !is_horizontal);
+    // personal: Focus mode hides the chrome until it slides in over the page.
+    if (chrome_is_hidden_by_focus_mode()) {
+        m_tab_bar_row->hide();
+        m_toolbar->hide();
+        m_vertical_tab_bar_column->hide();
+    }
     place_sidebar_toggle_in_corner();
     update_vertical_tabs_content_separator();
 
@@ -5827,6 +5948,7 @@ void TabWidget::recreate_icons()
     auto activity = ChromeStyle::window_activity(*this);
     m_new_tab_button->setIcon(create_chrome_icon(ChromeIcon::NewTab, Theme::chrome_palette(*this), activity));
     m_all_tabs_button->setIcon(create_chrome_icon(ChromeIcon::AllTabs, Theme::chrome_palette(*this), activity));
+    m_focus_mode_button->setIcon(create_chrome_icon(ChromeIcon::FocusMode, Theme::chrome_palette(*this), activity));
     m_bookmarks_menu_button->setIcon(create_chrome_icon(ChromeIcon::Bookmarks, Theme::chrome_palette(*this), activity));
     update_window_button_icons();
 }
@@ -5876,6 +5998,10 @@ void TabWidget::update_chrome_style()
 
 void TabWidget::update_vertical_tabs_overlay_geometry()
 {
+    if (m_focus_mode) {
+        place_focus_mode_chrome();
+        return;
+    }
     if (!m_tab_bar_visible || m_tab_bar->tab_layout() == TabLayout::Horizontal) {
         m_vertical_tab_bar_column->hide();
         return;
@@ -5921,6 +6047,10 @@ void TabWidget::set_vertical_tabs_hover_expanded(bool expanded)
 
 void TabWidget::update_vertical_tabs_content_overlay()
 {
+    if (m_focus_mode) {
+        place_focus_mode_chrome();
+        return;
+    }
     auto index = current_index();
     if (index < 0)
         return;
@@ -5932,8 +6062,196 @@ void TabWidget::update_vertical_tabs_content_overlay()
     auto left = vertical_tabs_are_on_right() ? 0 : overlap;
     auto right = vertical_tabs_are_on_right() ? overlap : 0;
 
-    if (auto* current = tab(index))
+    if (auto* current = tab(index); current && current->is_loaded()) {
         current->view().set_vertical_tab_overlay_insets(left, right);
+        current->view().set_chrome_overlay_height(0);
+    }
+}
+
+// personal: Focus mode hides the chrome and gives the page the whole window. The chrome comes back over the page while
+//           the pointer is at the window's edge where it sits: the top with the tabs on top, the sidebar's side with
+//           the tabs in a sidebar, and the top too with the tabs on the side, for the toolbar's row.
+
+bool TabWidget::chrome_is_hidden_by_focus_mode() const
+{
+    return m_focus_mode && m_focus_reveal_progress <= 0;
+}
+
+bool TabWidget::cursor_is_at_focus_mode_edge() const
+{
+    if (!window()->isActiveWindow())
+        return false;
+    auto position = mapFromGlobal(m_focus_pointer_position.value_or(QCursor::pos()));
+    auto at_top = position.y() < FOCUS_MODE_EDGE_SIZE;
+    auto at_sidebar_side = vertical_tabs_are_on_right() ? position.x() >= width() - FOCUS_MODE_EDGE_SIZE : position.x() < FOCUS_MODE_EDGE_SIZE;
+    // NB: A window with a gap around it ends short of the screen's edge, so the pointer that is pushed against the screen's
+    //     edge leaves the window, usually without a move inside the edge on its way. Out of the window, the pointer's
+    //     place is where it was last seen in it, so it is at the edge it left through: the nearest one.
+    if (!window()->underMouse()) {
+        auto distance_to_top = position.y();
+        auto distance_to_bottom = height() - position.y();
+        auto distance_to_left = position.x();
+        auto distance_to_right = width() - position.x();
+        auto nearest = min(min(distance_to_top, distance_to_bottom), min(distance_to_left, distance_to_right));
+        at_top = nearest == distance_to_top;
+        at_sidebar_side = nearest == (vertical_tabs_are_on_right() ? distance_to_right : distance_to_left);
+    } else if (!rect().contains(position)) {
+        return false;
+    }
+    switch (m_layout_spec.kind) {
+    case ChromeLayoutKind::TabsOnTop:
+    case ChromeLayoutKind::TabsOnTopCompact:
+        return at_top;
+    case ChromeLayoutKind::TabsOnSide:
+        return at_top || at_sidebar_side;
+    case ChromeLayoutKind::EverythingInSidebar:
+        return at_sidebar_side;
+    }
+    VERIFY_NOT_REACHED();
+}
+
+// The chrome stays while the pointer is over it, or while something opened from it is in use.
+bool TabWidget::focus_mode_chrome_is_in_use() const
+{
+    // NB: Menus and popovers are windows of their own.
+    if (QApplication::activePopupWidget() || (m_all_tabs_popover && m_all_tabs_popover->isVisible()))
+        return true;
+    if (auto index = current_index(); index >= 0) {
+        if (auto* current = tab(index); current && current->is_loaded() && current->location_edit().hasFocus())
+            return true;
+    }
+    auto cursor = m_focus_pointer_position.value_or(QCursor::pos());
+    for (QWidget* widget : { m_tab_bar_row, static_cast<QWidget*>(m_toolbar), m_vertical_tab_bar_column }) {
+        if (widget->isVisible() && QRect { widget->mapToGlobal(QPoint {}), widget->size() }.contains(cursor))
+            return true;
+    }
+    return cursor_is_at_focus_mode_edge();
+}
+
+void TabWidget::update_focus_mode_hover()
+{
+    if (!m_focus_mode)
+        return;
+    if (!m_focus_revealed) {
+        if (cursor_is_at_focus_mode_edge())
+            set_focus_mode_revealed(true);
+        return;
+    }
+    if (focus_mode_chrome_is_in_use()) {
+        m_focus_unused_since.invalidate();
+        return;
+    }
+    if (!m_focus_unused_since.isValid())
+        m_focus_unused_since.start();
+    else if (m_focus_unused_since.elapsed() >= FOCUS_MODE_HIDE_DELAY_MS)
+        set_focus_mode_revealed(false);
+}
+
+void TabWidget::set_focus_mode_revealed(bool revealed)
+{
+    m_focus_unused_since.invalidate();
+    revealed &= m_focus_mode && m_tab_bar_visible;
+    if (m_focus_revealed == revealed)
+        return;
+    m_focus_revealed = revealed;
+    if (revealed)
+        m_focus_hide_timer->start();
+    else
+        m_focus_hide_timer->stop();
+
+    auto duration = SystemAppearance::prefers_reduced_motion()
+        ? 0
+        : Application::settings().config_variable_as_integer<int>(WebView::ConfigVariableID::VerticalTabsHoverExpandAnimationDuration);
+    m_focus_reveal_animation->stop();
+    if (duration <= 0) {
+        set_focus_reveal_progress(revealed ? 1 : 0);
+        return;
+    }
+    m_focus_reveal_animation->setDuration(duration);
+    m_focus_reveal_animation->setStartValue(m_focus_reveal_progress);
+    m_focus_reveal_animation->setEndValue(revealed ? 1.0 : 0.0);
+    m_focus_reveal_animation->start();
+}
+
+void TabWidget::set_focus_reveal_progress(qreal progress)
+{
+    auto was_hidden = chrome_is_hidden_by_focus_mode();
+    m_focus_reveal_progress = progress;
+    if (was_hidden != chrome_is_hidden_by_focus_mode())
+        update_tab_chrome_visibility();
+    place_focus_mode_chrome();
+}
+
+// The chrome lies over the page, slid out of the window by as much as it is hidden, and the page leaves the part it
+// covers to it.
+void TabWidget::place_focus_mode_chrome()
+{
+    if (!m_focus_mode)
+        return;
+    auto hidden = 1 - m_focus_reveal_progress;
+    auto top_height = 0;
+    auto left = 0;
+    auto right = 0;
+
+    if (m_tab_bar->tab_layout() == TabLayout::Horizontal) {
+        auto strip_height = max(m_tab_bar_row->minimumHeight(), m_tab_bar_row->sizeHint().height());
+        auto toolbar_height = compact_top_bar_shown() ? 0 : m_toolbar->height_in_row();
+        auto offset = qRound((strip_height + toolbar_height) * hidden);
+        auto strip_width_changed = m_tab_bar_row->width() != width();
+        m_tab_bar_row->setGeometry(0, -offset, width(), strip_height);
+        m_tab_bar_row->raise();
+        if (toolbar_height > 0) {
+            m_toolbar->setGeometry(0, strip_height - offset, width(), toolbar_height);
+            m_toolbar->raise();
+        }
+        top_height = strip_height + toolbar_height - offset;
+        // NB: The tabs fit the strip's width, which no layout gives it here.
+        if (strip_width_changed)
+            update_tab_layout();
+    } else {
+        auto column = vertical_tabs_chrome_rect();
+        auto slide = qRound(column.width() * hidden);
+        column.translate(vertical_tabs_are_on_right() ? slide : -slide, 0);
+        m_vertical_tab_bar_column->setGeometry(column);
+        (vertical_tabs_are_on_right() ? right : left) = column.width() - slide;
+        // The toolbar's row runs beside the open sidebar, and across the window above the collapsed one.
+        if (!toolbar_is_in_sidebar() && !hides_toolbar_with_collapsed_sidebar()) {
+            auto toolbar_height = m_toolbar->height_in_row();
+            auto offset = qRound(toolbar_height * hidden);
+            auto beside = m_vertical_tabs_expanded ? column.width() : 0;
+            m_toolbar->setGeometry(vertical_tabs_are_on_right() ? 0 : beside, -offset, width() - beside, toolbar_height);
+            m_toolbar->raise();
+            top_height = toolbar_height - offset;
+        }
+        m_vertical_tab_bar_column->raise();
+    }
+
+    if (auto index = current_index(); index >= 0) {
+        if (auto* current = tab(index); current && current->is_loaded()) {
+            current->view().set_vertical_tab_overlay_insets(left, right);
+            current->view().set_chrome_overlay_height(max(0, top_height));
+        }
+    }
+}
+
+// personal: The focus mode button follows the all-tabs button, right after it.
+void TabWidget::place_focus_mode_button()
+{
+    auto* parent = m_all_tabs_button->parentWidget();
+    auto* layout = parent ? qobject_cast<QBoxLayout*>(parent->layout()) : nullptr;
+    if (!layout)
+        return;
+    auto index = layout->indexOf(m_all_tabs_button);
+    if (index < 0)
+        return;
+    if (m_focus_mode_button->parentWidget() == parent && layout->indexOf(m_focus_mode_button) == index + 1)
+        return;
+    if (m_focus_mode_button->parentWidget() != parent)
+        m_focus_mode_button->setParent(parent);
+    else
+        layout->removeWidget(m_focus_mode_button);
+    layout->insertWidget(layout->indexOf(m_all_tabs_button) + 1, m_focus_mode_button, 0, Qt::AlignVCenter);
+    m_focus_mode_button->show();
 }
 
 void TabWidget::defer_update_vertical_tabs_hover_expanded()

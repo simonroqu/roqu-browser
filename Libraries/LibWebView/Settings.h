@@ -122,6 +122,9 @@ struct TabSettings {
     // personal: With the tabs along the top, the navigation buttons and a narrow address field sit in the tab strip, and
     //           there is no toolbar row.
     bool compact_top_bar { false };
+    // personal: Focus mode hides the chrome, so the page has the whole window. The chrome comes back over the page while
+    //           the pointer is at its edge of the window.
+    bool focus_mode { false };
     Optional<u16> vertical_tabs_expanded_width;
     // A tab that was hidden for this many minutes is discarded, unless it does something the user would notice. Zero
     // means that tabs are kept however long they are hidden.

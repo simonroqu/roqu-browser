@@ -71,6 +71,7 @@ static constexpr auto VERTICAL_TABS_POSITION_KEY = "verticalTabsPosition"sv;
 static constexpr auto VERTICAL_TABS_EXPANDED_WIDTH_KEY = "verticalTabsExpandedWidth"sv;
 static constexpr auto EVERYTHING_IN_SIDEBAR_KEY = "everythingInSidebar"sv;
 static constexpr auto COMPACT_TOP_BAR_KEY = "compactTopBar"sv;
+static constexpr auto FOCUS_MODE_KEY = "focusMode"sv;
 static constexpr auto DISCARD_HIDDEN_TABS_AFTER_MINUTES_KEY = "discardHiddenTabsAfterMinutes"sv;
 static constexpr auto TAB_PROCESSES_KEY = "tabProcesses"sv;
 
@@ -973,6 +974,7 @@ JsonValue Settings::serialize_json() const
         tab_settings.set(VERTICAL_TABS_EXPANDED_WIDTH_KEY, *m_tab_settings.vertical_tabs_expanded_width);
     tab_settings.set(EVERYTHING_IN_SIDEBAR_KEY, m_tab_settings.everything_in_sidebar);
     tab_settings.set(COMPACT_TOP_BAR_KEY, m_tab_settings.compact_top_bar);
+    tab_settings.set(FOCUS_MODE_KEY, m_tab_settings.focus_mode);
     tab_settings.set(DISCARD_HIDDEN_TABS_AFTER_MINUTES_KEY, m_tab_settings.discard_hidden_tabs_after_minutes);
     tab_settings.set(TAB_PROCESSES_KEY, tab_processes_to_string(m_tab_settings.tab_processes));
     settings.set(TAB_SETTINGS_KEY, move(tab_settings));
@@ -1423,6 +1425,8 @@ TabSettings Settings::parse_tab_settings(JsonValue const& settings)
         tab_settings.everything_in_sidebar = *everything_in_sidebar;
     if (auto compact_top_bar = settings.as_object().get_bool(COMPACT_TOP_BAR_KEY); compact_top_bar.has_value())
         tab_settings.compact_top_bar = *compact_top_bar;
+    if (auto focus_mode = settings.as_object().get_bool(FOCUS_MODE_KEY); focus_mode.has_value())
+        tab_settings.focus_mode = *focus_mode;
     if (auto minutes = settings.as_object().get_integer<u32>(DISCARD_HIDDEN_TABS_AFTER_MINUTES_KEY); minutes.has_value())
         tab_settings.discard_hidden_tabs_after_minutes = *minutes;
     if (auto tab_processes = settings.as_object().get_string(TAB_PROCESSES_KEY); tab_processes.has_value()) {

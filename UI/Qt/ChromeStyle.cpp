@@ -353,7 +353,9 @@ QWidget#LadybirdSidebarFooter QToolButton {{
  * The navigation buttons keep theirs, which is smaller in the sidebar.
  */
 QWidget#LadybirdNavigationToolbar QToolButton#LadybirdAllTabsButton,
+QWidget#LadybirdNavigationToolbar QToolButton#LadybirdFocusModeButton,
 QWidget#LadybirdSidebarFooter QToolButton#LadybirdAllTabsButton,
+QWidget#LadybirdSidebarFooter QToolButton#LadybirdFocusModeButton,
 QWidget#LadybirdSidebarFooter QToolButton#LadybirdSidebarBookmarksButton,
 QWidget#LadybirdNavigationButtons QToolButton {{
     min-width: 0;
@@ -1196,6 +1198,7 @@ QWidget#LadybirdVerticalTabBar[verticalTabsPosition="right"][active="true"] {{
 }}
 
 QToolButton#LadybirdAllTabsButton,
+QToolButton#LadybirdFocusModeButton,
 QToolButton#LadybirdSidebarBookmarksButton,
 QToolButton#LadybirdVerticalTabsToggleButton {{
     background: transparent;

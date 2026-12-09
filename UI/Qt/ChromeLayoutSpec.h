@@ -94,6 +94,8 @@ struct ChromeLayoutSpec {
     ChromeSurface page_frame_surface { ChromeSurface::Toolbar };
     // The color of the toolbar's own row across the window.
     ChromeSurface toolbar_row_surface { ChromeSurface::Toolbar };
+    // The chrome is hidden, and comes back over the page while the pointer is at its edge of the window.
+    bool focus_mode { false };
 
     bool has_sidebar() const { return kind == ChromeLayoutKind::TabsOnSide || kind == ChromeLayoutKind::EverythingInSidebar; }
     bool has_tab_strip() const { return !has_sidebar(); }

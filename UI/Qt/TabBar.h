@@ -26,6 +26,7 @@
 #include <UI/Qt/Tab.h>
 #include <UI/Qt/WindowToolbar.h>
 
+#include <QElapsedTimer>
 #include <QHash>
 #include <QLabel>
 #include <QPixmap>
@@ -446,6 +447,15 @@ private:
     int sidebar_opening_time() const;
     int toolbar_row_height_while_toggling() const;
     void move_toolbar_with_toggling_sidebar();
+    // personal: Focus mode hides the chrome, and shows it over the page while the pointer is at its edge of the window.
+    bool chrome_is_hidden_by_focus_mode() const;
+    bool cursor_is_at_focus_mode_edge() const;
+    bool focus_mode_chrome_is_in_use() const;
+    void update_focus_mode_hover();
+    void set_focus_mode_revealed(bool);
+    void set_focus_reveal_progress(qreal);
+    void place_focus_mode_chrome();
+    void place_focus_mode_button();
     QWidget* m_floating_buttons_strip { nullptr };
     QLabel* m_floating_window_controls { nullptr };
     QLabel* m_floating_ladybird_button { nullptr };
@@ -492,6 +502,19 @@ private:
     QStackedWidget* m_stacked_widget { nullptr };
     QToolButton* m_new_tab_button { nullptr };
     QToolButton* m_all_tabs_button { nullptr };
+    // personal: Turns focus mode on and off. It follows the all-tabs button wherever that goes.
+    QToolButton* m_focus_mode_button { nullptr };
+    QLabel* m_floating_focus_mode_button { nullptr };
+    bool m_focus_mode { false };
+    bool m_focus_revealed { false };
+    qreal m_focus_reveal_progress { 0.0 };
+    QVariantAnimation* m_focus_reveal_animation { nullptr };
+    // Since when the shown chrome has not been in use; it hides after a short while of that.
+    QElapsedTimer m_focus_unused_since;
+    // Where the pointer was last seen, from its last move.
+    Optional<QPoint> m_focus_pointer_position;
+    QTimer* m_focus_hide_timer { nullptr };
+    QObject* m_focus_mode_hover_filter { nullptr };
     bool m_show_all_tabs_button { true };
     ChromeHeaderButton* m_bookmarks_menu_button { nullptr };
     QMenu* m_bookmarks_menu { nullptr };

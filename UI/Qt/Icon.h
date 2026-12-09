@@ -66,6 +66,8 @@ enum class ChromeIcon {
     ZoomOut,
     Sidebar,
     SidebarRight,
+    // personal: A viewfinder, for focus mode.
+    FocusMode,
     WindowMinimize,
     WindowMaximize,
     WindowRestore,
