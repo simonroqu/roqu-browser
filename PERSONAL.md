@@ -4,8 +4,8 @@ Each feature is its own commit. When a feature is extended later, the new commit
 Changes to this list are their own commits and are not listed here.
 
 ## Status
-- **Base (upstream master):** `c2e081b2` from 2026-12-05 (from now on: release tags only)
-- **Last checked release:** `2026.49.1`
+- **Base (upstream release):** `2026.50.0` (`57ec557d`)
+- **Last checked release:** `2026.50.0`
 
 ## Own repo
 - **GitHub:** https://github.com/simonroqu/roqu-browser (public, not a GitHub fork, but with Ladybird's full history), branch `personal` → `main` there.
@@ -16,7 +16,7 @@ Changes to this list are their own commits and are not listed here.
 ## Features
 
 ### User scripts (document-start)
-- **Commits:** `18a6fd64`, `90e6b986`, `229d388f`, `21f6935a`
+- **Commits:** `0dfba6ca`, `f1fb70de`, `0069db8b`, `46fa2893`
 - **What:** Loads `*.user.js` from `~/.config/Ladybird/Profiles/<profile>/UserScripts/` (own build: profile `developer`) and runs every script whose `@match`/`@include` matches the URL in the page's realm, before the page's scripts start (like Tampermonkey with `@run-at document-start`, `@grant none`).
 - **Real click:** While the user scripts start, there is `window.ladybirdTrustedClick(element)`: it clicks the middle of the element through the page's normal input, so the events are `isTrusted` (YouTube ignores other clicks). Afterwards it is deleted again; scripts have to keep hold of it in a function (a top-level `const` would be global and visible to the page). Only in the top-level document, not in iframes.
 - **For:** Twitch ad blocking with `vaft.user.js` from `pixeltris/TwitchAdSolutions`.
@@ -25,7 +25,7 @@ Changes to this list are their own commits and are not listed here.
 - **Test:** `Build/release/bin/TestLibWeb match_patterns`
 
 ### Floating address field (like Zen)
-- **Commits:** `04118058`, `3d180412`, `fafb7091`, `abe984e8`, `1f26c82c`, `432e1c97`
+- **Commits:** `e694ab44`, `cb701c7c`, `ec639c21`, `020a3a7a`, `b58856ac`, `f633454e`
 - **What:** As soon as you click into the address bar (or press Ctrl+L), the field appears right in the middle of the window (720 px wide, ¼ of the window height from the top): it fades in while rising 8 px into place (180 ms), with suggestions right below. You can type right away. The rest of the window is softly dimmed, the current page stays visible in the background. Escape, Enter or a click outside: the field is back in its place at once, only the dimming fades out. On Windows the field doesn't fade in (the native window would fade in from black), it only rises. If you switch to another window, the field stays where it is with its input, and you continue there when you come back. Looks like Zen: 14 px padding, corners with a 12 px radius, suggestions 44 px tall as "Title — Address", no blue focus ring.
 - **Files:** `UI/Qt/WindowToolbar.{cpp,h}` (`FieldBackdrop`, `move_field_panel`, `update_field_panel`), `UI/Qt/LocationEdit.{cpp,h}` (`focusOutEvent`: switching windows parks the edit), `UI/Qt/Autocomplete.cpp` (rows).
 - **Tunable:** `FLOATING_FIELD_WIDTH`, `FLOATING_FIELD_TOP_FRACTION`, `FLOATING_FIELD_BACKDROP_ALPHA`, `FLOATING_FIELD_ANIMATION_DURATION_MS`, `FLOATING_FIELD_RISE`, `FLOATING_FIELD_PADDING`, `FLOATING_FIELD_CORNER_RADIUS` at the top of `WindowToolbar.cpp`; `ROW_HEIGHT` etc. at the top of `Autocomplete.cpp`.
@@ -33,7 +33,7 @@ Changes to this list are their own commits and are not listed here.
 - **Limits:** While the field is open, a video in the background can stutter a little.
 
 ### Most visited sites in the address field
-- **Commits:** `6e162c87`, `c277c6f6`
+- **Commits:** `dd6b07c2`, `c649625e`
 - **Needs:** Floating address field (works without it too, but then the list drops down below the bar).
 - **What:** As soon as you click into the address field (or Ctrl+L, New Tab), the 5 sites with the best frecency (frequently + recently visited, the same scoring as for typed suggestions) out of the last 200 visited are listed below it. The same when you clear the field. As soon as you type, the normal suggestions appear. None of them is selected automatically, so Enter without a selection goes to the address in the field. Since suggestions are always open, a single Escape closes everything (it used to take two).
 - **Files:** `Libraries/LibWebView/AutocompleteRanker.{h,cpp}` (`rank_top_sites`), `Libraries/LibWebView/AutocompleteService.cpp` (empty input → top sites), `Libraries/LibWebView/Autocomplete.cpp` (empty input: only top sites, max. 5), `Libraries/LibWebView/Omnibox.{h,cpp}` (`show_top_sites`), `Libraries/LibWebView/HistoryStore.cpp` (`list_entries` cancellable, otherwise a crash when a new query cancels the running one), `UI/Qt/LocationEdit.cpp` (query on focus, Escape), `Tests/LibWebView/TestAutocompleteRanker.cpp` (test).
@@ -41,7 +41,7 @@ Changes to this list are their own commits and are not listed here.
 - **Test:** `cd Tests/LibWebView && ../../Build/release/bin/TestLibWebView top_sites`
 
 ### New tab only on Enter
-- **Commits:** `5e715870`, `aee844e5`
+- **Commits:** `866e1893`, `7cce0ea9`
 - **Needs:** Floating address field.
 - **What:** Ctrl+T / "+" doesn't open a tab right away, but the empty floating field over the current page. Enter opens the new tab directly with the input (without a New Tab page first, which no longer ends up in the history either). It loads in the background, and the window only switches to it once it has painted the page (after 300 ms at the latest, like Firefox/Zen when switching tabs), so nothing blank flashes. Escape or a click outside opens none.
 - **Files:** `UI/Qt/Tab.{cpp,h}` (`start_new_tab_entry`, `end_new_tab_entry`, `activate_once_painted`), `UI/Qt/WebContentView.{cpp,h}` (`on_next_paint`), `UI/Qt/BrowserWindow.cpp` (`open_new_tab`).
@@ -49,27 +49,27 @@ Changes to this list are their own commits and are not listed here.
 - **Tunable:** `NEW_TAB_PAINT_TIMEOUT_MS` in `Tab.cpp`.
 
 ### "Everything in sidebar" sidebar on the right too
-- **Commits:** `1350eb24`
+- **Commits:** `a9192477`
 - **What:** The "Sidebar position" setting also applies in "Everything in sidebar" mode (it used to be always on the left). The sidebar then sits on the right, with the same layout inside as on the left (at the top the Roqu button + Back/Forward/Reload, at the bottom the toggle in the corner).
 - **Files:** `UI/Qt/BrowserWindow.cpp` (position no longer forced), `UI/Qt/TabBar.{cpp,h}` (`has_right_sidebar_layout()`: inner layout vs. geometry), `Base/res/ladybird/about-pages/settings/tabs.js` (choice visible), `Libraries/LibWebView/Settings.h` (comment).
 - **Limits:** On the right side, the sidebar doesn't slide when expanding/collapsing, it jumps.
 
 ### Collapsed sidebar without a top bar
-- **Commits:** `859da2fb`, `38219e8c`
+- **Commits:** `9508468e`, `79dbdd91`
 - **Needs:** Floating address field (for Ctrl+L / New Tab without the bar).
 - **What:** In "Everything in sidebar" mode, when collapsed, there is no full-width top bar anymore, only the narrow strip: at the top the Roqu button (dropdown), then the tabs and "+", at the bottom the bookmark star and the toggle. Ctrl+L, Alt+D and New Tab open the floating address field directly in the middle.
 - **Files:** `UI/Qt/TabBar.{cpp,h}` (`hides_toolbar_with_collapsed_sidebar()`, `update_all_tabs_button_for_rail()`, no separator line of the bar above the page (`update_vertical_tabs_content_separator`), the strip starts at the top, the Roqu button is centered over the whole strip, the star gets its size back), `UI/Qt/WindowToolbar.{cpp,h}` (`float_field_for_editing()`), `UI/Qt/Tab.cpp` (`focus_location_editor`).
 - **Limits:** The All Tabs button is missing from the strip (no room). Without the bar, the address field doesn't slide back, it disappears. If the window isn't active on Ctrl+L, the field stays in the middle until the next edit ends.
 
 ### Skipping YouTube ads (removed)
-- **Commits:** `597d1879`, `8dca89ae`, `19f5844c`, `ec80030d`, `7997e39a`, `9967374a`, `9d93d88c`, `ff672432`, `aeeba79d`, `095b9835`, `8656abe9`, `2e766f40`, `35550ae4`, `1a62128c`, `9c50012f`, `6ddd9f03`, `82556035`, `a897a1cc`, `a8365857`, removed in `f5faa12a`
+- **Commits:** `78ef366a`, `ed261dfb`, `c0764860`, `f84565b0`, `72901e1a`, `44b36795`, `2cc0a243`, `1c109f06`, `415deaef`, `efbbe955`, `299dde8d`, `8d551c3c`, `021c62cf`, `ca5bfd58`, `17343320`, `d1a0486d`, `230045da`, `db00b482`, `9a8ccb0d`, removed in `9104b2d1`
 - **What it was:** User script `Meta/personal/UserScripts/youtube-adskip.user.js` (+ `youtube-adskip.test.js`, GPL-3.0-or-later) with uBlock Origin's YouTube rules from uAssets ported as code: reload in the player with user agent markers when YouTube blocks, real click on "Skip", Premium/block popups removed.
 - **Why removed:** Since "uBlock Origin scriptlets and lists" (with uBlock filters + Quick fixes on), uBO alone keeps YouTube free of ads, fast and unblocked (user's check 2026-12-07, with the script and Response rewrites off). uBO's lists update themselves, the port didn't.
-- **Getting it back:** `git show f5faa12a^:Meta/personal/UserScripts/youtube-adskip.user.js > ~/.config/Ladybird/Profiles/developer/UserScripts/youtube-adskip.user.js` (the test: same with `youtube-adskip.test.js`), restart the browser, then compare it with uAssets' current YouTube lines.
+- **Getting it back:** `git show 9104b2d1^:Meta/personal/UserScripts/youtube-adskip.user.js > ~/.config/Ladybird/Profiles/developer/UserScripts/youtube-adskip.user.js` (the test: same with `youtube-adskip.test.js`), restart the browser, then compare it with uAssets' current YouTube lines.
 - **Still there:** `youtube-debug.user.js` in the profile only (not in the repo): logs every second whether an ad plays or YouTube blocks; Alt+Shift+D copies the log and the player state.
 
 ### Response rewrites
-- **Commits:** `65ebe4b6`
+- **Commits:** `d70b76cf`
 - **What:** The network process replaces strings in the bodies of responses whose URL starts with a given prefix, before the page sees them (like uBlock Origin's `replace=` filters in Firefox). Rules in the profile's `ResponseRewrites.txt`, one per line: `<URL prefix> <from> <to>`, `#` comments. `from` and `to` must be just as long, so the body keeps its Content-Length. A match cut by a chunk boundary is caught (the end of each chunk is held back). Responses with rules are neither read from nor stored in the disk cache, so switching off or editing applies at once.
 - **For:** YouTube: `Meta/personal/ResponseRewrites.txt` renames `"adPlacements"`, `"playerAds"`, `"adSlots"` in the watch page, `/youtubei/v1/player`, `/get_watch` and playlists.
 - **Installing:** Copy `Meta/personal/ResponseRewrites.txt` to `~/.config/Ladybird/Profiles/developer/`. Edits take effect for new network processes (restart) or when the switch is turned off and on.
@@ -78,7 +78,7 @@ Changes to this list are their own commits and are not listed here.
 - **Test:** `$(find Build/release/cargo -path '*deps/requestserver_service-*' -type f -executable | head -1) response_rewrites` (Rust unit tests: parsing, a match cut at every byte).
 
 ### Switches for Roqu's blocking
-- **Commits:** `fc03a45d`
+- **Commits:** `f970b1d0`
 - **Needs:** User scripts, Response rewrites.
 - **What:** Settings → Content blocking has a "Roqu Browser" section: one switch for "Rewrite responses" and one for each user script in the profile (named by its `@name`, e.g. TwitchAdSolutions (vaft)). All on by default; independent of upstream's "Block ads, trackers and more". Changes go to the running processes right away and apply from the next page load.
 - **Console extras:** level chips (Errors red, Warnings amber, Info blue, Logs gray, Debug purple) with counts, toggling each kind; error/warning badges on the Console switch; expandable objects (`properties` → `retrieve_debugger_object_properties`, scope Console; also `[[Prototype]]`); completion list above the input (`complete` → `complete_console_input`, asked 80 ms after typing pauses; ↑/↓, Tab/Enter, Escape); a navigation clears it and notes "Navigated to …" unless "Preserve log". Toolbar in two rows (panels + page + dock; the panel's tools in `.subtoolbar`).
@@ -91,7 +91,7 @@ Changes to this list are their own commits and are not listed here.
 - **Files:** `Libraries/LibWebView/Settings.{h,cpp}`, `Libraries/LibWebView/Application.{h,cpp}` (`user_script_files`, `response_rewrite_rules`, `user_script_settings_changed`), `Libraries/LibWebView/RequestServerManager.{h,cpp}` (`response_rewrites_changed`), `Libraries/LibWebView/HelperProcess.cpp`, `Libraries/LibWebView/WebUI/SettingsUI.{h,cpp}`, `Base/res/ladybird/about-pages/settings.html` + `settings/blocking.js`.
 
 ### uBlock Origin scriptlets and lists
-- **Commits:** `35b80d0b`
+- **Commits:** `5c328b64`
 - **What:** The content blocker (upstream's adblock-rust, `Libraries/LibFetch/ContentBlocker/Rust/`) runs uBO's `##+js(...)` scriptlets (`json-prune`, `set-constant`, `trusted-replace-xhr-response` …): the ones that match a page are injected as one script before the page's own scripts (next to the user scripts), wrapped in a function with the `scriptletGlobals` they expect, so they leave no globals behind. Settings → Content blocking has uBO's own lists: uBlock filters, Quick fixes, Privacy, Badware risks, Unbreak (`*.min.txt` from `ublockorigin.github.io/uAssets`, off by default like all lists, updated automatically). Switch "uBlock Origin scriptlets" in the Roqu Browser section (on by default, `contentBlockers.uboScriptlets`).
 - **Trusted scriptlets:** only uBO's built-in lists (`Settings::ubo_list_identifiers`) may use them. The rules buffer starts with a line only the browser writes, `! roqu:layout <trusted bytes> <resource bytes>`: uBO's lists come first, the scriptlet resources (JSON) last. Only the first line counts, so a list can't make itself trusted.
 - **Scriptlets:** `Base/res/ladybird/ubo-scriptlets.json` (from uBO 1.77.4, 153 scriptlets, 34 trusted; GPL-3.0 like uBO), generated like Brave does: `git clone --depth 1 --branch <newest uBO release> https://github.com/gorhill/uBlock <dir>` then `node Meta/personal/ubo-scriptlets/generate.mjs <dir> Base/res/ladybird/ubo-scriptlets.json` (imports uBO's code, so the user runs it). Regenerate when a new uBO release comes out.
@@ -100,7 +100,7 @@ Changes to this list are their own commits and are not listed here.
 - **Test:** `ninja -C Build/release libweb_content_blocker_rust-test`
 
 ### Cookie banners
-- **Commits:** `91ed63fe`
+- **Commits:** `274bfb83`
 - **Needs:** User scripts (the loader), Switches for Roqu's blocking.
 - **What:** Cookie dialogs are answered by themselves. Mode "Reject, accept only if required" (default): click "Reject"/"Only necessary", or else "Save selection" (the default choice, i.e. only necessary), opening the banner's settings first if that's the only way there; only if none of that exists (pay-or-accept walls, newsletter walls) it accepts so the page can be used. Mode "Accept all": accepts right away. Known consent platforms by their selectors (OneTrust, Cookiebot, Usercentrics incl. shadow DOM, Didomi, Sourcepoint, consentmanager, Quantcast, CookieYes, Complianz, Klaro, Borlabs, TrustArc, Google Funding Choices, Google's consent page), everything else by button texts (German, English, some French/Italian/Spanish/Dutch). Text matches are only clicked inside something that looks like a consent dialog (id/class with cookie/consent/…, or a fixed/dialog overlay that talks about cookies, or a frame of its own about cookies), and links to other pages are never clicked.
 - **Switch:** Settings → Content blocking → Roqu Browser → "Cookie banners" with the mode next to it. `Settings.json`: `contentBlockers.cookieBanners` (bool, default on), `contentBlockers.cookieBannersAcceptAll` (bool, default off).
@@ -111,7 +111,7 @@ Changes to this list are their own commits and are not listed here.
 - **Test:** `Meta/personal/cookie-banners-test/run.sh` (local pages in an offscreen browser: reject, settings → save, pay wall → accept, Usercentrics shadow DOM, cross-origin Sourcepoint frame, unrelated "Ablehnen" untouched; both modes and off).
 
 ### YouTube options (like Untrap)
-- **Commits:** `c1875f0b`, `84043251`, `3477c633`, `c672963a`, `f31a5841`, `dea93303`, `2a6e144c`
+- **Commits:** `3f99a77b`, `3e529299`, `11ade6ec`, `de2a7165`, `a34ef384`, `be11eaf2`, `4970e2a6`
 - **What:** Settings → Content blocking has a "YouTube" section below "Roqu Browser", collapsible like the language-specific lists ("Show YouTube options"), with switches in groups, all off by default:
   - Shorts: hide Shorts (shelves, in feeds, search, channel tab, sidebar); open Shorts as normal videos (`/shorts/ID` → `/watch?v=ID`).
   - Home: hide recommendations, topic chips (from the first frame: the script sets `html[roqu-home]` from the address at document start and on `yt-navigate-start`, as YouTube's `page-subtype="home"` comes only after the chips are drawn; YouTube's frosted glass behind the header then shrinks to the header's height via `RESTYLED.homeChips`, else its lower half covers the first row of videos), extra shelves (news, posts …); open Subscriptions instead of Home.
@@ -128,36 +128,36 @@ Changes to this list are their own commits and are not listed here.
 - **Test:** `Meta/personal/youtube-options-test/run.sh` (stand-in page on a local server in an offscreen browser: everything hidden with all options on, nothing without, autoplay off, the emptied column folds and opens again for a playlist, both redirects, the time leaving a playing video's address, settings page and script know the same options).
 
 ### No close button in the collapsed sidebar
-- **Commits:** `f00d88c7`
+- **Commits:** `766acd0a`
 - **What:** Tabs in the collapsed vertical sidebar no longer show the round close badge on their favicon when hovered (it was too easy to hit by accident). A middle click closes a tab there. Expanded (also while expanded on hover) the close buttons are back.
 - **Files:** `UI/Qt/TabBar.cpp` (`place_collapsed_button` in `update_tab_button_geometry`).
 
 ### Middle-click bookmarks in menus to open them in a new tab
-- **Commits:** `c76b0281`
+- **Commits:** `3e27582d`
 - **What:** Middle-clicking a bookmark in the bookmarks menu (star in the sidebar strip, Roqu menu → Bookmarks, subfolders) opens it in a new tab, in the background with Shift, as in the bookmarks bar already. Before, QMenu chose the item on the release of any button and opened it in the current tab.
 - **Files:** `UI/Qt/Bookmarks.cpp` (`BookmarkMiddleClickFilter`, attached in `create_menu` and `create_folder_menu`; upstream dropped `create_application_menu` on 2026-12-05).
 - **Limits:** Bookmarks bar folders keep handling their clicks themselves (their filter runs first).
 
 ### Thin, faint scrollbar
-- **Commits:** `25c9b36e`
+- **Commits:** `34a53236`
 - **What:** The pages' scrollbar is 3 px wide (was 7), 6 px on hover (was 11). The area to grab stays 15 px wide. The thumb is fainter: opacity 80 instead of 128 out of 255.
 - **Files:** `Libraries/LibWeb/Painting/ChromeMetrics.h` (`ZOOM_INVARIANT_SCROLL_THUMB_THICKNESS_THIN`, `ZOOM_INVARIANT_SCROLL_THUMB_THICKNESS`), `Libraries/LibWeb/Rust/src/painting/chrome_geometry.rs` (`scrollbar_colors_for_paint`).
 - **Limits:** Pages with their own scrollbar color (`scrollbar-color`) keep their color. Upstream layout tests that expect the old width can fail locally.
 
 ### Pinned tabs load only when clicked
-- **Commits:** `54446a45`
+- **Commits:** `3c8678eb`
 - **What:** When restoring the session (browser start), pinned tabs no longer load right away, but, like all others, only once you select them. Until then they show title and icon from the history and have no WebContent process. Only the last active tab loads right away.
 - **Files:** `UI/Qt/BrowserWindow.cpp` (`restore_tabs`).
 - **Limits:** Music/notifications in pinned tabs only run once you've clicked them once.
 
 ### Bigger vertical tabs
-- **Commits:** `931d9a59`
+- **Commits:** `6cc6abe4`
 - **What:** Tabs in the sidebar are 40 px tall (was 31), corners with a 10 px radius (was 6), content 12 px from the edge (was 10). Expanded, the titles are 1 pt bigger (the app's full font size instead of 1 pt smaller). Also applies to pinned tabs and "+".
 - **Files:** `UI/Qt/TabBar.cpp` (`VERTICAL_TAB_HEIGHT`, `VERTICAL_TAB_RADIUS`, `VERTICAL_TAB_CONTENT_LEADING_INSET`, `title_font` in `paintEvent`).
 - **Tunable:** the three constants at the top of `TabBar.cpp`.
 
 ### Password manager (import + autofill + saving + managing + adding + export)
-- **Commits:** `d7bf64b8`, `f7b7593d`, `f2a44dd0`, `718277d3`, `e32dba4e`, `49eb8703`, `9e52b3a5`
+- **Commits:** `0da76a72`, `8351f80f`, `d3ea44d6`, `ea8313a5`, `84d8ff65`, `4d011ab7`, `ae5bbe1a`
 - **What:** Roqu menu → "Import Passwords…" opens a popover in the browser's style (rounded card at the Roqu button, browsers as tiles, no icons). You pick the browser to import from (Zen, Firefox, LibreWolf, Chrome, Chromium, Brave, Vivaldi, Edge, Safari, Bitwarden, or another CSV with `url`, `username`, `password`). The browser explains how to export the passwords as CSV there, reads the file, and then offers to delete the plain-text CSV. Same site + same username replaces the old entry.
 - **Storage:** One entry in the system keyring (Secret Service, here GNOME Keyring, encrypted), created with `secret-tool` (package `libsecret`), attributes `application=org.ladybird.Ladybird type=saved-logins`. View/delete: `secret-tool lookup …` / `secret-tool clear …` or Seahorse. In the browser, the logins live only in memory. **macOS:** a generic password item of the login keychain (service `org.ladybird.Ladybird`, account `saved-logins`, label "Roqu Browser saved logins"; Keychain Access). **Windows:** `%LOCALAPPDATA%\Ladybird\saved-logins.dat`, encrypted for the user with DPAPI (`CryptProtectData`, as Chromium/Edge), written through a `.dat.new` file and a rename. All three in Rust (`saved_logins.rs`, `saved_logins_macos.rs`, `saved_logins_windows.rs`), behind the same `read_keyring`/`write_keyring`; the UI reads them at start on a thread through `WebView::read_saved_logins_from_keyring` (no own `secret-tool` process anymore).
 - **Saving:** When you submit a login form (with a filled password field), a popover at the Roqu button asks "Save password for <host>?" ("Not Now" / "Save") if the username is new for the site (a second account too), or "Update password for <host>?" ("Update") if a saved login of the site has that username with another password; nothing if it's saved already. New logins are saved for the exact origin, updates keep the saved login's origin. Logins in two steps (bahn.de: email, "Weiter", then a page with only the password): a form submitted without a password but with a field that says it holds a username (type `email`, or `autocomplete` with `username`/`email`) is reported with an empty password; the UI keeps that username for 10 minutes and saves it with the password of the next step on the same site. A plain search field doesn't count. The login is picked in Rust (`Libraries/LibWeb/Rust/src/html/form.rs`, `report_submitted_login`/`submitted_login`): username = last filled text/email/tel field before the first password field (may be empty), password = last filled password field (the new one on change-password forms). It is read before the submit event fires, so pages that cancel it and log in by script are caught too. Only trusted submissions (`requestSubmit`, button, Enter), not `form.submit()`; top-level documents only.
@@ -171,7 +171,7 @@ Changes to this list are their own commits and are not listed here.
 - **Test:** `cd Tests/LibWebView && ../../Build/release/bin/TestLibWebView --suite TestSavedLogins` (also `export_csv_imports_again`: export, then import again; `origin_of_typed_site`); matching: `ninja -C Build/release libwebview_rust-test` (`saved_logins::tests`, also the CSV and the private file); saving: `ninja -C Build/release libweb_rust-test` (`html::form::tests::finds_the_submitted_login`, also the username step); in the browser: `Meta/personal/saved-logins-test/run.sh` (offscreen, stub keyring with two accounts: the one used last is filled, the list shows, the other is chosen with the keys, the username step gets the username).
 
 ### Spell checking (Hunspell dictionaries, Settings → Spelling)
-- **Commits:** `437ae01e`
+- **Commits:** `95e030c1`
 - **What:** Misspelled words in text fields and editable areas get a red wavy line; right-click gives corrections, "Ignore Spelling" (this tab) and "Learn Spelling" (for good). Upstream Ladybird already has all of that (`SpellCheckController`, `::spelling-error`, context menu, IPC through the Hub), but only answers on macOS (NSSpellChecker in the UI). Where the UI has no spell checker (Linux, Windows), the Hub now uses Roqu's own `WebView::DictionarySpellChecker` (`Services/Hub/main.cpp`).
 - **Languages:** independent of the system language. Dictionaries are Hunspell `.aff`/`.dic` pairs from the system (`/usr/share/hunspell`, `/usr/share/myspell{,/dicts}`, `/usr/local/share/hunspell`, e.g. package `hunspell-de`) and from the profile (`<data>/Dictionaries/`: downloaded ones as `<lang>/index.aff`+`index.dic`, own ones as `<name>.aff`+`<name>.dic`; the profile's win over the system's). A word is correct in any checked language. Without a choice in Settings, the website languages (Settings → Startup and browsing) that have a dictionary are checked (exact, else the same language of another region). Learned words: `<data>/SpellingWords.txt`, one per line.
 - **Settings → Spelling** (new tab after Search): switch "Check spelling as you type" (also on macOS: the page then gets no misspellings, `ViewImplementation::did_request_spell_check`); list of installed dictionaries with a tick each and "Remove" for the profile's; "Add a language" downloads from https://github.com/wooorm/dictionaries (89 languages, the LibreOffice/Firefox dictionaries, UTF-8) via RequestServer, `raw.githubusercontent.com/wooorm/dictionaries/main/dictionaries/<lang>/index.{aff,dic}`, max 64 MB each, 120 s timeout; a downloaded language is ticked at once. On macOS only the switch shows (languages are the system's). Settings key `spelling` = `{enabled, languages?}`.
@@ -182,7 +182,7 @@ Changes to this list are their own commits and are not listed here.
 - **Test:** `ninja -C Build/release libwebview_rust-test` (`spelling::tests`: words, several dictionaries, ignore/learn, both folder layouts, Latin-1); in the browser: `--expose-internals-object` and `internals.checkSpellingForTesting(text)` gives the misspelled ranges through the Hub (checked 2026-12-08 with de+en: "Tset", "Feheler", "sentense"; Straße, don’t, NASA, 3rd, an email untouched).
 
 ### Own DevTools (docked in the tab: Console, Elements, Sources, Network, Storage, Accessibility)
-- **Commits:** `56ab71f4`, `205e26c8`, `61261d5d`, `252149fc`, `aa6561c0`, `bad9d102`, `8d878df8`, `2aa0b3df`, `4ac16823`, `a9a2896b`, `f6681077`, `b65465aa`
+- **Commits:** `0d2dfc1e`, `693a24a4`, `ee610c21`, `7d8d476a`, `dd086b4b`, `6454dd88`, `a4f5687c`, `95ce5086`, `6c26240c`, `0fa91da3`, `a0d702e1`, `4a9aa4bb`
 - **What:** F12, Ctrl+Shift+I, Ctrl+Shift+J (menu Inspect → "Toggle DevTools") open Roqu's own DevTools below the page of the current tab; again hides them (they keep what they collected). Panel so far: **Console**: the page's messages (log/info/debug/warn/error, values colored, objects/arrays/DOM nodes/errors with a preview, groups indented, file:line), uncaught errors with their stack, JavaScript to run in the page (Enter; ↑/↓ history; an object literal runs as an expression), filter, "Clear" (also Ctrl+L). They replace Firefox's DevTools over the DevTools server: its switch is in no menu anymore (the action stays, unreachable, for the upstream code that updates it), so neither its banner nor "Inspect Element" (shown only while a DevTools client listens) comes up. The server itself (`Libraries/LibDevTools`) stays: it's upstream's code, removing it would conflict at every rebase, and the panel uses its `DevToolsDelegate` interface; `--devtools` still starts it.
 - **Elements** (segmented switch Console | Elements in the toolbar): DOM tree (doctype, comments, text, `::pseudo-elements`, `#shadow-root`, iframe documents; short text inline like `<li>One</li>`; elements without a box dimmed; only open parts are built; ↑/↓/←/→), hovering a row highlights the element in the page, "Pick element" (`start_node_picker`; turns into a primary button while picking), and for the selected element: **Box** (margin/border/padding/content, `DOMNodeProperties::Type::Layout`), **Styles** (applied rules incl. `element.style`, source file, invalid declarations struck through; no browser default rules), **Computed** (all properties, filter, prefixed ones last). While Elements shows, the tree reloads on DOM changes (`watchDom` → `listen_for_dom_mutations`, at most every 500 ms; off when the panel is hidden, as every mutation crosses IPC). **Inspect Element** in a tab's page context menu (only there) opens the DevTools at that element, also when closed: `ViewImplementation` now always offers it, hit-tests on every context menu, and keeps the request until a listener comes (`deliver_waiting_inspect_element`, called by `Application::listen_for_inspect_element_requests`).
 - **Storage:** kinds on the left with colored dots (Cookies amber, Local storage blue, Session storage purple, IndexedDB green). Cookies: the jar's (`cookies()`), kept to the page's site in JS (domain = host, or a domain cookie the host is under); name, value, domain, path, expiry, size, HttpOnly, Secure, SameSite; double click edits name/value/path (`set_cookie` with the old one), Add (host-only, path /, Lax), Delete (also Delete key), Clear all (`delete_cookies`). Local/session storage: key/value, edit (a new key = remove + set), Add, Delete, Clear all (`set/remove_storage_item`, `clear_storage`, host = the page's origin). IndexedDB: databases and stores (`inspect_indexed_database_storage`, paths are JSON `[db, store]`), a store's records 50 at a time with "Load more" (`inspect_indexed_database_objects`). Loads when shown, again after an edit or a navigation. `DevToolsUI`'s tab description now carries the page's URL and title (cookies and storage need it).
@@ -196,7 +196,7 @@ Changes to this list are their own commits and are not listed here.
 - **Test (manual, 2026-12-08):** Editing, scripted in the test instance: add an attribute, replace `style` by two attributes, h2 → h3, delete `<p>`, duplicate `<li>`, Edit as HTML + Apply; all show in the page, the tree and the selection (double click, keys and buttons themselves not clicked). Network against a local server (HTML, CSS, script, image, JSON fetch, 404s): list, 404s red and typed by initiator/extension, 404 body as text, headers, timing bars; CSS/script/image/JSON from the memory cache after a reload didn't show (see Limits). Elements on a test page with rules, inline style and a list: tree, doctype, comment, inline text, box values (e.g. margin-bottom 8), rules and computed shown right; hovering, picking and Inspect Element not tried (no pointer in the hidden test instance). Console: hidden test instance with a page that logs every kind of message: all shown with the right colors and sources; `answer * 2` → 84, `document.title`, `{x: 1, y: [1,2]}` → `{x: 1, y: Array(2)}`, `document.querySelector("h1")` → `<h1>`, an unknown name → ReferenceError.
 
 ### Roqu Browser (name + logo)
-- **Commits:** `867a624a`, `1b4ea379`, `2da4a6f6`, `ea67be49`, `9c092cb0`, `fec85ec4`, `1cd2098c`, `cfbd9e19`, `1d240c3a`, `4028716f`, `98531179`
+- **Commits:** `0620ad72`, `f2c72106`, `de787132`, `ca6aa0bc`, `d775ead7`, `6733a5ce`, `697bd146`, `b2e4a816`, `3f10d051`, `9fbcebbb`, `d7c626fa`
 - **What:** Everywhere you read it, the browser is called "Roqu Browser": window titles, menus, dialogs, popovers, internal pages (Welcome, About, Settings …), notifications, media controls, launcher. The logo, a pixel-art head of an ancient Greek marble statue (`~/Pictures/ancient-greek-marble-statue-head.aseprite`, 32×32) on a rounded pink tile (`#f5b8cf`), replaces the Ladybird loop (before: frog `cute-frog-head.aseprite`) in the menu button, as window/app icon, as the internal pages' favicon and on the Welcome and About pages. The About page says "built on Ladybird".
 - **Stays "Ladybird":** user agent and client hints (web compatibility), app ID `org.ladybird.Ladybird`, profile and data paths (`~/.config/Ladybird/…`, existing profiles keep working), crash and webcompat reports (they go to the Ladybird project), copyright and license notices, code identifiers, Ladybird's own files and folders (`Base/res/ladybird/`, `LadybirdButton`, `ladybird.qrc`, `Meta/ladybird.py` …), so upstream changes still apply cleanly. Only files that exist only in Roqu, or whose content is entirely Roqu's, are renamed (logo images, README).
 - **Files:** `README.md` (Roqu Browser with logo, "based on Ladybird", list of features), `UI/Icons/roqu-browser{,-private}.png` (256 px, nearest neighbor), `Base/res/icons/48x48/app-browser.png`, `Meta/CMake/freedesktop/org.ladybird.Ladybird.{svg,desktop}`, `Base/res/ladybird/about-pages/{welcome,version}.html` + `welcome.css` (logo as inline SVG, one rect per pixel run), `UI/Qt/LadybirdButton.{h,cpp}` (logo instead of `paint_logomark`; the menu button is only the logo on the pink tile, 26 px, the head almost fills the tile (as in all icons: `LOGO_IN_TILE` in `Meta/roqu_icons.py`), without frame and chevron, with a hand cursor; while the menu is open, the head looks surprised with big comedy eyes and an open mouth: closed = `UI/Icons/roqu-browser.png`, open = `UI/Icons/roqu-browser-surprised.png` = frame 2 of the .aseprite file), `Libraries/LibCore/CMakeLists.txt` (`browser_product_name`), texts in `UI/Qt/*.cpp`, `Base/res/ladybird/about-pages/**`, `Libraries/LibWebView/{MediaSessionCoordinator,NotificationFreedesktopArguments}.cpp`.
@@ -206,12 +206,12 @@ Changes to this list are their own commits and are not listed here.
 - **Limits:** After each rebase, new upstream texts can say "Ladybird" again; rename the new places too. The macOS and Windows parts are only checked on Linux (build, test install, valid Info.plist, ICO with all 7 sizes); not yet built on a Mac/Windows machine.
 
 ### "+" centered in the expanded sidebar
-- **Commits:** `07b40843`
+- **Commits:** `45e6a116`
 - **What:** The New Tab button ("+") below the vertical tabs shows its plus in the middle of the row instead of on the left, where tabs have their icon. Collapsed, it was already centered.
 - **Files:** `UI/Qt/TabBar.cpp` (`NewTabButton::paintEvent`, `icon_rect`).
 
 ### Compact top bar
-- **Commits:** `d1714b8b`, `e790f9ee`
+- **Commits:** `3e514411`, `ee4a6730`
 - **What:** With "Tabs on top", Settings → Appearance has a "Compact mode" switch below the layouts. When on, there is only one row: Roqu button (+ tab search), Back/Forward/Reload, a narrow address field (18% of the window width, at least 200 px) with its buttons, then the tabs and "+". No toolbar row below. Like Helium's compact mode. Everything sits on one line: Roqu button, toolbar and window controls are centered in the row, the tabs start at its top, so tab titles and the address are at the same height (the selected tab still reaches down to the page). Ctrl+L still opens the floating address field in the middle; its place in the row stays empty meanwhile. The other layouts ignore the switch.
 - **Switch:** `Settings.json`: `tabs.compactTopBar` (bool, default off). Also takes effect right away when switched.
 - **Files:** `Libraries/LibWebView/Settings.{h,cpp}` (`compact_top_bar`), `Base/res/ladybird/about-pages/settings.html` + `settings/tabs.js` (switch, only shown with tabs on top), `UI/Qt/BrowserWindow.cpp` (passes it on), `UI/Qt/TabBar.{cpp,h}` (`set_compact_top_bar`, toolbar in the tab strip row and the row's alignment in `rebuild_layout_for_horizontal_tabs`, no toolbar row in the page column, room for it in `update_tab_layout`), `UI/Qt/WindowToolbar.{cpp,h}` (`set_compact_field_width`: fixed field width, `inTabStrip` property: no background or bottom line; the field's panel rests on the strip's color), `UI/Qt/ChromeStyle.cpp` (style for `inTabStrip`).
@@ -219,7 +219,7 @@ Changes to this list are their own commits and are not listed here.
 - **Limits:** The row is a little taller than the normal tab strip (the toolbar's 40 px instead of 35 px). The welcome page and the window's "Tab Layout" menu don't offer the switch. Narrow windows give the tabs little room, as the field keeps its 200 px.
 
 ### Releases with installers (GitHub Actions)
-- **Commits:** `320458fa`, `07fa100d`, `e2b26d28`
+- **Commits:** `0e5c2d51`, `b51c9acb`, `3970a9e7`
 - **What:** `.github/workflows/roqu-release.yml` builds Roqu Browser on GitHub's own (free) runners: Linux x86_64 as an AppImage (built in an Ubuntu 24.04 container, so it runs on that glibc and newer), macOS arm64 as a `.dmg` (signed ad hoc only, not notarized: first start needs "Open Anyway" in System Settings). With the packages go the source archives of the LGPL libraries in them.
 - **Releasing:** tag the commit with `v<Ladybird version>.<Roqu release>`, e.g. `git tag v2026.49.2.1 && git push origin v2026.49.2.1`. The workflow then publishes a GitHub release with the AppImage, its `.zsync`, the `.dmg` and the LGPL sources. Running the workflow by hand (Actions → Roqu Release → Run workflow, or `gh workflow run roqu-release.yml --repo simonroqu/roqu-browser`) only builds, as artifacts of the run, with version `0.0.0.<run number>`.
 - **Off in these builds:** Ladybird's update check and Sparkle (`-DLADYBIRD_ENABLE_UPDATE_CHECK=OFF -DLADYBIRD_ENABLE_SPARKLE=OFF`), because they would offer Ladybird's releases and, on macOS, replace Roqu with Ladybird.
@@ -229,7 +229,7 @@ Changes to this list are their own commits and are not listed here.
 - **Limits:** No Windows (Ladybird doesn't release for Windows yet), no Linux arm64, no Intel Mac, no .deb/.rpm (they would clash with Ladybird's packages). Ladybird's own workflows stay in the repo but only run in Ladybird's repository.
 
 ### Page frame with rounded corners
-- **Commits:** `c11f366e`, `9552910a`, `e79e00c1`, `65ee7d04`
+- **Commits:** `f19a9ed2`, `7a41a3ff`, `646ad336`, `c05ecb95`
 - **What:** The page sits in a 6 px frame in the chrome's color (the sidebar's with vertical tabs, otherwise the toolbar's), with corners rounded by 8 px, like Arc/Zen. Where a bar runs right above the page (toolbar row, tab strip), the frame has no top edge; its edges and color come from the chrome layout (`ChromeLayoutSpec::page_frame`, `page_frame_surface`). The frame follows the theme. In full screen it goes away. With the tabs on the side there is no line along the sidebar's edge or under the toolbar, frame or not: the sidebar's color sets the page apart (the edge line only shows while it's hovered or dragged for resizing).
 - **Switch:** Settings → Appearance → "Show border around websites" (`appearance.showPageFrame`, on by default). Off, the page sits flush against the chrome.
 - **How:** The tab paints the frame's color around the page (`Tab::update_page_frame`, `Tab::paintEvent`). On Wayland the compositor shows the page's dma-bufs as they are and can't round them, so four small subsurfaces above the page cover its corners in the frame's color (`WaylandPageSurface::set_corner_rounding`, `show_corners`). Where Qt paints the page (e.g. under the floating address field's dimming), `WebContentView::paintEvent` paints the corners.
@@ -238,7 +238,7 @@ Changes to this list are their own commits and are not listed here.
 - **Limits:** Square corners where the page has its own Vulkan window (fallback when the compositor can't take the dma-bufs), on X11, Windows and macOS. DevTools sit inside the frame with square corners.
 
 ### Liquid glass
-- **Commits:** `1480e47d`, `9a8de0f5`, `816c5007`
+- **Commits:** `c97ff3d5`, `bdbe820e`, `c90ba3fe`
 - **What:** Settings → Appearance → "Liquid glass" (right under the accent color, `appearance.liquidGlass`, off by default). The bars (tab strip, toolbar row, sidebar) are all clear and sit on a washed-out glass background (opaque, a soft gradient with a haze of light): dark or light with the Appearance mode, neutral with the "System" accent, tinted in the accent's hue otherwise. The selected tab and the address field are frosted glass buttons (lit from above, light rim, soft shadow). The open floating address field is frosted glass over the page: the page behind it, blurred, under a tint of the glass. Switches live.
 - **How:** The window paints the glass (`Theme::paint_glass`), and the chrome's surfaces (strip, sidebar) are clear over it, so it looks the same everywhere; the toolbar color, which also fills the active tab, becomes a light pane (`make_glass`). Glass buttons: `Theme::paint_glass_pane` (selected vertical tab), gradient rules in `location_edit_style_sheet`. Floating field: `FieldPanel::paint_frosted_glass` grabs the page behind it from the view, shrinks it by `FROSTED_GLASS_BLUR` and stretches it back. `over()` in `ChromeStyle.cpp` composites correctly over translucent colors.
 - **Files:** `UI/Qt/Theme.{h,cpp}` (`set_liquid_glass`, `make_glass`, `paint_glass`, `glass_pane`, `paint_glass_pane`, `GLASS_WASH_DEPTH`), `UI/Qt/SystemAppearance.{h,cpp}` (`apply_liquid_glass`), `UI/Qt/BrowserWindow.cpp` (window background), `UI/Qt/ChromeStyle.cpp` (`over`, address field), `UI/Qt/TabBar.cpp` (selected tab), `UI/Qt/WindowToolbar.cpp` (floating field), `UI/Qt/Tab.cpp` (page corners in the glass's color), `UI/Qt/main.cpp`, `Libraries/LibWebView/Settings.{h,cpp}`, `Base/res/ladybird/about-pages/settings.html` + `settings/appearance.js`.
@@ -246,7 +246,7 @@ Changes to this list are their own commits and are not listed here.
 - **Limits:** The floating field's glass is a snapshot of the page when the field opens or moves; a video behind it doesn't move in the glass. On macOS/Windows the page is presented outside Qt, so the floating field there likely shows plain glass instead of the blurred page (not tested). Horizontal tabs' active card, toolbar buttons and menus keep their usual look.
 
 ### Modular chrome layout
-- **Commits:** `9803487e`, `ab10abb7`, `4228460a`
+- **Commits:** `65fc2f4c`, `b848c3ae`, `a581b6d6`
 - **What:** Every layout of the chrome is described in one place, `UI/Qt/ChromeLayoutSpec.{h,cpp}`: its kind (tabs on top, compact tabs on top, tabs on the side, everything in the sidebar), which bars it has, which elements sit in each bar in order (`tab_strip`, `toolbar_row`, `sidebar_footer`, `sidebar_header`, lists of `ChromeElement`), the page frame's edges and color, and the toolbar row's color (`toolbar_row_surface`: the sidebar's with the tabs on the side, so the row and the sidebar are one surface around the page). The tab strip (`TabWidget::rebuild_layout_for_horizontal_tabs`), the toolbar's row and the sidebar footer (`WindowToolbar::add_elements`) and the open sidebar's top row (`TabWidget::build_sidebar_header`, which adds the window controls at the window's edge) are built from these lists. The window takes a whole layout at once (`TabWidget::set_layout_spec`, from `BrowserWindow::update_tabs_display`), never one setting after another.
 - **Adding a layout or moving an element:** add a `ChromeLayoutKind` and its lists in `chrome_layout_spec()`, or move a `ChromeElement` to another list. A new element needs its widget in `WindowToolbar::add_elements` or the strip's `switch`.
 - **Fixed by it:** switching from the compact top bar to tabs on the side left the address field at the compact width and the toolbar's row spread out.
@@ -256,6 +256,6 @@ Changes to this list are their own commits and are not listed here.
 ## Local build fixes
 
 ### Rust deprecations not as errors
-- **Commits:** `ab3ffd9b`
+- **Commits:** `e0289f65`
 - **What:** `-Adeprecated` in `Meta/CMake/rust_crate.cmake`, because the system Rust (1.99) is newer than the one pinned in `rust-toolchain.toml` (1.98).
 - **Remove** as soon as the versions match again.
