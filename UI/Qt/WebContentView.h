@@ -413,7 +413,7 @@ private:
 #endif
 
 #ifdef LADYBIRD_QT_USE_IOSURFACE_LAYER
-
+    void apply_corner_rounding();
     bool ensure_iosurface_layer_attached_to_native_view();
     void present_current_paintable_as_layer_contents();
     void update_iosurface_layer_frame();

@@ -462,7 +462,6 @@ bool WebContentView::ensure_iosurface_layer_attached_to_native_view()
 
     if (!m_iosurface_layer) {
         auto* layer = [[CALayer alloc] init];
-        layer.opaque = YES;
         // A remote layer can hold a frame larger than the view, as while the window shrinks.
         layer.masksToBounds = YES;
         // Without this every new frame would cross-fade in and geometry changes would slide.
@@ -477,6 +476,7 @@ bool WebContentView::ensure_iosurface_layer_attached_to_native_view()
             @"backgroundColor" : NSNull.null,
         };
         m_iosurface_layer = layer;
+        apply_corner_rounding();
         update_remote_layer_host();
     }
 
@@ -565,6 +565,29 @@ void WebContentView::update_iosurface_layer_frame()
         as_layer(m_page_dim_layer).frame = CGRectMake(0, 0, width(), height());
 }
 
+// personal: A rounded page is not opaque, as the frame shows in its corners.
+void WebContentView::apply_corner_rounding()
+{
+    if (!m_iosurface_layer)
+        return;
+    auto* layer = as_layer(m_iosurface_layer);
+    layer.cornerRadius = m_corner_radius;
+    layer.opaque = m_corner_radius == 0;
+    if (m_page_dim_layer)
+        as_layer(m_page_dim_layer).cornerRadius = m_corner_radius;
+}
+
+// personal: The page layer rounds its own corners, and the frame Qt paints behind it shows through them.
+void WebContentView::set_corner_rounding(int radius, QColor color)
+{
+    if (radius == m_corner_radius && color == m_corner_color)
+        return;
+    m_corner_radius = radius;
+    m_corner_color = color;
+    apply_corner_rounding();
+    update();
+}
+
 // The dim is a layer of its own right above the page, under the native views of the dialog and the other floating
 // surfaces.
 void WebContentView::set_page_dim(qreal dim)
@@ -587,6 +610,7 @@ void WebContentView::set_page_dim(qreal dim)
         layer.backgroundColor = black;
         CGColorRelease(black);
         m_page_dim_layer = layer;
+        apply_corner_rounding();
     }
     auto* layer = as_layer(m_page_dim_layer);
     if (layer.superlayer != page_layer.superlayer || [page_layer.superlayer.sublayers indexOfObject:layer] != [page_layer.superlayer.sublayers indexOfObject:page_layer] + 1) {
