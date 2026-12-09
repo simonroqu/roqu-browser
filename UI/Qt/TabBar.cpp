@@ -1063,7 +1063,7 @@ QSize TabBar::tabSizeHint(int index) const
         auto end_room = (index == 0 ? HORIZONTAL_TAB_END_ROOM : 0) + (index == count - 1 ? HORIZONTAL_TAB_END_ROOM : 0);
         if (index < pinned_count) {
             hint.setWidth(horizontal_pinned_tab_width(index) + end_room);
-            hint.setHeight(HORIZONTAL_TAB_HEIGHT);
+            hint.setHeight(HORIZONTAL_TAB_HEIGHT + m_horizontal_tab_extra_height);
             return hint;
         }
 
@@ -1074,7 +1074,7 @@ QSize TabBar::tabSizeHint(int index) const
         hint = QTabBar::tabSizeHint(index);
     }
 
-    hint.setHeight(HORIZONTAL_TAB_HEIGHT);
+    hint.setHeight(HORIZONTAL_TAB_HEIGHT + m_horizontal_tab_extra_height);
     return hint;
 }
 
@@ -2294,7 +2294,7 @@ QRectF TabBar::horizontal_tab_contents_rect(int index, QRect const& tab_rect) co
 {
     // NB: A tab's contents keep their place as it is selected, while only its background grows around them.
     auto end_room = horizontal_tab_end_room(index);
-    auto card = horizontal_tab_card_shape_rect(QRectF(tab_rect), end_room);
+    auto card = horizontal_tab_card_shape_rect(QRectF(horizontal_tab_contents_area(tab_rect)), end_room);
     auto padding_scale = horizontal_tab_padding_scale(QRectF(tab_rect), end_room);
     return card.adjusted(HORIZONTAL_TAB_CONTENT_LEFT_PADDING * padding_scale, 0, -HORIZONTAL_TAB_CONTENT_RIGHT_PADDING * padding_scale, 0);
 }
@@ -3070,7 +3070,7 @@ void TabBar::update_tab_button_geometry()
         for (int index = 0; index < count(); ++index) {
             auto is_dragged = index == dragged_index;
             auto tab_rect = shifted_tab_rect(index);
-            auto shape_rect = horizontal_tab_card_shape_rect(QRectF(tab_rect), horizontal_tab_end_room(index));
+            auto shape_rect = horizontal_tab_card_shape_rect(QRectF(horizontal_tab_contents_area(tab_rect)), horizontal_tab_end_room(index));
             QWidget* left_button = tab_audio_button(index);
             prepare_button(left_button, TabBarButton::Placement::Tab);
             auto* microphone = microphone_indicator(index);
@@ -5009,9 +5009,21 @@ void TabWidget::rebuild_layout()
     place_focus_mode_chrome();
 }
 
+void TabBar::set_horizontal_tab_extra_height(int height)
+{
+    if (m_horizontal_tab_extra_height == height)
+        return;
+    m_horizontal_tab_extra_height = height;
+    setMinimumHeight(HORIZONTAL_TAB_HEIGHT + height);
+    updateGeometry();
+    update();
+}
+
 void TabWidget::rebuild_layout_for_horizontal_tabs()
 {
     m_tab_bar_row->setMinimumHeight(HORIZONTAL_TAB_STRIP_HEIGHT);
+    // personal: The compact row is as tall as the toolbar, and the tabs reach down to its bottom, where the page starts.
+    m_tab_bar->set_horizontal_tab_extra_height(compact_top_bar_shown() ? max(0, m_toolbar->sizeHint().height() - HORIZONTAL_TAB_HEIGHT) : 0);
     m_tab_bar_row_layout->setSpacing(0);
     // NB: Without the traffic lights, the Ladybird button starts the strip, and its room for its focus ring takes part of
     //     the strip's margin.

@@ -89,6 +89,11 @@ class TabBar final : public QTabBar {
 public:
     AK_ALLOC_WITH_KMALLOC;
 
+    // personal: In the compact top bar, the tabs reach down to the page from the top of a taller row. Their contents
+    //           keep their place at the top, level with the address field.
+    void set_horizontal_tab_extra_height(int);
+    QRect horizontal_tab_contents_area(QRect const& tab_rect) const { return tab_rect.adjusted(0, 0, 0, -m_horizontal_tab_extra_height); }
+
     explicit TabBar(TabWidget*);
 
     void set_available_width(int width);
@@ -128,6 +133,7 @@ public:
     void hide_drop_preview();
 
 private:
+    int m_horizontal_tab_extra_height { 0 };
     virtual QSize sizeHint() const override;
     virtual QSize minimumSizeHint() const override;
     virtual QSize tabSizeHint(int index) const override;
