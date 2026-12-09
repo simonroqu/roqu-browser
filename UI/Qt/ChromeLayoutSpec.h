@@ -43,6 +43,8 @@ enum class ChromeElement : u8 {
     LeadingSidebarSlot,
     // The all-tabs button and a trailing sidebar's toggle.
     TrailingSidebarSlot,
+    // The open sidebar's own toggle.
+    SidebarToggle,
     // Back, forward and reload.
     NavigationButtons,
     AddressField,
@@ -83,6 +85,9 @@ struct ChromeLayoutSpec {
     Vector<ChromeElement> tab_strip;
     Vector<ChromeElement> toolbar_row;
     Vector<ChromeElement> sidebar_footer;
+    // The open sidebar's top row, beside the toolbar's row or at the window's top. The window's controls are added at
+    // the window's edge when the sidebar holds them.
+    Vector<ChromeElement> sidebar_header;
 
     PageFrameEdges page_frame;
     // The frame takes the color of the bar the page meets, so the two look like one surface.

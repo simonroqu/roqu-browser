@@ -5297,6 +5297,82 @@ void TabWidget::place_toolbar_sidebar_buttons()
     slot.show();
 }
 
+// personal: Lays the open sidebar's top row out from the layout's list. The window's edge keeps the room that the first
+//           element there has in the toolbar beside the collapsed sidebar, so nothing moves as the sidebar toggles.
+void TabWidget::build_sidebar_header(QHBoxLayout& row)
+{
+    // NB: With everything in the sidebar, the row is laid out as on the left, whichever side the sidebar is on.
+    auto window_edge_on_right = has_right_sidebar_layout();
+    auto holds_controls = vertical_tabs_hold_window_controls();
+    auto controls_width = holds_controls ? m_window_controls->sizeHint().width() : 0;
+
+    // The window's edge: the controls, if the sidebar holds them, then the room before the first element.
+    auto window_edge_room = window_edge_on_right
+        ? m_toolbar->trailing_sidebar_slot_right_inset(m_window_controls_visible) - vertical_tabs_side_margin(true)
+        : sidebar_ladybird_button_inset(holds_controls) - vertical_tabs_side_margin(true) - LADYBIRD_BUTTON_FOCUS_RING_ROOM;
+    // NB: While the sidebar toggles, a floating strip shows the controls, and their room stays empty. The native macOS
+    //     controls are the window's own, and the room on the left already keeps clear of them.
+    auto lays_out_controls = holds_controls && !m_vertical_tabs_toggling && (window_edge_on_right || !use_native_macos_window_controls());
+    auto add_window_edge = [&] {
+        if (lays_out_controls && !window_edge_on_right)
+            row.addWidget(m_window_controls, 0, Qt::AlignVCenter);
+        row.addSpacing(window_edge_room - (lays_out_controls ? controls_width : 0));
+        if (lays_out_controls && window_edge_on_right)
+            row.addWidget(m_window_controls, 0, Qt::AlignVCenter);
+    };
+
+    row.addStrut(WindowToolbar::toolbar_height(should_show_window_controls_in_tab_toolbar()));
+    row.setContentsMargins(window_edge_on_right ? SIDEBAR_TOGGLE_PAGE_SIDE_MARGIN : 0, 0, window_edge_on_right ? 0 : SIDEBAR_TOGGLE_PAGE_SIDE_MARGIN, 0);
+    if (!window_edge_on_right)
+        add_window_edge();
+
+    for (auto element : m_layout_spec.sidebar_header) {
+        switch (element) {
+        case ChromeElement::RoquButtons:
+            m_ladybird_buttons->setParent(m_vertical_tab_bar_column);
+            m_ladybird_button->set_tile_vertical_offset(0);
+            m_ladybird_buttons->show();
+            row.addWidget(m_ladybird_buttons, 0, Qt::AlignVCenter);
+            break;
+        case ChromeElement::SidebarToggle:
+            m_vertical_tabs_toggle_button->setParent(m_vertical_tab_bar_column);
+            // NB: The button was smaller while it sat in the collapsed sidebar's slot.
+            m_vertical_tabs_toggle_button->set_size({ VERTICAL_TABS_TOGGLE_BUTTON_SIZE, VERTICAL_TABS_TOGGLE_BUTTON_SIZE });
+            m_vertical_tabs_toggle_button->setVisible(m_show_sidebar_button);
+            if (m_show_sidebar_button) {
+                row.addSpacing(SIDEBAR_TOGGLE_MINIMUM_GAP);
+                row.addWidget(m_vertical_tabs_toggle_button, 0, Qt::AlignVCenter);
+            }
+            break;
+        case ChromeElement::NavigationButtons: {
+            // NB: Until the toolbar has moved into the toggling sidebar, its buttons stay in the toolbar.
+            if (!toolbar_is_in_sidebar())
+                break;
+            row.addSpacing(SIDEBAR_TOGGLE_MINIMUM_GAP);
+            // NB: While the sidebar toggles, the buttons are placed by move_toolbar_with_toggling_sidebar().
+            auto& navigation_buttons = m_toolbar->navigation_buttons();
+            if (toggle_moves_toolbar())
+                navigation_buttons.setParent(m_vertical_tab_bar_column);
+            else
+                row.addWidget(&navigation_buttons, 0, Qt::AlignVCenter);
+            navigation_buttons.show();
+            break;
+        }
+        case ChromeElement::TrailingSidebarSlot:
+            row.addWidget(&m_toolbar->trailing_sidebar_slot(), 0, Qt::AlignVCenter);
+            break;
+        case ChromeElement::Stretch:
+            row.addStretch(1);
+            break;
+        default:
+            break;
+        }
+    }
+
+    if (window_edge_on_right)
+        add_window_edge();
+}
+
 void TabWidget::rebuild_layout_for_vertical_tabs()
 {
     update_vertical_tabs_toggle_icon();
@@ -5314,64 +5390,10 @@ void TabWidget::rebuild_layout_for_vertical_tabs()
     auto* top_row_layout = new QHBoxLayout;
     top_row_layout->setSpacing(0);
     if (m_vertical_tabs_expanded) {
-        // The open sidebar runs the full height of the window. Its top row sits beside the toolbar, and holds the
-        // window controls when they are on its side, then the Ladybird and all-tabs buttons where they are beside the
-        // collapsed sidebar, and the sidebar's toggle at the edge toward the page. With everything in the sidebar, the
-        // navigation buttons are at that edge, the all-tabs button is in the footer, and the toggle is in its corner.
-        //
-        // On the right, the app button stays in the toolbar. The tab buttons keep the toolbar's inset from the window's
-        // right edge, so neither moves when the sidebar toggles.
-        auto trailing_room = m_toolbar->trailing_sidebar_slot_right_inset(m_window_controls_visible) - vertical_tabs_side_margin(true);
-        if (vertical_tabs_hold_window_controls())
-            trailing_room -= m_window_controls->sizeHint().width();
-        auto trailing_margin = has_right_sidebar_layout() ? (vertical_tabs_hold_window_controls() ? 0 : trailing_room) : SIDEBAR_TOGGLE_PAGE_SIDE_MARGIN;
-        top_row_layout->setContentsMargins(has_right_sidebar_layout() ? SIDEBAR_TOGGLE_PAGE_SIDE_MARGIN : 0, 0, trailing_margin, 0);
-        top_row_layout->addStrut(WindowToolbar::toolbar_height(should_show_window_controls_in_tab_toolbar()));
-        if (!sidebar_toggle_stays_in_corner() && !has_right_sidebar_layout()) {
-            m_vertical_tabs_toggle_button->setParent(m_vertical_tab_bar_column);
-            // NB: The button was smaller while it sat in the collapsed sidebar's slot.
-            m_vertical_tabs_toggle_button->set_size({ VERTICAL_TABS_TOGGLE_BUTTON_SIZE, VERTICAL_TABS_TOGGLE_BUTTON_SIZE });
-            m_vertical_tabs_toggle_button->setVisible(m_show_sidebar_button);
-        }
-        if (has_right_sidebar_layout()) {
-            top_row_layout->addStretch(1);
-            auto& buttons = m_toolbar->trailing_sidebar_slot();
-            top_row_layout->addWidget(&buttons, 0, Qt::AlignVCenter);
-            if (vertical_tabs_hold_window_controls()) {
-                top_row_layout->addSpacing(trailing_room);
-                if (m_vertical_tabs_toggling)
-                    top_row_layout->addSpacing(m_window_controls->sizeHint().width());
-                else
-                    top_row_layout->addWidget(m_window_controls, 0, Qt::AlignVCenter);
-            }
-        } else {
-            auto ladybird_leading_room = sidebar_ladybird_button_inset(vertical_tabs_hold_window_controls()) - vertical_tabs_side_margin(true) - LADYBIRD_BUTTON_FOCUS_RING_ROOM;
-
-            if (!use_native_macos_window_controls() && vertical_tabs_hold_window_controls()) {
-                // The floating strip shows the controls while the sidebar's layout narrows.
-                if (!m_vertical_tabs_toggling) {
-                    top_row_layout->addWidget(m_window_controls, 0, Qt::AlignVCenter);
-                    ladybird_leading_room -= m_window_controls->sizeHint().width();
-                }
-            }
-
-            top_row_layout->addSpacing(ladybird_leading_room);
-            top_row_layout->addWidget(m_ladybird_buttons, 0, Qt::AlignVCenter);
-            top_row_layout->addStretch(1);
-            if (toolbar_is_in_sidebar()) {
-                top_row_layout->addSpacing(SIDEBAR_TOGGLE_MINIMUM_GAP);
-                // NB: While the sidebar toggles, the buttons are placed by move_toolbar_with_toggling_sidebar().
-                auto& navigation_buttons = m_toolbar->navigation_buttons();
-                if (toggle_moves_toolbar())
-                    navigation_buttons.setParent(m_vertical_tab_bar_column);
-                else
-                    top_row_layout->addWidget(&navigation_buttons, 0, Qt::AlignVCenter);
-                navigation_buttons.show();
-            } else if (m_show_sidebar_button && !sidebar_toggle_stays_in_corner()) {
-                top_row_layout->addSpacing(SIDEBAR_TOGGLE_MINIMUM_GAP);
-                top_row_layout->addWidget(m_vertical_tabs_toggle_button, 0, Qt::AlignVCenter);
-            }
-        }
+        // The open sidebar runs the full height of the window. Its top row sits beside the toolbar and holds what the
+        // layout lists for it (ChromeLayoutSpec::sidebar_header), and the window controls at the window's edge when
+        // they are on its side.
+        build_sidebar_header(*top_row_layout);
     } else if (hides_toolbar_with_collapsed_sidebar()) {
         // personal: Without the toolbar, the collapsed rail is headed by the Ladybird button itself. It is centered over
         //           the whole rail rather than laid out, as the rail's margin is on one side only (see
@@ -5390,12 +5412,6 @@ void TabWidget::rebuild_layout_for_vertical_tabs()
     }
 
     if (m_vertical_tabs_expanded) {
-        if (!has_right_sidebar_layout()) {
-            m_ladybird_buttons->setParent(m_vertical_tab_bar_column);
-            m_ladybird_button->set_tile_vertical_offset(0);
-            m_ladybird_buttons->show();
-        }
-
         m_vertical_tab_bar_column_layout->addLayout(top_row_layout);
 
         if (toolbar_is_in_sidebar() && !toggle_moves_toolbar()) {

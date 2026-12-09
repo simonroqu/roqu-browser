@@ -454,6 +454,7 @@ private:
     // Where the toolbar's slot for the buttons ends when the sidebar starts to open, in the window. The slot keeps
     // ending there until the sidebar is open, so the toolbar's other buttons stay in place under the sidebar.
     void rebuild_layout_for_vertical_tabs();
+    void build_sidebar_header(QHBoxLayout&);
     void rebuild_page_column();
     void add_page_to_page_column();
     void place_toolbar_over_page_column();
