@@ -47,10 +47,18 @@ ChromeLayoutSpec chrome_layout_spec(WebView::TabSettings const& settings)
         spec.page_frame_surface = ChromeSurface::Sidebar;
         // The toolbar's row and the sidebar are one surface, which the page sits in.
         spec.toolbar_row_surface = ChromeSurface::Sidebar;
+        // On the left, the Roqu buttons head the sidebar, with its toggle toward the page. On the right, they stay in
+        // the toolbar, and all-tabs and the toggle sit where they are beside the collapsed sidebar.
+        if (spec.sidebar_on_right)
+            spec.sidebar_header = { Stretch, TrailingSidebarSlot };
+        else
+            spec.sidebar_header = { RoquButtons, Stretch, SidebarToggle };
         break;
     case ChromeLayoutKind::EverythingInSidebar:
         // Nothing runs across the window: the page has the frame all around.
         spec.page_frame_surface = ChromeSurface::Sidebar;
+        // The row is laid out as on the left, whichever side the sidebar is on. Its toggle stays in the window's corner.
+        spec.sidebar_header = { RoquButtons, Stretch, NavigationButtons };
         break;
     }
     return spec;
