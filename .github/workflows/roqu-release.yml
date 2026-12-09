@@ -147,6 +147,10 @@ jobs:
       - name: Package the source code of the LGPL libraries
         shell: bash
         run: |
+          # The runner's Python has no certificates of its own on macOS, so it uses the system's to download.
+          if [[ "${RUNNER_OS}" == macOS ]]; then
+              export SSL_CERT_FILE=/etc/ssl/cert.pem
+          fi
           cmake --build Build --target third_party_sources
           mkdir -p packages/third-party
           tar -xf Build/third-party-sources.tar -C packages/third-party
