@@ -32,6 +32,11 @@ crashModes.forEach(mode => {
     mode.addEventListener("change", () => ladybird.sendMessage("setCrashReportSending", mode.value));
 });
 
+// personal: Opens a new issue in Roqu's repository, with this build's details filled in.
+document.querySelector("#report-problem").addEventListener("click", () => {
+    ladybird.sendMessage("reportProblem");
+});
+
 document.querySelector("#review-crash-reports").addEventListener("click", () => {
     location.href = "about:crashes";
 });

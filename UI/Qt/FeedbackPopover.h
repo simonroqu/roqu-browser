@@ -18,7 +18,8 @@ class QPushButton;
 namespace Ladybird {
 
 // Builds that are still being tested ask for feedback from the toolbar. A final release does not.
-static constexpr bool has_feedback_button = !BROWSER_IS_FINAL_RELEASE;
+// personal: Roqu has no feedback button: its reports would go to Ladybird. Problems are reported from Settings → Feedback.
+static constexpr bool has_feedback_button = false;
 
 class FeedbackPopover final : public Popover {
 public:

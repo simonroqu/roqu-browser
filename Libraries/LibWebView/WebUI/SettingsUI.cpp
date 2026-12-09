@@ -27,6 +27,7 @@
 #include <LibWebView/SavedLogins.h>
 #include <LibWebView/SearchEngine.h>
 #include <LibWebView/Spelling.h>
+#include <LibWebView/WebCompatReport.h>
 #include <LibWebView/WebContentClient.h>
 #include <LibWebView/WebUI/SettingsUI.h>
 
@@ -57,8 +58,9 @@ static bool should_show_config_variable(ConfigVariableID id)
     // NB: The Debug menu has the toggle for this one.
     if (id == ConfigVariableID::ShowTabPerformanceMonitor)
         return false;
+    // personal: Roqu has no feedback button.
     if (id == ConfigVariableID::ShowFeedbackButton)
-        return !BROWSER_IS_FINAL_RELEASE;
+        return false;
     if (id == ConfigVariableID::UseClientSideWindowDecorations)
         return Application::the().supports_client_side_window_decorations();
     if (id == ConfigVariableID::VerticalTabsHoverExpandDelay || id == ConfigVariableID::VerticalTabsHoverExpandAnimationDuration)
@@ -195,6 +197,11 @@ void SettingsUI::register_interfaces()
     register_interface("loadCrashReportsWaiting"sv, [this](auto const&) {
         crash_reports_changed();
     });
+    // personal: Opens a new issue in Roqu's repository, with this build's details filled in.
+    register_interface("reportProblem"sv, [](auto const&) {
+        Application::the().open_url_in_new_tab(new_bug_report_url({ .disable_sandbox = Application::browser_options().disable_sandbox }), Web::HTML::ActivateTab::Yes);
+    });
+
     register_interface("showCrashReports"sv, [this](auto const&) {
         if (!CrashReport::is_supported()) {
             async_send_message("crashReportsStatus"sv, "Crash reporting is not available on this platform yet."_string);

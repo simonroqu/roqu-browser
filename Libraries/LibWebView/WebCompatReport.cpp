@@ -243,7 +243,8 @@ void WebCompatReport::start_submission()
 URL::URL new_bug_report_url(BugReportDetails const& details)
 {
     StringBuilder url;
-    url.append("https://github.com/LadybirdBrowser/ladybird/issues/new?template=bug_report.yml"sv);
+    // personal: Roqu's problems go to Roqu's repository, which has the same issue template.
+    url.append("https://github.com/simonroqu/roqu-browser/issues/new?template=bug_report.yml"sv);
     auto append_field = [&](StringView id, StringView value) {
         url.appendff("&{}={}", id, URL::percent_encode(value, URL::PercentEncodeSet::Component));
     };
