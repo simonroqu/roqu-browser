@@ -521,8 +521,14 @@ void PageHost::update_layer_frames()
     as_layer(m_page_layer).frame = CGRectMake(position.x(), position.y(), widget_of_page().width(), widget_of_page().height());
     if (m_remote_layer_host)
         as_layer(m_remote_layer_host).frame = as_layer(m_page_layer).bounds;
-    if (m_page_dim_layer)
+    // personal: The page layer rounds its own corners, and the frame Qt paints behind it shows through them.
+    auto corner_radius = m_shown_view ? m_shown_view->m_corner_radius : 0;
+    as_layer(m_page_layer).cornerRadius = corner_radius;
+    as_layer(m_page_layer).opaque = corner_radius == 0;
+    if (m_page_dim_layer) {
         as_layer(m_page_dim_layer).frame = as_layer(m_page_layer).frame;
+        as_layer(m_page_dim_layer).cornerRadius = corner_radius;
+    }
 }
 
 // The dim is a layer of its own right above the page, under the native views of the dialog and the other floating
@@ -560,7 +566,7 @@ void PageHost::update_page_dim()
         [layer removeFromSuperlayer];
         [page_layer.superlayer insertSublayer:layer above:page_layer];
     }
-    layer.frame = page_layer.frame;
+    update_layer_frames();
     layer.opacity = dim;
     layer.hidden = page_layer.hidden || dim <= 0;
     have_window_display_with_its_next_commit(*m_covered_widget);

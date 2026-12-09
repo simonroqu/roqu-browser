@@ -2385,6 +2385,9 @@ void WebContentView::set_corner_rounding(int radius, QColor color)
 #ifdef LADYBIRD_QT_USE_VULKAN_WINDOW
     if (is_shown_by_page_host())
         m_page_host->place_page_surface_again();
+#elif defined(LADYBIRD_QT_USE_IOSURFACE_LAYER)
+    if (is_shown_by_page_host())
+        m_page_host->update_layer_frames();
 #endif
     // NB: This also has the browser window commit, which shows the page surface's corners.
     update();
