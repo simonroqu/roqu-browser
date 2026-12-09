@@ -87,6 +87,8 @@ struct ChromeLayoutSpec {
     PageFrameEdges page_frame;
     // The frame takes the color of the bar the page meets, so the two look like one surface.
     ChromeSurface page_frame_surface { ChromeSurface::Toolbar };
+    // The color of the toolbar's own row across the window.
+    ChromeSurface toolbar_row_surface { ChromeSurface::Toolbar };
 
     bool has_sidebar() const { return kind == ChromeLayoutKind::TabsOnSide || kind == ChromeLayoutKind::EverythingInSidebar; }
     bool has_tab_strip() const { return !has_sidebar(); }

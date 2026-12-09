@@ -326,6 +326,10 @@ QWidget#LadybirdToolbarContainer[verticalTabs="true"] {{
     border-bottom-color: transparent;
 }}
 
+QWidget#LadybirdToolbarContainer[sidebarColored="true"] {{
+    background: {9};
+}}
+
 QWidget#LadybirdToolbarContainer[inSidebar="true"],
 QWidget#LadybirdToolbarContainer[inTabStrip="true"] {{
     background: transparent;
@@ -426,7 +430,7 @@ QWidget#LadybirdNavigationToolbar QToolButton#LadybirdCloseWindowButton[pressedO
 }}
 )",
         background, surface_hover, surface_pressed, separator, text, disabled_text, close_hover, close_text,
-        window_controls_separator);
+        window_controls_separator, style_sheet_color(chrome_sidebar_background(palette)));
 }
 
 QString menu_bar_style_sheet(QPalette const& palette)

@@ -1722,7 +1722,7 @@ void WindowToolbar::update_field_panel()
             qApp->removeEventFilter(this);
     }
 
-    m_field_panel->set_in_sidebar(m_arrangement == ToolbarArrangement::Sidebar);
+    m_field_panel->set_in_sidebar(m_arrangement == ToolbarArrangement::Sidebar || m_layout_spec.toolbar_row_surface == ChromeSurface::Sidebar);
     m_field_panel->set_in_tab_strip(property("inTabStrip").toBool());
     m_suggestions_area->setVisible(expanded && m_location_edit->property("autocompleteOpen").toBool());
 
@@ -1853,12 +1853,16 @@ void WindowToolbar::set_layout_spec(ChromeLayoutSpec const& spec)
     if (m_layout_spec == spec)
         return;
     m_layout_spec = spec;
+    setProperty("sidebarColored", spec.toolbar_row_surface == ChromeSurface::Sidebar);
+    style()->unpolish(this);
+    style()->polish(this);
     // NB: Deleting the layout leaves the widgets it held in place, ready for the next one.
     delete m_toolbar->layout();
     if (m_arrangement == ToolbarArrangement::Row)
         lay_out_as_row();
     else
         lay_out_in_sidebar();
+    update_field_panel();
 }
 
 // Puts the toolbar's elements in a row or the sidebar footer, in the order the layout lists them.
