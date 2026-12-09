@@ -45,6 +45,8 @@ ChromeLayoutSpec chrome_layout_spec(WebView::TabSettings const& settings)
         // The toolbar's row runs across the window, above the page and the sidebar.
         spec.page_frame.top = false;
         spec.page_frame_surface = ChromeSurface::Sidebar;
+        // The toolbar's row and the sidebar are one surface, which the page sits in.
+        spec.toolbar_row_surface = ChromeSurface::Sidebar;
         break;
     case ChromeLayoutKind::EverythingInSidebar:
         // Nothing runs across the window: the page has the frame all around.
