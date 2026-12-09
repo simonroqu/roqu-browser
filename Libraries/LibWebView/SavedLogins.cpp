@@ -497,8 +497,8 @@ bool check_user_password(StringView password)
 //     comes later.
 static PlatformAuthenticatorBackend* system_verifier()
 {
-    static auto backend = PlatformAuthenticatorBackend::create();
-    return backend.ptr();
+    static auto* backend = PlatformAuthenticatorBackend::create().leak_ptr();
+    return backend;
 }
 #endif
 
