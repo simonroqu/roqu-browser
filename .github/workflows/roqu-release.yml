@@ -1,6 +1,7 @@
 name: Roqu Release
 
-# Builds Roqu Browser for Linux (AppImage) and macOS (disk image) on GitHub's own runners.
+# Builds Roqu Browser for Linux (AppImage) on GitHub's own runners. macOS (disk image) is off for now: put its matrix
+# entry back to build it again.
 # - Pushing a tag v<Ladybird version>.<Roqu release>, such as v2026.49.2.1, publishes a GitHub release with them.
 # - Running it by hand (Actions → Roqu Release → Run workflow) only builds, as artifacts of the run, to try it out.
 # Based on Ladybird's build-release.yml, which runs only in Ladybird's repository and on paid runners.
@@ -36,11 +37,6 @@ jobs:
                "volumes": ["/usr/share/dotnet:/host/dotnet", "/usr/local/lib/android:/host/android",
                            "/opt/ghc:/host/ghc", "/opt/hostedtoolcache:/host/toolcache"]}
 
-          - os_name: 'macOS'
-            arch: 'arm64'
-            runner: 'macos-26'
-            container: 'null'
-
     steps:
       - name: Free disk space
         if: ${{ matrix.os_name == 'Linux' }}
@@ -69,7 +65,7 @@ jobs:
             exit 1
           fi
           echo "VERSION=${version}" >> "$GITHUB_ENV"
-          echo "THIRD_PARTY_SOURCES_URL=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/v${version}" >> "$GITHUB_ENV"
+          echo "THIRD_PARTY_SOURCES_URL=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/third-party-sources" >> "$GITHUB_ENV"
 
       - name: Install the build dependencies
         if: ${{ matrix.os_name == 'Linux' }}
@@ -146,7 +142,7 @@ jobs:
           hdiutil create -volname "Roqu Browser" -srcfolder dmg -format UDZO \
             "packages/roqu-browser-${VERSION}-macOS-${{ matrix.arch }}.dmg"
 
-      # The LGPL libraries' source code, which LICENSES.txt in the app links to in the release.
+      # The LGPL libraries' source code, which LICENSES.txt in the app links to in the release third-party-sources.
       - name: Package the source code of the LGPL libraries
         shell: bash
         run: |
@@ -178,6 +174,24 @@ jobs:
           path: packages
           merge-multiple: true
 
+      # The LGPL libraries' source code is kept apart from the downloads, in one release that every version shares. Its
+      # archives are named after their contents, so only new ones are added.
+      - name: Publish the source code of the LGPL libraries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=third-party-sources
+          if ! gh release view "${tag}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release create "${tag}" --repo "${GITHUB_REPOSITORY}" --latest=false --title "Third-party source code" \
+              --notes "The source code of the LGPL libraries in Roqu Browser's releases, with Ladybird's patches and build scripts."
+          fi
+          existing=$(gh release view "${tag}" --repo "${GITHUB_REPOSITORY}" --json assets --jq '.assets[].name')
+          for archive in packages/third-party/*; do
+            if ! grep -qxF "$(basename "${archive}")" <<< "${existing}"; then
+              gh release upload "${tag}" --repo "${GITHUB_REPOSITORY}" "${archive}"
+            fi
+          done
+
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -187,16 +201,11 @@ jobs:
           cat > notes.md <<EOF
           Roqu Browser ${version}, based on [Ladybird ${ladybird}](https://github.com/LadybirdBrowser/ladybird/releases/tag/${ladybird}).
 
-          **Linux:** download the \`.AppImage\`, make it executable (\`chmod +x\`) and start it.
-
-          **macOS (Apple silicon):** open the \`.dmg\` and drag Roqu Browser to Applications. The app isn't notarized by
-          Apple, so macOS blocks the first start: open System Settings → Privacy & Security and click "Open Anyway".
-
-          The \`.tar\` files are the source code of the LGPL libraries in these builds.
+          **Linux:** download the \`.AppImage\`, make it executable (\`chmod +x\`) and start it. It updates itself.
           EOF
-          mapfile -t files < <(find packages -type f -not -name '*.sha256')
+          shopt -s nullglob
           gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --title "Roqu Browser ${version}" \
-            --notes-file notes.md "${files[@]}"
+            --notes-file notes.md packages/*.AppImage packages/*.dmg
 
       # Roqu's update check reads releases.json, and the AppImage's checksum, from the branch releases-feed, which holds
       # only them.
