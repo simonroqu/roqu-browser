@@ -1,6 +1,6 @@
 name: Roqu Release
 
-# Builds Roqu Browser for Linux (AppImage) on GitHub's own runners. macOS (disk image) is off for now: put its matrix
+# Builds Roqu Browser for Linux (AppImage) and Windows (installer) on GitHub's own runners. macOS (disk image) is off for now: put its matrix
 # entry back to build it again.
 # - Pushing a tag v<Ladybird version>.<Roqu release>, such as v2026.49.2.1, publishes a GitHub release with them.
 # - Running it by hand (Actions → Roqu Release → Run workflow) only builds, as artifacts of the run, to try it out.
@@ -37,6 +37,12 @@ jobs:
                "volumes": ["/usr/share/dotnet:/host/dotnet", "/usr/local/lib/android:/host/android",
                            "/opt/ghc:/host/ghc", "/opt/hostedtoolcache:/host/toolcache"]}
 
+          # The installer of Ladybird's Windows packaging (Inno Setup), which also updates an installed Roqu.
+          - os_name: 'Windows'
+            arch: 'x86_64'
+            runner: 'windows-2025'
+            container: 'null'
+
     steps:
       - name: Free disk space
         if: ${{ matrix.os_name == 'Linux' }}
@@ -49,6 +55,11 @@ jobs:
         run: |
           apt-get update -o APT::Update::Error-Mode=any
           apt-get install -y --no-install-recommends ca-certificates git xz-utils
+
+      # Git for Windows checks files out with CRLF line endings, which some of the build's scripts and tests do not take.
+      - name: Check out with LF line endings
+        if: ${{ matrix.os_name == 'Windows' }}
+        run: git config --global core.autocrlf false
 
       - uses: actions/checkout@v7.0.1
 
@@ -77,7 +88,7 @@ jobs:
           os: ${{ matrix.os_name }}
           arch: ${{ matrix.arch }}
           toolchain: 'Clang'
-          build_preset: 'Distribution'
+          build_preset: ${{ matrix.os_name == 'Windows' && 'Release' || 'Distribution' }}
           use_caches: 'false'
 
       # vcpkg builds the dependencies (Qt, Skia, FFmpeg …) while CMake configures, which takes most of the first run.
@@ -91,6 +102,7 @@ jobs:
           restore-keys: roqu-vcpkg-${{ matrix.os_name }}-${{ matrix.arch }}-
 
       - name: Configure
+        if: ${{ matrix.os_name != 'Windows' }}
         shell: bash
         run: |
           options=(
@@ -112,6 +124,18 @@ jobs:
           export CC CXX
           cmake --preset Distribution -B Build "${options[@]}" -DCMAKE_C_COMPILER="${CC}" -DCMAKE_CXX_COMPILER="${CXX}"
 
+      # Windows has no Distribution preset; Release is what Ladybird builds there. clang-cl finds Visual Studio and the
+      # Windows SDK of the runner by itself.
+      - name: Configure (Windows)
+        if: ${{ matrix.os_name == 'Windows' }}
+        shell: pwsh
+        run: |
+          cmake --preset Release -B Build `
+            -DLADYBIRD_BASELINE_CPU_TARGET=ON `
+            -DBUILD_TESTING=OFF `
+            "-DLADYBIRD_VERSION=$env:VERSION" `
+            -DLADYBIRD_ENABLE_SPARKLE=OFF
+
       - name: Save the vcpkg cache
         if: ${{ always() && steps.vcpkg-cache.outputs.cache-hit != 'true' && hashFiles('Build/caches/vcpkg-binary-cache/**') != '' }}
         uses: actions/cache/save@v6.1.0
@@ -129,6 +153,21 @@ jobs:
           # Roqu checks an update that it installs by itself against this.
           cd packages
           for appimage in *.AppImage; do sha256sum "${appimage}" > "${appimage}.sha256"; done
+
+      # Not signed (that needs a paid certificate), so Windows SmartScreen warns before the first run. Roqu checks an
+      # update that it installs by itself against the checksum.
+      - name: Package the installer
+        if: ${{ matrix.os_name == 'Windows' }}
+        shell: pwsh
+        run: |
+          choco install -y innosetup --no-progress
+          $env:PATH = "${env:ProgramFiles(x86)}\Inno Setup 6;$env:PATH"
+          cpack -G INNOSETUP -B installer --config Build/CPackConfig.cmake
+          New-Item -ItemType Directory -Force packages | Out-Null
+          $name = "roqu-browser-$env:VERSION-Windows-${{ matrix.arch }}.exe"
+          Move-Item installer/ladybird-Windows-AMD64.exe "packages/$name"
+          $hash = (Get-FileHash "packages/$name" -Algorithm SHA256).Hash.ToLower()
+          [IO.File]::WriteAllText("$PWD/packages/$name.sha256", "$hash  $name`n")
 
       # Not notarized (that needs a paid Apple developer account), only signed ad hoc, which Apple silicon requires.
       - name: Package the disk image
@@ -202,10 +241,13 @@ jobs:
           Roqu Browser ${version}, based on [Ladybird ${ladybird}](https://github.com/LadybirdBrowser/ladybird/releases/tag/${ladybird}).
 
           **Linux:** download the \`.AppImage\`, make it executable (\`chmod +x\`) and start it. It updates itself.
+
+          **Windows:** download the \`.exe\` and run it. Windows warns that the publisher is unknown (the installer is not
+          signed): choose "More info", then "Run anyway". It updates itself.
           EOF
           shopt -s nullglob
           gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --title "Roqu Browser ${version}" \
-            --notes-file notes.md packages/*.AppImage packages/*.dmg
+            --notes-file notes.md packages/*.AppImage packages/*.dmg packages/*.exe
 
       # Roqu's update check reads releases.json, and the AppImage's checksum, from the branch releases-feed, which holds
       # only them.
@@ -217,9 +259,9 @@ jobs:
           shopt -s nullglob
           mkdir feed
           cp packages/*.sha256 feed/
-          (cd packages && printf '%s\n' *.AppImage *.dmg) | jq -R -n --arg version "${version}" \
+          (cd packages && printf '%s\n' *.AppImage *.dmg *.exe) | jq -R -n --arg version "${version}" \
             '{releases: [{version: $version, downloads: [inputs
-              | capture("-(?<platform>Linux|macOS)-(?<architecture>[^.]+)\\.(AppImage|dmg)$") + {name: .}]}]}' \
+              | capture("-(?<platform>Linux|macOS|Windows)-(?<architecture>[^.]+)\\.(AppImage|dmg|exe)$") + {name: .}]}]}' \
             > feed/releases.json
           cat feed/releases.json
           cd feed
