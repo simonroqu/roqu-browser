@@ -28,6 +28,7 @@
 #include <LibWebView/CanonicalTraversable.h>
 #include <LibWebView/CrashReport.h>
 #include <LibWebView/CrashReportOutbox.h>
+#include <LibWebView/SelfUpdate.h>
 #include <LibWebView/CrashReportStore.h>
 #include <LibWebView/FaviconStore.h>
 #include <LibWebView/HistoryStore.h>
@@ -2554,10 +2555,15 @@ void Application::watch_for_replaced_installation()
 
 #endif
 
-// Roqu's Hub put a newer AppImage in place of the one that runs.
+// Roqu's Hub put a newer AppImage in place of the one that runs, or on Windows saved the installer of a newer release.
 void Application::display_update_installed()
 {
     m_installation_replaced = true;
+#if defined(AK_OS_WINDOWS) && defined(ROQU_HAS_SELF_UPDATE)
+    // Restarting runs the installer instead, which waits for this browser to end, installs over it and starts it again.
+    m_restart_command.executable = WebView::SelfUpdater::windows_installer_path();
+    m_restart_command.arguments = WebView::SelfUpdater::windows_installer_arguments();
+#endif
     offer_restart_after_update();
 }
 
@@ -2574,8 +2580,14 @@ void Application::offer_restart_after_update()
     // A temporary profile is gone once Ladybird quits, and its windows and tabs with it. A session that could not be
     // saved, as when its database would not open, is gone as well.
     auto reopens = !m_profile_is_temporary && m_session_store && m_session_store->is_persistent();
+#if defined(AK_OS_WINDOWS)
+    // On Windows, the installer only runs as the browser restarts.
+    auto text = reopens ? "Restart Roqu Browser to install the new version. Your windows and tabs will reopen, except private ones."_string : "Restart Roqu Browser to install the new version."_string;
+    window->show_page_card(BrowserWindow::PageCardSlot::Update, "A new version of Roqu Browser is ready", qstring_from_ak_string(text), move(buttons));
+#else
     auto text = reopens ? "Restart Roqu Browser to use the new version. Your windows and tabs will reopen, except private ones."_string : "Restart Roqu Browser to use the new version."_string;
     window->show_page_card(BrowserWindow::PageCardSlot::Update, "Roqu Browser was updated", qstring_from_ak_string(text), move(buttons));
+#endif
 }
 
 void Application::restart()

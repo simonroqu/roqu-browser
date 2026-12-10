@@ -307,19 +307,20 @@ void Application::display_update_check_result(WebView::UpdateCheckResult const& 
         install_method = result.update->install_method;
     }
 
-#    if defined(AK_OS_LINUX)
-    // Roqu puts a newer AppImage in place of the one that runs by itself, and then only asks to restart. If that fails,
-    // the update is offered as usual.
-    if (result.kind == WebView::UpdateCheckResult::Kind::UpdateAvailable && install_method == WebView::InstallMethod::AppImage
+#    if defined(ROQU_HAS_SELF_UPDATE)
+    // Roqu puts a newer AppImage in place of the one that runs by itself, or on Windows downloads the installer that
+    // updates it as it restarts, and then only asks to restart. If that fails, the update is offered as usual.
+    if (result.kind == WebView::UpdateCheckResult::Kind::UpdateAvailable
+        && (install_method == WebView::InstallMethod::AppImage || install_method == WebView::InstallMethod::WindowsInstaller)
         && trigger != WebView::UpdateCheckTrigger::Debug) {
-        if (auto appimage = WebView::AppImageUpdater::replaceable_appimage(); appimage.has_value()) {
-            if (m_appimage_updater.installed_version() == version) {
+        if (auto target = WebView::SelfUpdater::update_target(); target.has_value()) {
+            if (m_self_updater.installed_version() == version) {
                 ui->async_app_display_update_installed();
                 return;
             }
-            if (m_appimage_updater.is_installing())
+            if (m_self_updater.is_installing())
                 return;
-            m_appimage_updater.install(appimage.release_value(), *version, [kind = result.kind, version, install_method, trigger](ErrorOr<void> installed) {
+            m_self_updater.install(target.release_value(), *version, [kind = result.kind, version, install_method, trigger](ErrorOr<void> installed) {
                 auto* ui = ConnectionFromUI::the();
                 if (!ui)
                     return;

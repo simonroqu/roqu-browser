@@ -23,6 +23,8 @@ enum class InstallMethod : u8 {
     Pacman,
     RPM,
     Source,
+    // personal: Roqu's Windows installer, which can install a newer release over the one that runs.
+    WindowsInstaller,
 };
 
 enum class Architecture : u8 {
@@ -49,6 +51,7 @@ inline constexpr Array install_methods {
     InstallMethodTraits { .install_method = InstallMethod::Pacman, .name = "pacman"sv, .package_format = "pacman"sv, .repository = "pacman"sv, .aarch64_name = "aarch64"sv, .x86_64_name = "x86_64"sv, .is_native_package = true },
     InstallMethodTraits { .install_method = InstallMethod::RPM, .name = "rpm"sv, .package_format = "RPM"sv, .repository = "rpm"sv, .aarch64_name = "aarch64"sv, .x86_64_name = "x86_64"sv, .is_native_package = true },
     InstallMethodTraits { .install_method = InstallMethod::Source, .name = "source"sv },
+    InstallMethodTraits { .install_method = InstallMethod::WindowsInstaller, .name = "windows-installer"sv, .aarch64_name = "arm64"sv, .x86_64_name = "x86_64"sv },
 };
 
 struct OSRelease {
@@ -77,6 +80,14 @@ WEBVIEW_API StringView version_number_from(StringView);
 WEBVIEW_API String describe_memory_size(u64 bytes);
 WEBVIEW_API InstallMethodTraits const& install_method_traits(InstallMethod);
 WEBVIEW_API SystemDescription describe_current_system();
+
+#if defined(AK_OS_WINDOWS)
+// personal: Where Roqu's installer put the browser that runs, if it did.
+struct WindowsInstallation {
+    bool for_all_users { false };
+};
+WEBVIEW_API Optional<WindowsInstallation> current_windows_installation();
+#endif
 
 // A line of a report about the system it came from, and the key of the field it is sent as.
 struct ReportedSystemField {

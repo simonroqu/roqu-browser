@@ -33,3 +33,7 @@ mod saved_logins_macos;
 mod saved_logins_windows;
 pub mod security_key;
 pub mod spelling;
+#[cfg(any(target_os = "linux", windows))]
+pub mod update_checksum;
+#[cfg(windows)]
+pub mod windows_update;

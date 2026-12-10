@@ -34,7 +34,8 @@ static constexpr auto RELEASES = R"~~~({
       "downloads": [
         { "platform": "source", "name": "ladybird-2026.46.10-source.tar.xz" },
         { "platform": "macOS", "architecture": "arm64", "name": "ladybird-2026.46.10-macOS-arm64.dmg", "minimum_macos_version": "15.0" },
-        { "platform": "Linux", "architecture": "x86_64", "name": "ladybird-2026.46.10-Linux-x86_64.AppImage" }
+        { "platform": "Linux", "architecture": "x86_64", "name": "ladybird-2026.46.10-Linux-x86_64.AppImage" },
+        { "platform": "Windows", "architecture": "x86_64", "name": "roqu-browser-2026.46.10-Windows-x86_64.exe" }
       ],
       "repositories": {
         "apt": {
@@ -59,7 +60,8 @@ static constexpr auto RELEASES = R"~~~({
       "version": "2026.46.9",
       "downloads": [
         { "platform": "macOS", "architecture": "arm64", "name": "ladybird-2026.46.9-macOS-arm64.dmg", "minimum_macos_version": "14.4" },
-        { "platform": "Linux", "architecture": "aarch64", "name": "ladybird-2026.46.9-Linux-aarch64.AppImage" }
+        { "platform": "Linux", "architecture": "aarch64", "name": "ladybird-2026.46.9-Linux-aarch64.AppImage" },
+        { "platform": "Windows", "architecture": "arm64", "name": "roqu-browser-2026.46.9-Windows-arm64.exe" }
       ],
       "repositories": {
         "apt": {
@@ -172,6 +174,13 @@ TEST_CASE(an_appimage_takes_the_newest_appimage_of_its_architecture)
     EXPECT_EQ(newest_for(linux_system(InstallMethod::AppImage, Architecture::X86_64)), "2026.46.10"sv);
     EXPECT_EQ(newest_for(linux_system(InstallMethod::AppImage, Architecture::AArch64)), "2026.46.9"sv);
     EXPECT(!newest_for(linux_system(InstallMethod::AppImage, Architecture::Other)).has_value());
+}
+
+TEST_CASE(the_windows_installer_takes_the_newest_installer_of_its_architecture)
+{
+    EXPECT_EQ(newest_for(linux_system(InstallMethod::WindowsInstaller, Architecture::X86_64)), "2026.46.10"sv);
+    EXPECT_EQ(newest_for(linux_system(InstallMethod::WindowsInstaller, Architecture::AArch64)), "2026.46.9"sv);
+    EXPECT(!newest_for(linux_system(InstallMethod::WindowsInstaller, Architecture::Other)).has_value());
 }
 
 TEST_CASE(a_feed_without_releases_is_an_error)

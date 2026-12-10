@@ -202,6 +202,12 @@ static bool release_installs_on(JsonObject const& release, SystemDescription con
         });
     case InstallMethod::Source:
         return has_download([](JsonObject const& download) { return download.get_string("platform"sv) == "source"sv; });
+    case InstallMethod::WindowsInstaller:
+        return architecture.has_value() && has_download([&](JsonObject const& download) {
+            auto name = download.get_string("name"sv);
+            return download.get_string("platform"sv) == "Windows"sv && download.get_string("architecture"sv) == *architecture
+                && name.has_value() && name->bytes_as_string_view().ends_with(".exe"sv);
+        });
     }
     VERIFY_NOT_REACHED();
 }

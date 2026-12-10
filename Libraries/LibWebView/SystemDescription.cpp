@@ -25,6 +25,10 @@
 #    include <sys/utsname.h>
 #endif
 
+#if defined(AK_OS_WINDOWS)
+#    include <AK/Windows.h>
+#endif
+
 #if defined(__GLIBC__)
 #    include <gnu/libc-version.h>
 #endif
@@ -147,10 +151,47 @@ InstallMethodTraits const& install_method_traits(InstallMethod install_method)
     VERIFY_NOT_REACHED();
 }
 
+#if defined(AK_OS_WINDOWS)
+// personal: The installer records where it put the browser under its AppId, for the user or for the machine. The browser
+// that runs is the installed one if its executable lies in the bin folder of that place.
+Optional<WindowsInstallation> current_windows_installation()
+{
+    static constexpr wchar_t const* uninstall_key = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\org.roqu.RoquBrowser_is1";
+
+    wchar_t executable[MAX_PATH] {};
+    auto length = GetModuleFileNameW(nullptr, executable, MAX_PATH);
+    if (length == 0 || length == MAX_PATH)
+        return {};
+    // The folder above bin: cut off the executable's name, then bin.
+    for (int i = 0; i < 2; ++i) {
+        auto* separator = wcsrchr(executable, L'\\');
+        if (!separator)
+            return {};
+        *separator = L'\0';
+    }
+
+    struct Hive {
+        HKEY root;
+        bool for_all_users;
+    };
+    for (auto [root, for_all_users] : Array { Hive { HKEY_CURRENT_USER, false }, Hive { HKEY_LOCAL_MACHINE, true } }) {
+        wchar_t location[MAX_PATH] {};
+        DWORD size = sizeof(location);
+        if (RegGetValueW(root, uninstall_key, L"Inno Setup: App Path", RRF_RT_REG_SZ, nullptr, location, &size) != ERROR_SUCCESS)
+            continue;
+        if (lstrcmpiW(location, executable) == 0)
+            return WindowsInstallation { .for_all_users = for_all_users };
+    }
+    return {};
+}
+#endif
+
 static InstallMethod current_install_method()
 {
 #if defined(AK_OS_MACOS)
     return InstallMethod::MacOSApp;
+#elif defined(AK_OS_WINDOWS)
+    return current_windows_installation().has_value() ? InstallMethod::WindowsInstaller : InstallMethod::Source;
 #else
     if (FileSystem::exists("/.flatpak-info"sv))
         return InstallMethod::Flatpak;

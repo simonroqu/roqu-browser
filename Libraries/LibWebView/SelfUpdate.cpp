@@ -7,6 +7,7 @@
 #include <AK/LexicalPath.h>
 #include <LibCore/Environment.h>
 #include <LibCore/EventLoop.h>
+#include <LibCore/StandardPaths.h>
 #include <LibCore/System.h>
 #include <LibHTTP/HeaderList.h>
 #include <LibRequests/NetworkError.h>
@@ -14,25 +15,36 @@
 #include <LibRequests/RequestClient.h>
 #include <LibURL/Parser.h>
 #include <LibWebCommon/Loader/UserAgent.h>
-#include <LibWebView/AppImageUpdate.h>
 #include <LibWebView/Application.h>
+#include <LibWebView/SelfUpdate.h>
 #include <LibWebView/SystemDescription.h>
 
-#if defined(AK_OS_LINUX) && defined(LADYBIRD_HAS_UPDATE_CHECK)
+#if defined(ROQU_HAS_SELF_UPDATE)
 #    include <RustFFI.h>
 #endif
 
 namespace WebView {
 
-#if defined(AK_OS_LINUX) && defined(LADYBIRD_HAS_UPDATE_CHECK)
+#if defined(ROQU_HAS_SELF_UPDATE)
 
 static constexpr size_t maximum_sha256sum_size = 4 * KiB;
-// ponytail: the AppImage is kept in memory until it is written (about 120 MiB); stream it to a file if it grows a lot.
-static constexpr size_t maximum_appimage_size = 1 * GiB;
+// ponytail: the update is kept in memory until it is written (about 120 MiB); stream it to a file if it grows a lot.
+static constexpr size_t maximum_update_size = 1 * GiB;
 static constexpr u32 maximum_redirects = 10;
 
-Optional<ByteString> AppImageUpdater::replaceable_appimage()
+#    if defined(AK_OS_LINUX)
+static constexpr auto install_method = InstallMethod::AppImage;
+static constexpr auto platform = "Linux"sv;
+static constexpr auto extension = "AppImage"sv;
+#    else
+static constexpr auto install_method = InstallMethod::WindowsInstaller;
+static constexpr auto platform = "Windows"sv;
+static constexpr auto extension = "exe"sv;
+#    endif
+
+Optional<ByteString> SelfUpdater::update_target()
 {
+#    if defined(AK_OS_LINUX)
     // The AppImage runtime names the file that it mounted.
     auto appimage = Core::Environment::get("APPIMAGE"sv);
     if (!appimage.has_value() || !appimage->starts_with('/'))
@@ -41,70 +53,107 @@ Optional<ByteString> AppImageUpdater::replaceable_appimage()
     if (Core::System::access(LexicalPath::dirname(path), W_OK).is_error())
         return {};
     return path;
+#    else
+    // Only the browser that the installer put in place can be updated by the next installer.
+    if (!current_windows_installation().has_value())
+        return {};
+    return windows_installer_path();
+#    endif
 }
 
-void AppImageUpdater::install(ByteString appimage, String version, Function<void(ErrorOr<void>)> on_finished)
+#    if defined(AK_OS_WINDOWS)
+ByteString SelfUpdater::windows_installer_path()
+{
+    return LexicalPath::join(Core::StandardPaths::tempfile_directory(), "roqu-browser-update"sv, "setup.exe"sv).string();
+}
+
+// /UPDATE has the installer wait for the browser to end and start it again once it is done (innosetup_update.iss).
+Vector<ByteString> SelfUpdater::windows_installer_arguments()
+{
+    auto installation = current_windows_installation();
+    auto for_all_users = installation.has_value() && installation->for_all_users;
+    return { "/SILENT"sv, "/SUPPRESSMSGBOXES"sv, "/NORESTART"sv, "/UPDATE"sv, for_all_users ? "/ALLUSERS"sv : "/CURRENTUSER"sv };
+}
+#    endif
+
+void SelfUpdater::install(ByteString target, String version, Function<void(ErrorOr<void>)> on_finished)
 {
     VERIFY(!is_installing());
-    m_appimage = move(appimage);
+    m_target = move(target);
     m_version = move(version);
     m_on_finished = move(on_finished);
 
-    auto const& traits = install_method_traits(InstallMethod::AppImage);
+    auto const& traits = install_method_traits(install_method);
     auto architecture = describe_current_system().architecture;
     auto architecture_name = architecture == Architecture::X86_64 ? traits.x86_64_name
         : architecture == Architecture::AArch64                   ? traits.aarch64_name
                                                                   : Optional<StringView> {};
     if (!architecture_name.has_value()) {
-        finish(Error::from_string_literal("No AppImage is built for this architecture"));
+        finish(Error::from_string_literal("No update is built for this architecture"));
         return;
     }
 
-    auto appimage_url = ByteString::formatted("https://github.com/simonroqu/roqu-browser/releases/download/v{0}/roqu-browser-{0}-Linux-{1}.AppImage", m_version, *architecture_name);
-    auto sha256sum_url = URL::Parser::basic_parse(ByteString::formatted("https://raw.githubusercontent.com/simonroqu/roqu-browser/releases-feed/roqu-browser-{}-Linux-{}.AppImage.sha256", m_version, *architecture_name));
-    auto parsed_appimage_url = URL::Parser::basic_parse(appimage_url);
-    if (!sha256sum_url.has_value() || !parsed_appimage_url.has_value()) {
+    auto file_name = ByteString::formatted("roqu-browser-{}-{}-{}.{}", m_version, platform, *architecture_name, extension);
+    auto update_url = URL::Parser::basic_parse(ByteString::formatted("https://github.com/simonroqu/roqu-browser/releases/download/v{}/{}", m_version, file_name));
+    auto sha256sum_url = URL::Parser::basic_parse(ByteString::formatted("https://raw.githubusercontent.com/simonroqu/roqu-browser/releases-feed/{}.sha256", file_name));
+    if (!sha256sum_url.has_value() || !update_url.has_value()) {
         finish(Error::from_string_literal("The update's address is invalid"));
         return;
     }
 
-    fetch(*sha256sum_url, maximum_sha256sum_size, [this, appimage_url = parsed_appimage_url.release_value()](ErrorOr<ByteBuffer> sha256sum) mutable {
+    fetch(*sha256sum_url, maximum_sha256sum_size, [this, update_url = update_url.release_value()](ErrorOr<ByteBuffer> sha256sum) mutable {
         if (sha256sum.is_error()) {
             finish(sha256sum.release_error());
             return;
         }
         m_sha256sum = sha256sum.release_value();
-        fetch(appimage_url, maximum_appimage_size, [this](ErrorOr<ByteBuffer> appimage) {
-            if (appimage.is_error()) {
-                finish(appimage.release_error());
+        fetch(update_url, maximum_update_size, [this](ErrorOr<ByteBuffer> update) {
+            if (update.is_error()) {
+                finish(update.release_error());
                 return;
             }
-            auto bytes = [](ReadonlyBytes bytes) { return FFI::FfiBytes { bytes.data(), bytes.size() }; };
-            auto result = FFI::webview_install_appimage_update(bytes(m_appimage.bytes()), bytes(appimage.value().bytes()), bytes(m_sha256sum.bytes()));
-            switch (result) {
-            case FFI::FfiAppImageInstallResult::Installed:
+            auto result = put_in_place(update.value().bytes());
+            if (!result.is_error())
                 m_installed_version = m_version;
-                finish({});
-                return;
-            case FFI::FfiAppImageInstallResult::BadChecksumFile:
-                finish(Error::from_string_literal("The update's checksum file is invalid"));
-                return;
-            case FFI::FfiAppImageInstallResult::ChecksumMismatch:
-                finish(Error::from_string_literal("The downloaded update does not match its checksum"));
-                return;
-            case FFI::FfiAppImageInstallResult::NotAnAppImage:
-                finish(Error::from_string_literal("The downloaded update is not an AppImage"));
-                return;
-            case FFI::FfiAppImageInstallResult::WriteFailed:
-                finish(Error::from_string_literal("Unable to write the update in place of the AppImage"));
-                return;
-            }
-            VERIFY_NOT_REACHED();
+            finish(move(result));
         });
     });
 }
 
-void AppImageUpdater::finish(ErrorOr<void> result)
+ErrorOr<void> SelfUpdater::put_in_place(ReadonlyBytes update)
+{
+    auto bytes = [](ReadonlyBytes bytes) { return FFI::FfiBytes { bytes.data(), bytes.size() }; };
+#    if defined(AK_OS_LINUX)
+    switch (FFI::webview_install_appimage_update(bytes(m_target.bytes()), bytes(update), bytes(m_sha256sum.bytes()))) {
+    case FFI::FfiAppImageInstallResult::Installed:
+        return {};
+    case FFI::FfiAppImageInstallResult::BadChecksumFile:
+        return Error::from_string_literal("The update's checksum file is invalid");
+    case FFI::FfiAppImageInstallResult::ChecksumMismatch:
+        return Error::from_string_literal("The downloaded update does not match its checksum");
+    case FFI::FfiAppImageInstallResult::NotAnAppImage:
+        return Error::from_string_literal("The downloaded update is not an AppImage");
+    case FFI::FfiAppImageInstallResult::WriteFailed:
+        return Error::from_string_literal("Unable to write the update in place of the AppImage");
+    }
+#    else
+    switch (FFI::webview_save_windows_update(bytes(m_target.bytes()), bytes(update), bytes(m_sha256sum.bytes()))) {
+    case FFI::FfiWindowsUpdateSaveResult::Saved:
+        return {};
+    case FFI::FfiWindowsUpdateSaveResult::BadChecksumFile:
+        return Error::from_string_literal("The update's checksum file is invalid");
+    case FFI::FfiWindowsUpdateSaveResult::ChecksumMismatch:
+        return Error::from_string_literal("The downloaded update does not match its checksum");
+    case FFI::FfiWindowsUpdateSaveResult::NotAnInstaller:
+        return Error::from_string_literal("The downloaded update is not an installer");
+    case FFI::FfiWindowsUpdateSaveResult::WriteFailed:
+        return Error::from_string_literal("Unable to save the installer of the update");
+    }
+#    endif
+    VERIFY_NOT_REACHED();
+}
+
+void SelfUpdater::finish(ErrorOr<void> result)
 {
     m_sha256sum.clear();
     if (auto on_finished = move(m_on_finished))
@@ -113,7 +162,7 @@ void AppImageUpdater::finish(ErrorOr<void> result)
 
 // RequestServer leaves redirects to its callers, and GitHub's release downloads redirect to where the files are.
 // ponytail: no timeout; a request that hangs blocks updates until the next start.
-void AppImageUpdater::fetch(URL::URL const& url, size_t maximum_size, FetchCallback on_finished, u32 redirect_count)
+void SelfUpdater::fetch(URL::URL const& url, size_t maximum_size, FetchCallback on_finished, u32 redirect_count)
 {
     auto client = Application::request_server_client(IsPrivate::No);
     if (client.is_error()) {
