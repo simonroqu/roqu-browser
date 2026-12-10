@@ -377,6 +377,85 @@ fn split_layout(rules: &str) -> (&str, &str, &str) {
     }
 }
 
+/// personal: what uBlock Origin's `!#if` directives may ask for that holds here. Roqu runs uBO's scriptlets like uBO
+/// does in Chromium, but has no HTML filtering, no `$replace` and no IP address matching. Every other token is false,
+/// as in uBO.
+const PREPROCESSOR_TRUE_TOKENS: &[&str] = &["ext_ublock", "env_chromium", "cap_user_stylesheet"];
+
+/// One `!#if` token, maybe negated with `!`.
+fn preprocessor_token_holds(token: &str) -> bool {
+    match token.strip_prefix('!') {
+        Some(token) => !PREPROCESSOR_TRUE_TOKENS.contains(&token),
+        None => PREPROCESSOR_TRUE_TOKENS.contains(&token),
+    }
+}
+
+/// An `!#if` condition: tokens joined by `&&` and `||`, evaluated left to right like uBO does, in optional outer
+/// parentheses. Anything malformed is false.
+fn preprocessor_condition_holds(condition: &str) -> bool {
+    let condition = condition.trim();
+    let condition = condition
+        .strip_prefix('(')
+        .and_then(|inner| inner.strip_suffix(')'))
+        .unwrap_or(condition);
+    let mut words = condition.split_whitespace();
+    let Some(first) = words.next() else {
+        return false;
+    };
+    if first.starts_with("&&") || first.starts_with("||") {
+        return false;
+    }
+    let mut result = preprocessor_token_holds(first);
+    while let Some(operator) = words.next() {
+        let Some(token) = words.next() else {
+            return false;
+        };
+        let holds = preprocessor_token_holds(token);
+        result = match operator {
+            "&&" => result && holds,
+            "||" => result || holds,
+            _ => return false,
+        };
+    }
+    result
+}
+
+/// personal: `rules` without the lines that uBlock Origin's `!#if` / `!#else` / `!#endif` directives leave out here.
+/// adblock-rust doesn't know them and would load every branch at once: the rules for Firefox, Safari, mobile and uBO
+/// Lite next to the ones meant for a Chromium. A list's title line starts afresh, so an unclosed `!#if` in one list
+/// can't hide the lists after it.
+fn preprocess_rules(rules: &str) -> String {
+    // One entry per open `!#if`: whether its lines are kept, given the blocks around it.
+    let mut open: Vec<bool> = Vec::new();
+    let mut kept = String::with_capacity(rules.len());
+    for line in rules.split_inclusive('\n') {
+        let directive = line.trim_end();
+        if let Some(condition) = directive.strip_prefix("!#if ") {
+            let outer = open.last().copied().unwrap_or(true);
+            open.push(outer && preprocessor_condition_holds(condition));
+            continue;
+        }
+        if directive == "!#else" {
+            if let Some(branch) = open.pop() {
+                let outer = open.last().copied().unwrap_or(true);
+                open.push(outer && !branch);
+            }
+            continue;
+        }
+        if directive == "!#endif" {
+            open.pop();
+            continue;
+        }
+        if directive.starts_with("! Title:") || directive.starts_with("[Adblock") {
+            open.clear();
+        }
+        if open.last().copied().unwrap_or(true) {
+            kept.push_str(line);
+        }
+    }
+    kept
+}
+
 /// An engine for `rules`, which C++ frees with `rust_content_blocker_free`, or null where the rules are not UTF-8.
 #[unsafe(no_mangle)]
 pub extern "C" fn rust_content_blocker_create(rules: ak::Span<'_, u8>) -> *mut ContentBlockerEngine {
@@ -385,16 +464,17 @@ pub extern "C" fn rust_content_blocker_create(rules: ak::Span<'_, u8>) -> *mut C
             return std::ptr::null_mut();
         };
         let (trusted_rules, rules, resources) = split_layout(rules);
+        let (trusted_rules, rules) = (preprocess_rules(trusted_rules), preprocess_rules(rules));
 
         let mut filter_set = adblock::lists::FilterSet::new(false);
         filter_set.add_filter_list(
-            trusted_rules.to_string(),
+            trusted_rules.clone(),
             adblock::lists::ParseOptions {
                 permissions: UBO_TRUSTED,
                 ..Default::default()
             },
         );
-        filter_set.add_filter_list(rules.to_string(), adblock::lists::ParseOptions::default());
+        filter_set.add_filter_list(rules.clone(), adblock::lists::ParseOptions::default());
         let mut engine = adblock::engine::Engine::new_with_filter_set(filter_set);
         if !resources.is_empty() {
             match serde_json::from_str::<Vec<adblock::resources::Resource>>(resources) {
@@ -402,7 +482,7 @@ pub extern "C" fn rust_content_blocker_create(rules: ak::Span<'_, u8>) -> *mut C
                 Err(error) => eprintln!("Content blocker: unusable scriptlet resources: {error}"),
             }
         }
-        let generic_selector_list_rules = GenericSelectorListRules::from_rules(&[trusted_rules, rules]);
+        let generic_selector_list_rules = GenericSelectorListRules::from_rules(&[&trusted_rules, &rules]);
         let engine = ContentBlockerEngine {
             engine,
             generic_selector_list_rules,
@@ -604,5 +684,17 @@ mod tests {
         assert!(script("https://d.example/").is_empty());
         // SAFETY: The engine was created above.
         unsafe { rust_content_blocker_free(engine) };
+    }
+
+    #[test]
+    fn preprocesses_ubo_directives() {
+        let rules = "a\n!#if env_firefox\nfirefox\n!#else\nnot-firefox\n!#endif\n!#if !cap_html_filtering\nno-html\n!#endif\n!#if env_chromium && !env_mobile\nchromium-desktop\n!#if ext_ubol\nubol\n!#endif\n!#endif\n!#if (env_safari || env_chromium)\nsafari-or-chromium\n!#endif\n!#if env_mobile\n!#if env_chromium\nmobile-chromium\n!#else\nmobile-other\n!#endif\n!#endif\nz\n";
+        assert_eq!(
+            preprocess_rules(rules),
+            "a\nnot-firefox\nno-html\nchromium-desktop\nsafari-or-chromium\nz\n"
+        );
+        // An unclosed block ends with its list.
+        assert_eq!(preprocess_rules("!#if env_firefox\nx\n! Title: Next\ny\n"), "! Title: Next\ny\n");
+        assert_eq!(preprocess_rules("!#if || env_chromium\nx\n!#endif\nrest"), "rest");
     }
 }
