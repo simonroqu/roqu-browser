@@ -44,7 +44,9 @@ if (CPACK_GENERATOR STREQUAL "INNOSETUP")
 
     file(TO_NATIVE_PATH "${CPACK_LADYBIRD_EXECUTABLE_DIRECTORY}" CPACK_INNOSETUP_DEFINE_DirectoryOfExecutables)
     file(TO_NATIVE_PATH "${CPACK_LADYBIRD_RESOURCE_DIRECTORY}" CPACK_INNOSETUP_DEFINE_DirectoryOfResources)
-    set(CPACK_INNOSETUP_EXTRA_SCRIPTS "${CMAKE_CURRENT_LIST_DIR}/innosetup_remove_previous_version.iss")
+    set(CPACK_INNOSETUP_EXTRA_SCRIPTS
+        "${CMAKE_CURRENT_LIST_DIR}/innosetup_remove_previous_version.iss"
+        "${CMAKE_CURRENT_LIST_DIR}/innosetup_register_browser.iss")
 endif()
 
 # A Linux package targets the ABI of the distribution that built it, so its version names that distribution version:
