@@ -282,6 +282,13 @@ Changes to this list are their own commits and are not listed here.
 - **Files:** `UI/Qt/WindowControlButton.{cpp,h}` (`desktop_tiles_windows`), `UI/Qt/TabBar.{cpp,h}` (`sidebar_header_ends_with_window_controls`, used in `build_sidebar_header`, the minimum sidebar width, `move_toolbar_with_toggling_sidebar` and `update_tab_chrome_visibility`).
 - **Limits:** While the sidebar opens or closes, the controls are hidden. Collapsed, the toolbar holds them as before. Not yet checked by looking at it under WSLg.
 
+### Windows install and default browser
+- **Commits:** `ec664cec`, `747a8c3a`
+- **What:** `powershell -ExecutionPolicy Bypass -File Meta\personal\install-windows.ps1` builds the browser, packs Ladybird's Inno Setup installer (`cpack -G INNOSETUP`) and installs it for the current user into `%LOCALAPPDATA%\Programs\Roqu Browser`, with a Start menu entry and an uninstaller (`-SkipBuild` packs what was built last). The installer registers Roqu as a browser (`Software\Clients\StartMenuInternet\RoquBrowser`, `RegisteredApplications`, ProgIDs `RoquBrowserURL` for http/https and `RoquBrowserHTML` for .htm/.html/.xhtml/.svg/.pdf), so Windows lists it under Settings → Apps → Default apps and in "Open with". Settings → Startup and browsing → "Default browser" shows whether Windows opens links in Roqu; "Make default" opens Roqu's page of the default apps (Windows lets only the user choose it there).
+- **Files:** `Meta/personal/install-windows.ps1`, `Meta/CMake/innosetup_register_browser.iss`, `Meta/CMake/cpack_project_config.cmake`, `Libraries/LibWebView/DefaultBrowserWindows.{h,cpp}`, `Libraries/LibWebView/Application.cpp` (`create_default_browser`), `Services/Hub/Application.cpp` (the Hub runs in the browser's process on Windows), `Libraries/LibWebView/WebUI/SettingsUI.cpp` (reads the status again when the page loads).
+- **Needs:** Inno Setup (`winget install JRSoftware.InnoSetup`) besides the Windows build tools; the 64-bit CMake and Ninja, since the CMake that comes with Visual Studio runs as 32 bit and vcpkg then takes the machine for x86.
+- **Limits:** Only the installed browser can be the default; one run from `Build` says it can't. After choosing it in Windows, the settings page shows it once it loads again. The installer refuses to run while the installed browser is open.
+
 ## Local build fixes
 
 ### Rust deprecations not as errors
