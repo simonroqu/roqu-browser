@@ -1,6 +1,5 @@
 set(SOURCES
     AccessibilityTreeManager.cpp
-    AppImageUpdate.cpp
     Application.cpp
     ApplyHistoryStep.cpp
     AudioServerActivity.cpp
@@ -14,6 +13,7 @@ set(SOURCES
     AutocompleteRanker.cpp
     AutocompleteService.cpp
     SavedLogins.cpp
+    SelfUpdate.cpp
     Spelling.cpp
     BlobURLStore.cpp
     BrowsingSession.cpp

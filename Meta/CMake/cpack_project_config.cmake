@@ -52,6 +52,7 @@ if (CPACK_GENERATOR STREQUAL "INNOSETUP")
     set(CPACK_INNOSETUP_EXTRA_SCRIPTS
         "${CMAKE_CURRENT_LIST_DIR}/innosetup_remove_previous_version.iss"
         "${CMAKE_CURRENT_LIST_DIR}/innosetup_register_browser.iss"
+        "${CMAKE_CURRENT_LIST_DIR}/innosetup_update.iss"
     )
 endif()
 

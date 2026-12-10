@@ -38,7 +38,8 @@ static constexpr auto RELEASES = R"~~~({
         { "platform": "source", "name": "ladybird-2026.46.10-source.tar.xz" },
         { "platform": "macOS", "architecture": "arm64", "name": "ladybird-2026.46.10-macOS-arm64.dmg", "minimum_macos_version": "15.0" },
         { "platform": "Linux", "architecture": "x86_64", "name": "ladybird-2026.46.10-Linux-x86_64.AppImage" },
-        { "platform": "Windows", "architecture": "x64", "name": "ladybird-2026.46.10-Windows-x64.exe" }
+        { "platform": "Windows", "architecture": "x64", "name": "ladybird-2026.46.10-Windows-x64.exe" },
+        { "platform": "Windows", "architecture": "x86_64", "name": "roqu-browser-2026.46.10-Windows-x86_64.exe" }
       ],
       "repositories": {
         "apt": {
@@ -202,6 +203,13 @@ TEST_CASE(a_check_result_follows_from_the_newest_release_for_the_system)
 
     EXPECT_EQ(WebView::update_check_result_for({}, "2026.46.10"sv).kind, Kind::NoReleaseForSystem);
     EXPECT_EQ(WebView::update_check_result_for(newest, "1.0-dev"sv).kind, Kind::UpToDate);
+}
+
+TEST_CASE(the_windows_installer_takes_the_newest_installer_of_its_architecture)
+{
+    EXPECT_EQ(newest_for(linux_system(InstallMethod::WindowsInstaller, Architecture::X86_64)), "2026.46.10"sv);
+    EXPECT(!newest_for(linux_system(InstallMethod::WindowsInstaller, Architecture::AArch64)).has_value());
+    EXPECT(!newest_for(linux_system(InstallMethod::WindowsInstaller, Architecture::Other)).has_value());
 }
 
 TEST_CASE(a_feed_without_releases_is_an_error)

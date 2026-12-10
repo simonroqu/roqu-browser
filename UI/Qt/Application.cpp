@@ -32,6 +32,7 @@
 #include <LibWebView/CanonicalTraversable.h>
 #include <LibWebView/CrashReport.h>
 #include <LibWebView/CrashReportOutbox.h>
+#include <LibWebView/SelfUpdate.h>
 #include <LibWebView/CrashReportStore.h>
 #include <LibWebView/ExtensionPlaces.h>
 #include <LibWebView/FaviconStore.h>
@@ -2866,10 +2867,15 @@ void Application::watch_for_replaced_installation()
 
 #endif
 
-// Roqu's Hub put a newer AppImage in place of the one that runs.
+// Roqu's Hub put a newer AppImage in place of the one that runs, or on Windows saved the installer of a newer release.
 void Application::display_update_installed(WebView::UpdateCheckTrigger trigger)
 {
     m_installation_replaced = true;
+#if defined(AK_OS_WINDOWS) && defined(ROQU_HAS_SELF_UPDATE)
+    // Restarting runs the installer instead, which waits for this browser to end, installs over it and starts it again.
+    m_restart_command.executable = WebView::SelfUpdater::windows_installer_path();
+    m_restart_command.arguments = WebView::SelfUpdater::windows_installer_arguments();
+#endif
     offer_restart_after_update(trigger);
 }
 
@@ -2929,7 +2935,12 @@ void Application::show_update_popover(BrowserWindow& window)
         // saved, as when its database would not open, is gone as well.
         auto reopens = !m_profile_is_temporary && m_session_store && m_session_store->is_persistent();
         auto text = reopens ? "Restart " BROWSER_NAME " to use the new version. Your windows and tabs will reopen, except private ones."_string : "Restart " BROWSER_NAME " to use the new version."_string;
-        toolbar.show_update_popover(BROWSER_NAME " was updated", qstring_from_ak_string(text), {}, MessagePopover::Action { "Not now", {} }, { "Restart", [] { Application::the().restart(); } });
+        auto const* title = BROWSER_NAME " was updated";
+#if defined(AK_OS_WINDOWS)
+        // On Windows, the installer only runs as the browser restarts.
+        title = "A new version of " BROWSER_NAME " is ready";
+#endif
+        toolbar.show_update_popover(title, qstring_from_ak_string(text), {}, MessagePopover::Action { "Not now", {} }, { "Restart", [] { Application::the().restart(); } });
         return;
     }
 

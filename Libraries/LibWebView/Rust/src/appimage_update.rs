@@ -13,10 +13,9 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
-use libcrypto_rust::{ShaHashKind, sha_digest};
-
 use crate::ffi_bytes::FfiBytes;
 use crate::rust_panic::abort_on_panic;
+use crate::update_checksum::{ChecksumError, verify_sha256sum};
 
 #[derive(Debug, PartialEq)]
 pub enum InstallError {
@@ -26,23 +25,12 @@ pub enum InstallError {
     WriteFailed,
 }
 
-/// The SHA-256 that a line of `sha256sum` names, as bytes.
-fn parse_sha256sum(line: &[u8]) -> Option<[u8; 32]> {
-    let hex = line.get(..64)?;
-    let mut digest = [0u8; 32];
-    for (byte, pair) in digest.iter_mut().zip(hex.chunks(2)) {
-        *byte = u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok()?;
-    }
-    Some(digest)
-}
-
 /// Checks `appimage` against `sha256sum_line` without writing anything.
 pub fn verify(appimage: &[u8], sha256sum_line: &[u8]) -> Result<(), InstallError> {
-    let expected = parse_sha256sum(sha256sum_line).ok_or(InstallError::BadChecksumFile)?;
-    let actual = sha_digest(ShaHashKind::Sha256, appimage).map_err(|_| InstallError::ChecksumMismatch)?;
-    if actual != expected {
-        return Err(InstallError::ChecksumMismatch);
-    }
+    verify_sha256sum(appimage, sha256sum_line).map_err(|error| match error {
+        ChecksumError::BadChecksumFile => InstallError::BadChecksumFile,
+        ChecksumError::ChecksumMismatch => InstallError::ChecksumMismatch,
+    })?;
     // An AppImage is an ELF executable with the file system image appended.
     if !appimage.starts_with(b"\x7fELF") {
         return Err(InstallError::NotAnAppImage);
@@ -109,6 +97,7 @@ pub unsafe extern "C" fn webview_install_appimage_update(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use libcrypto_rust::{ShaHashKind, sha_digest};
 
     #[test]
     fn installs_only_a_matching_appimage() {

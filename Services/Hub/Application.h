@@ -10,7 +10,7 @@
 #include <Hub/View.h>
 #include <LibCore/Promise.h>
 #include <LibMain/Main.h>
-#include <LibWebView/AppImageUpdate.h>
+#include <LibWebView/SelfUpdate.h>
 #include <LibWebView/Application.h>
 #include <LibWebView/CaptureAuthorizer.h>
 #include <LibWebView/DefaultBrowser.h>
@@ -129,8 +129,8 @@ private:
     UIArguments m_ui_arguments;
     mutable Optional<Hub::UIInfo> m_ui_info;
     FFI::Browser const* m_browser;
-#if defined(AK_OS_LINUX) && defined(LADYBIRD_HAS_UPDATE_CHECK)
-    WebView::AppImageUpdater m_appimage_updater;
+#if defined(ROQU_HAS_SELF_UPDATE)
+    WebView::SelfUpdater m_self_updater;
 #endif
     // NB: The Hub lives as long as the process does, and so does what its icons call back.
     WebView::ExtensionToolbarIcons m_extension_toolbar_icons { [this] { send_extension_actions_to_ui(); } };
