@@ -55,7 +55,7 @@ Remove-Item $packages -Recurse -Force -ErrorAction SilentlyContinue
 if ($LASTEXITCODE -ne 0) {
     throw 'Packing the installer failed.'
 }
-$installer = Get-ChildItem $packages -Filter *.exe | Select-Object -First 1
+$installer = Get-ChildItem $packages -Filter roqu-browser-*.exe | Sort-Object LastWriteTime | Select-Object -Last 1
 if (-not $installer) {
     throw "The installer is missing in $packages."
 }
