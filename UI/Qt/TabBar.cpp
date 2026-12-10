@@ -4369,6 +4369,8 @@ void TabWidget::move_toolbar_with_toggling_sidebar()
     auto& navigation_buttons = m_toolbar->navigation_buttons();
     auto navigation_buttons_size = navigation_buttons.sizeHint();
     auto navigation_buttons_right = open_width - side_margin - SIDEBAR_TOGGLE_PAGE_SIDE_MARGIN;
+    if (sidebar_header_ends_with_window_controls())
+        navigation_buttons_right -= SIDEBAR_TOGGLE_MINIMUM_GAP + m_window_controls->sizeHint().width();
     navigation_buttons.setGeometry(navigation_buttons_right - navigation_buttons_size.width(), (top_row_bottom - navigation_buttons_size.height()) / 2, navigation_buttons_size.width(), navigation_buttons_size.height());
     auto& footer = m_toolbar->sidebar_footer();
     auto footer_height = footer.sizeHint().height();
@@ -4805,6 +4807,17 @@ bool TabWidget::vertical_tabs_hold_window_controls() const
     return m_window_controls_visible && m_vertical_tabs_expanded && (window_controls_are_on_left() != vertical_tabs_are_on_right());
 }
 
+// personal: With everything in a sidebar on the right, the window's controls end its top row, at the window's edge, where
+//           the desktop puts them. A tiling compositor needs none, so there they stay out of sight until the pointer
+//           reaches the corner (see WindowControlsReveal).
+bool TabWidget::sidebar_header_ends_with_window_controls() const
+{
+    if constexpr (use_native_macos_window_controls())
+        return false;
+    return m_window_controls_visible && m_everything_in_sidebar && m_vertical_tabs_enabled && m_vertical_tabs_expanded
+        && vertical_tabs_are_on_right() && !window_controls_on_left() && !desktop_tiles_windows();
+}
+
 // The Ladybird button keeps clear of the controls held by the expanded sidebar.
 int TabWidget::sidebar_ladybird_button_inset(bool after_window_controls) const
 {
@@ -4854,6 +4867,8 @@ int TabWidget::minimum_vertical_tabs_expanded_width() const
         + m_ladybird_button->sizeHint().width() + SIDEBAR_TOGGLE_PAGE_SIDE_MARGIN + vertical_tabs_side_margin(true);
     if (m_everything_in_sidebar) {
         top_row_width += SIDEBAR_TOGGLE_MINIMUM_GAP + WindowToolbar::navigation_buttons_width_in_sidebar();
+        if (sidebar_header_ends_with_window_controls())
+            top_row_width += SIDEBAR_TOGGLE_MINIMUM_GAP + m_window_controls->sizeHint().width();
     } else {
         if (m_show_all_tabs_button)
             top_row_width += m_ladybird_buttons->layout()->spacing() + m_all_tabs_button->sizeHint().width();
@@ -4917,7 +4932,7 @@ void TabWidget::rebuild_layout()
     m_tab_bar->set_pinned_tabs_in_rows(m_vertical_tabs_hover_expanded && !m_vertical_tabs_expanded);
     m_tab_bar->set_tab_layout(current_tab_layout());
     if constexpr (!use_native_macos_window_controls())
-        set_window_control_button_order(*m_window_controls, window_controls_are_on_left());
+        set_window_control_button_order(*m_window_controls, window_controls_are_on_left() && !sidebar_header_ends_with_window_controls());
     m_vertical_tabs_expanded_width = clamp(m_vertical_tabs_expanded_width, minimum_vertical_tabs_expanded_width(), VERTICAL_TABS_MAX_EXPANDED_WIDTH);
     update_toolbar_window_controls_visibility();
     m_toolbar->set_arrangement(toolbar_is_in_sidebar() ? ToolbarArrangement::Sidebar : ToolbarArrangement::Row, window_controls_are_on_left(), SIDEBAR_CONTENT_INSET - vertical_tabs_side_margin(true));
@@ -5497,6 +5512,12 @@ void TabWidget::build_sidebar_header(QHBoxLayout& row)
 
     if (window_edge_on_right)
         add_window_edge();
+
+    // NB: While the sidebar toggles, the controls are out of sight, as the row narrows under them.
+    if (sidebar_header_ends_with_window_controls() && !m_vertical_tabs_toggling) {
+        row.addSpacing(SIDEBAR_TOGGLE_MINIMUM_GAP);
+        row.addWidget(m_window_controls, 0, Qt::AlignVCenter);
+    }
 }
 
 void TabWidget::rebuild_layout_for_vertical_tabs()
@@ -5944,12 +5965,14 @@ void TabWidget::update_tab_chrome_visibility()
         && (is_horizontal || (!use_native_macos_window_controls() && (vertical_tabs_hold_window_controls() || toolbar_is_in_sidebar())));
     if (m_window_controls_reveal) {
         // NB: Without a toolbar row or a tab strip, nothing holds the window controls, so they stay out of sight.
-        if (show_window_controls && !is_horizontal && !vertical_tabs_hold_window_controls()) {
+        if (show_window_controls && !is_horizontal && !vertical_tabs_hold_window_controls() && !sidebar_header_ends_with_window_controls()) {
             m_window_controls_reveal->hold(*m_window_controls);
             return;
         }
         m_window_controls_reveal->release();
     }
+    if (sidebar_header_ends_with_window_controls() && m_vertical_tabs_toggling)
+        show_window_controls = false;
     m_window_controls->setVisible(show_window_controls);
 }
 

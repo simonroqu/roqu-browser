@@ -432,6 +432,7 @@ private:
     bool vertical_tabs_hold_window_controls() const;
     int sidebar_ladybird_button_inset(bool after_window_controls) const;
     bool toolbar_is_in_sidebar() const;
+    bool sidebar_header_ends_with_window_controls() const;
     int vertical_tabs_header_spacing() const;
     int minimum_vertical_tabs_expanded_width() const;
 

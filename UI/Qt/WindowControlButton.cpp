@@ -394,6 +394,31 @@ bool window_controls_on_left()
     return use_native_macos_window_controls() || desktop_window_buttons().on_left;
 }
 
+bool desktop_tiles_windows()
+{
+#if defined(AK_OS_LINUX)
+    static auto const tiles = [] {
+        for (auto variable : { "HYPRLAND_INSTANCE_SIGNATURE"sv, "SWAYSOCK"sv, "NIRI_SOCKET"sv, "I3SOCK"sv }) {
+            if (Core::Environment::get(variable).has_value())
+                return true;
+        }
+        auto desktop = Core::Environment::get("XDG_CURRENT_DESKTOP"sv);
+        if (!desktop.has_value())
+            return false;
+        for (auto name : desktop->split_view(Core::Environment::PATH_SEPARATOR)) {
+            for (auto tiling : { "Hyprland"sv, "sway"sv, "niri"sv, "i3"sv, "river"sv, "bspwm"sv, "dwm"sv, "qtile"sv }) {
+                if (name.equals_ignoring_ascii_case(tiling))
+                    return true;
+            }
+        }
+        return false;
+    }();
+    return tiles;
+#else
+    return false;
+#endif
+}
+
 void set_window_control_button_order(QWidget& container, bool on_left)
 {
     // Mirror the desktop's button order when moving the controls to the other side.
