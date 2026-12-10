@@ -16,7 +16,7 @@ namespace WebView {
 // The names that the installer registers the browser under.
 static constexpr wchar_t const* browser_key = L"Software\\Clients\\StartMenuInternet\\RoquBrowser\\shell\\open\\command";
 static constexpr wchar_t const* url_prog_id = L"RoquBrowserURL";
-static constexpr wchar_t const* registered_name = L"Roqu%20Browser";
+static constexpr wchar_t const* registered_name = L"RoquBrowser";
 
 enum class RegisteredFor : u8 {
     User,
