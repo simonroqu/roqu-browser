@@ -9,6 +9,7 @@
 #include <LibFetch/Loader/ContentBlocker.h>
 #include <LibJS/Runtime/NativeFunction.h>
 #include <LibJS/Runtime/Object.h>
+#include <LibURL/Parser.h>
 #include <LibWeb/Bindings/Wrappable.h>
 #include <LibWeb/DOM/Document.h>
 #include <LibWeb/DOM/Element.h>
@@ -96,12 +97,13 @@ static JS::ThrowCompletionOr<JS::Value> trusted_click(JS::VM& vm)
     return JS::Value(true);
 }
 
-// The scriptlets that the content blocker's filters (uBlock Origin's `##+js(...)`) inject into the document.
-static void run_content_blocker_scriptlets(DOM::Document& document)
+// The scriptlets that the content blocker's filters (uBlock Origin's `##+js(...)`) inject into the document, chosen by
+// the rules for `url`.
+static void run_content_blocker_scriptlets(DOM::Document& document, URL::URL const& url)
 {
     if (!document.content_blocking_enabled())
         return;
-    auto source = ContentBlocker::the().injected_script_for_url(document.url());
+    auto source = ContentBlocker::the().injected_script_for_url(url);
     if (source.is_empty())
         return;
     auto& settings = document.relevant_settings_object();
@@ -109,9 +111,26 @@ static void run_content_blocker_scriptlets(DOM::Document& document)
     (void)script->run();
 }
 
+void run_content_blocker_scriptlets_in_initial_about_blank(DOM::Document& document, DOM::Document const& creator)
+{
+    // Like uBlock Origin, by the rules of the page that made the frame: otherwise the page could take a fetch, Request,
+    // JSON and the like from a new iframe that no scriptlet has touched. A creator that is itself about:blank stands for
+    // the page it inherited its origin from, and the rules only look at the host.
+    auto url = creator.url();
+    if (url.scheme() == "about"sv) {
+        if (creator.origin().is_opaque())
+            return;
+        auto origin_url = URL::Parser::basic_parse(creator.origin().serialize());
+        if (!origin_url.has_value())
+            return;
+        url = origin_url.release_value();
+    }
+    run_content_blocker_scriptlets(document, url);
+}
+
 void run_user_scripts(DOM::Document& document)
 {
-    run_content_blocker_scriptlets(document);
+    run_content_blocker_scriptlets(document, document.url());
 
     if (user_scripts().is_empty())
         return;

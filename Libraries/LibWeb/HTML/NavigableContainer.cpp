@@ -33,6 +33,7 @@
 #include <LibWeb/Layout/Node.h>
 #include <LibWeb/Page/Page.h>
 #include <LibWeb/Page/RenderingStats.h>
+#include <LibWeb/Page/UserScripts.h>
 #include <LibWeb/Painting/BoxViews.h>
 #include <LibWeb/WebDriver/BiDi/BiDi.h>
 #include <LibWebCommon/HTML/PolicyContainers.h>
@@ -111,6 +112,9 @@ void NavigableContainer::create_new_child_navigable()
     m_reported_content_navigable_viewport = {};
     m_reported_stats_displayed = {};
     navigable->set_container({}, this);
+
+    // personal: uBlock Origin's scriptlets also run in the initial about:blank document, before the page can reach it.
+    run_content_blocker_scriptlets_in_initial_about_blank(*document, this->document());
 
     publish_dom_paint_facts();
     set_needs_repaint();
