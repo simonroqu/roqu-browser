@@ -353,6 +353,9 @@ def download_source(download: SourceDownload, downloads_dir: Optional[pathlib.Pa
         urls.append(f"https://github.com/{github['repository']}/archive/{github['ref']}.tar.gz")
     elif download.location.startswith("https://"):
         urls.append(download.location)
+        # The GNU mirror redirects to a random mirror, some of which send an incomplete certificate chain.
+        if download.location.startswith("https://ftpmirror.gnu.org/"):
+            urls.append(download.location.replace("https://ftpmirror.gnu.org/", "https://ftp.gnu.org/", 1))
 
     failures = []
     for url in urls:
