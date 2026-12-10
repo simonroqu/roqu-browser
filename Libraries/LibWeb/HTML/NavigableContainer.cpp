@@ -34,6 +34,7 @@
 #include <LibWeb/Layout/Node.h>
 #include <LibWeb/Page/Page.h>
 #include <LibWeb/Page/RenderingStats.h>
+#include <LibWeb/Page/UserScripts.h>
 #include <LibWeb/Painting/BoxViews.h>
 #include <LibWeb/WebDriver/BiDi/BiDi.h>
 #include <LibWebCommon/HTML/PolicyContainers.h>
@@ -579,6 +580,10 @@ bool web_html_document_is_loading_for_a_history_traversal(Node* document)
 
 void web_html_navigable_container_content_navigable_changed(Node* container)
 {
+    // personal: uBlock Origin's scriptlets also run in the initial about:blank document, before the page can reach it.
+    auto& navigable = as<HTML::LocalNavigable>(*as<HTML::NavigableContainer>(*container).content_navigable());
+    run_content_blocker_scriptlets_in_initial_about_blank(*navigable.active_document(), container->document());
+
     container->publish_dom_paint_facts();
     container->set_needs_repaint();
 }

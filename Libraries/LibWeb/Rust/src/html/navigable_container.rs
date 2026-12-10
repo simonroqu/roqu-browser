@@ -211,6 +211,7 @@ pub(super) fn node_navigable(node: NodeRef) -> Option<NonNull<c_void>> {
     NonNull::new(unsafe { web_html_node_navigable(node.document()) })
 }
 
+/// Can run script, that of the content blocker in the new document.
 /// https://html.spec.whatwg.org/multipage/document-sequences.html#create-a-new-child-navigable
 pub(super) fn create_new_child_navigable(main_thread: &mut MainThread<'_>, element: NodeRef) {
     // 1. Let parentNavigable be element's node navigable.
