@@ -331,6 +331,10 @@ JsonObject SettingsUI::serialize_settings() const
     }
     settings.set("userScripts"sv, move(user_scripts));
 
+#ifdef AK_OS_WINDOWS
+    // personal: Windows answers at once, and the user may have chosen another browser in its settings since.
+    Application::the().default_browser().refresh();
+#endif
     switch (Application::the().default_browser().status()) {
     case DefaultBrowserStatus::Unknown:
         break;

@@ -440,8 +440,11 @@ Core::EventLoop& Application::create_platform_event_loop()
 
 NonnullOwnPtr<WebView::DefaultBrowser> Application::create_default_browser()
 {
+    // personal: On Windows the Hub runs in the browser's process and asks Windows itself.
+#ifndef AK_OS_WINDOWS
     if (ui_info())
         return make<DefaultBrowserInUI>();
+#endif
     return WebView::Application::create_default_browser();
 }
 

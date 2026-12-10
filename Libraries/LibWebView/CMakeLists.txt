@@ -147,7 +147,7 @@ endif()
 if (NOT WIN32)
     list(APPEND SOURCES TerminalInputParser.cpp TerminalWebView.cpp)
 else()
-    list(APPEND SOURCES CrashReportWindows.cpp HelperOutputRelay.cpp)
+    list(APPEND SOURCES CrashReportWindows.cpp DefaultBrowserWindows.cpp HelperOutputRelay.cpp)
 endif()
 
 if (LINUX OR CMAKE_SYSTEM_NAME STREQUAL "FreeBSD")
@@ -223,6 +223,8 @@ if (WIN32)
     # The saved logins call DPAPI and the Windows sign-in prompt. A static Rust library doesn't carry its #[link]
     # attributes into the C++ link, so name those system libraries here.
     target_link_libraries(libwebview_rust INTERFACE crypt32 credui)
+    # The default browser is read from the shell's associations, and chosen in the Settings app.
+    target_link_libraries(LibWebView PRIVATE ole32 shell32 advapi32)
 endif()
 target_link_libraries(LibWebView PRIVATE libwebview_rust)
 if ((LINUX OR BSD) AND BUILD_SHARED_LIBS)

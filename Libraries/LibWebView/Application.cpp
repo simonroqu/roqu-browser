@@ -70,6 +70,9 @@
 #include <LibWebView/IndexedDBStore.h>
 #include <LibWebView/NoOpCaptureAuthorizer.h>
 #include <LibWebView/NoOpDefaultBrowser.h>
+#ifdef AK_OS_WINDOWS
+#    include <LibWebView/DefaultBrowserWindows.h>
+#endif
 #include <LibWebView/NoOpNotificationBackend.h>
 #include <LibWebView/PageTranslation.h>
 #include <LibWebView/PermissionManager.h>
@@ -2858,7 +2861,12 @@ NonnullOwnPtr<CaptureAuthorizer> Application::create_capture_authorizer()
 
 NonnullOwnPtr<DefaultBrowser> Application::create_default_browser()
 {
+#ifdef AK_OS_WINDOWS
+    // personal: The Hub runs in the browser's process on Windows, so it asks Windows itself.
+    return make<DefaultBrowserWindows>();
+#else
     return make<NoOpDefaultBrowser>();
+#endif
 }
 
 ChildIdentity Application::add_child_process(WebView::Process&& process)
