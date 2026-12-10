@@ -306,6 +306,35 @@ void Application::display_update_check_result(WebView::UpdateCheckResult const& 
         version = result.update->version;
         install_method = result.update->install_method;
     }
+
+#    if defined(AK_OS_LINUX)
+    // Roqu puts a newer AppImage in place of the one that runs by itself, and then only asks to restart. If that fails,
+    // the update is offered as usual.
+    if (result.kind == WebView::UpdateCheckResult::Kind::UpdateAvailable && install_method == WebView::InstallMethod::AppImage
+        && trigger != WebView::UpdateCheckTrigger::Debug) {
+        if (auto appimage = WebView::AppImageUpdater::replaceable_appimage(); appimage.has_value()) {
+            if (m_appimage_updater.installed_version() == version) {
+                ui->async_app_display_update_installed();
+                return;
+            }
+            if (m_appimage_updater.is_installing())
+                return;
+            m_appimage_updater.install(appimage.release_value(), *version, [kind = result.kind, version, install_method, trigger](ErrorOr<void> installed) {
+                auto* ui = ConnectionFromUI::the();
+                if (!ui)
+                    return;
+                if (!installed.is_error()) {
+                    ui->async_app_display_update_installed();
+                    return;
+                }
+                warnln("Unable to install the update: {}", installed.error());
+                ui->async_app_display_update_check_result(kind, version, install_method, trigger);
+            });
+            return;
+        }
+    }
+#    endif
+
     ui->async_app_display_update_check_result(result.kind, move(version), install_method, trigger);
 }
 #endif

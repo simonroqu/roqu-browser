@@ -9,6 +9,7 @@
 #include <Hub/View.h>
 #include <LibCore/Promise.h>
 #include <LibMain/Main.h>
+#include <LibWebView/AppImageUpdate.h>
 #include <LibWebView/Application.h>
 #include <LibWebView/CaptureAuthorizer.h>
 #include <LibWebView/DefaultBrowser.h>
@@ -146,6 +147,9 @@ private:
     HashMap<u64, NonnullOwnPtr<View>> m_views;
     Optional<u64> m_active_view_id;
     bool m_ui_did_start { false };
+#if defined(AK_OS_LINUX) && defined(LADYBIRD_HAS_UPDATE_CHECK)
+    WebView::AppImageUpdater m_appimage_updater;
+#endif
     Vector<String> m_webdriver_windows_awaiting_ui;
     // The system probe reports while the UI may still be opening its windows.
     Optional<PlatformFeatures::OpenSSLFacts> m_openssl_mismatch_awaiting_ui;

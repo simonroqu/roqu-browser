@@ -166,6 +166,7 @@ public:
         ErrorOr<void> run();
     };
     void offer_restart_after_update();
+    void display_update_installed();
     void restart();
     Optional<RestartCommand> take_restart_command();
     bool is_finishing_quit() const { return m_quit_is_finishing; }

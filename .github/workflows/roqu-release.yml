@@ -102,8 +102,7 @@ jobs:
             -DBUILD_TESTING=OFF
             "-DLADYBIRD_VERSION=${VERSION}"
             "-DPython3_EXECUTABLE=${pythonLocation}/bin/python"
-            # Ladybird's update check and Sparkle would offer Ladybird's releases and replace Roqu with them.
-            -DLADYBIRD_ENABLE_UPDATE_CHECK=OFF
+            # The update check reads Roqu's feed (see the Release job). Sparkle would replace Roqu with Ladybird.
             -DLADYBIRD_ENABLE_SPARKLE=OFF
           )
           if [[ "${{ matrix.os_name }}" == Linux ]]; then
@@ -129,7 +128,11 @@ jobs:
 
       - name: Package the AppImage
         if: ${{ matrix.os_name == 'Linux' }}
-        run: ./Meta/package-appimage.sh Build "${VERSION}" "${{ matrix.arch }}" packages
+        run: |
+          ./Meta/package-appimage.sh Build "${VERSION}" "${{ matrix.arch }}" packages
+          # Roqu checks an update that it installs by itself against this.
+          cd packages
+          for appimage in *.AppImage; do sha256sum "${appimage}" > "${appimage}.sha256"; done
 
       # Not notarized (that needs a paid Apple developer account), only signed ad hoc, which Apple silicon requires.
       - name: Package the disk image
@@ -191,6 +194,28 @@ jobs:
 
           The \`.tar\` files are the source code of the LGPL libraries in these builds.
           EOF
-          mapfile -t files < <(find packages -type f)
+          mapfile -t files < <(find packages -type f -not -name '*.sha256')
           gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --title "Roqu Browser ${version}" \
             --notes-file notes.md "${files[@]}"
+
+      # Roqu's update check reads releases.json, and the AppImage's checksum, from the branch releases-feed, which holds
+      # only them.
+      - name: Publish the update feed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          shopt -s nullglob
+          mkdir feed
+          cp packages/*.sha256 feed/
+          (cd packages && printf '%s\n' *.AppImage *.dmg) | jq -R -n --arg version "${version}" \
+            '{releases: [{version: $version, downloads: [inputs
+              | capture("-(?<platform>Linux|macOS)-(?<architecture>[^.]+)\\.(AppImage|dmg)$") + {name: .}]}]}' \
+            > feed/releases.json
+          cat feed/releases.json
+          cd feed
+          git init -q -b releases-feed
+          git add .
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Roqu Browser ${version}"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" releases-feed

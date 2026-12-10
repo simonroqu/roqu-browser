@@ -47,7 +47,9 @@ struct UpdateCheckResult {
 
 #if defined(LADYBIRD_HAS_UPDATE_CHECK)
 
-constexpr StringView RELEASES_FEED_URL = "https://download.ladybird.org/releases.json"sv;
+// Roqu's release workflow keeps the feed on a branch of its own, as RequestServer does not follow the redirects of
+// GitHub's release downloads.
+constexpr StringView RELEASES_FEED_URL = "https://raw.githubusercontent.com/simonroqu/roqu-browser/releases-feed/releases.json"sv;
 
 WEBVIEW_API Optional<Vector<u64>> parse_version(StringView);
 WEBVIEW_API bool is_newer_version(StringView candidate, StringView current);
