@@ -67,6 +67,7 @@ void PageHost::remote_layer_changed(Compositing::RemoteLayerHostHandle host_hand
     m_remote_layer_window_parent = 0;
     m_remote_layer_window_position = {};
     m_page_window_clip = {};
+    m_page_window_corner_radius = 0;
     // A window that arrives after the host stopped showing the page in one stays where the Compositor keeps it until it
     // goes.
     if (m_exists_in_hub && m_covered_widget && host_handle.kind == Compositing::RemoteLayerHostKind::Win32ChildWindow && m_covered_widget->window()->internalWinId() != 0) {
@@ -112,14 +113,24 @@ void PageHost::place_remote_layer_window(LayerUpdateStage stage)
     if (!m_remote_layer_window || !m_covered_widget)
         return;
     auto device_pixel_ratio = m_shown_view ? m_shown_view->device_pixel_ratio() : m_covered_widget->devicePixelRatioF();
-    auto clip = m_clip_page_window_to_widget ? Optional<QSize> { widget_of_page().size() * device_pixel_ratio } : Optional<QSize> {};
-    if (clip != m_page_window_clip) {
-        auto region = clip.has_value() ? CreateRectRgn(0, 0, clip->width(), clip->height()) : nullptr;
+    // personal: The page's window lies over the view, so the corners that the view paints in the frame's color only show
+    // where the window is cut away.
+    auto corner_radius = m_shown_view ? qRound(m_shown_view->m_corner_radius * device_pixel_ratio) : 0;
+    auto clip = m_clip_page_window_to_widget || corner_radius > 0 ? Optional<QSize> { widget_of_page().size() * device_pixel_ratio } : Optional<QSize> {};
+    if (clip != m_page_window_clip || corner_radius != m_page_window_corner_radius) {
+        HRGN region = nullptr;
+        // The rounded region leaves out its right and bottom edges, and takes the corners' ellipse size, not their radius.
+        if (corner_radius > 0)
+            region = CreateRoundRectRgn(0, 0, clip->width() + 1, clip->height() + 1, corner_radius * 2, corner_radius * 2);
+        else if (clip.has_value())
+            region = CreateRectRgn(0, 0, clip->width(), clip->height());
         if (!clip.has_value() || region) {
-            if (SetWindowRgn(static_cast<HWND>(m_remote_layer_window), region, TRUE))
+            if (SetWindowRgn(static_cast<HWND>(m_remote_layer_window), region, TRUE)) {
                 m_page_window_clip = clip;
-            else if (region)
+                m_page_window_corner_radius = corner_radius;
+            } else if (region) {
                 DeleteObject(region);
+            }
         }
     }
     auto position = widget_of_page().mapTo(m_covered_widget->window(), QPoint { 0, 0 }) * device_pixel_ratio;

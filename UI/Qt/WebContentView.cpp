@@ -1600,6 +1600,12 @@ void WebContentView::paintEvent(QPaintEvent*)
     }
 
     auto background_color = page_background_color();
+#    ifdef LADYBIRD_QT_USE_WIN32_PAGE_WINDOW
+    // personal: The page's window covers the view but for its cut corners, where the frame's color shows. A background
+    //     in the page's color would show as a light rim around them.
+    if (m_corner_radius > 0 && m_page_host && m_page_host->page_window_shows_page_of(*this))
+        background_color = Gfx::Color(m_corner_color.red(), m_corner_color.green(), m_corner_color.blue());
+#    endif
     QRegion background { QRect(0, 0, m_viewport_size.width(), m_viewport_size.height()) };
 #    ifdef LADYBIRD_QT_USE_VULKAN_WINDOW
     // NB: Filling the part of the widget under the page's window would only touch memory that nobody sees. During a
@@ -2388,6 +2394,9 @@ void WebContentView::set_corner_rounding(int radius, QColor color)
 #elif defined(LADYBIRD_QT_USE_IOSURFACE_LAYER)
     if (is_shown_by_page_host())
         m_page_host->update_layer_frames();
+#elif defined(LADYBIRD_QT_USE_WIN32_PAGE_WINDOW)
+    if (is_shown_by_page_host())
+        m_page_host->update_remote_layer_window_position();
 #endif
     // NB: This also has the browser window commit, which shows the page surface's corners.
     update();

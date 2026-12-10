@@ -207,6 +207,7 @@ private:
     Optional<QPoint> m_remote_layer_window_position;
     bool m_clip_page_window_to_widget { false };
     Optional<QSize> m_page_window_clip;
+    int m_page_window_corner_radius { 0 };
 #endif
 
 #ifdef LADYBIRD_QT_USE_VULKAN_WINDOW
