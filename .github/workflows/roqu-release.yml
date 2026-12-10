@@ -165,7 +165,7 @@ jobs:
           cpack -G INNOSETUP -B installer --config Build/CPackConfig.cmake
           New-Item -ItemType Directory -Force packages | Out-Null
           $name = "roqu-browser-$env:VERSION-Windows-${{ matrix.arch }}.exe"
-          Move-Item installer/ladybird-Windows-AMD64.exe "packages/$name"
+          Move-Item (Get-ChildItem installer -Filter "roqu-browser-*.exe").FullName "packages/$name"
           $hash = (Get-FileHash "packages/$name" -Algorithm SHA256).Hash.ToLower()
           [IO.File]::WriteAllText("$PWD/packages/$name.sha256", "$hash  $name`n")
 

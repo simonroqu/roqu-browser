@@ -27,7 +27,7 @@ Root: HKA; Subkey: "{#BrowserKey}"; ValueType: string; ValueName: ""; ValueData:
 Root: HKA; Subkey: "{#BrowserKey}\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{#BrowserExe},0"
 Root: HKA; Subkey: "{#BrowserKey}\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{#BrowserExe}"""
 Root: HKA; Subkey: "{#BrowserKey}\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "Roqu Browser"
-Root: HKA; Subkey: "{#BrowserKey}\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "A browser on Ladybird's engine"
+Root: HKA; Subkey: "{#BrowserKey}\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Browse the web with Roqu Browser"
 Root: HKA; Subkey: "{#BrowserKey}\Capabilities"; ValueType: string; ValueName: "ApplicationIcon"; ValueData: "{#BrowserExe},0"
 Root: HKA; Subkey: "{#BrowserKey}\Capabilities\StartMenu"; ValueType: string; ValueName: "StartMenuInternet"; ValueData: "RoquBrowser"
 Root: HKA; Subkey: "{#BrowserKey}\Capabilities\URLAssociations"; ValueType: string; ValueName: "http"; ValueData: "RoquBrowserURL"

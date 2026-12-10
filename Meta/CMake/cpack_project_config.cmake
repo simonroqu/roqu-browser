@@ -24,6 +24,13 @@ if (CPACK_GENERATOR STREQUAL "INNOSETUP")
     set(oldest_windows_that_qt_runs_on 10.0.17763)
     set(installed_browser "{app}\\${CPACK_LADYBIRD_EXECUTABLE_DIRECTORY}\\ladybird.exe")
 
+    # personal: The installer file, the publisher and the links in Windows' list of installed apps name Roqu Browser.
+    set(CPACK_PACKAGE_FILE_NAME "roqu-browser-${CPACK_PACKAGE_VERSION}-Windows-x86_64")
+    set(CPACK_INNOSETUP_SETUP_AppPublisher "Roqu Browser")
+    set(CPACK_INNOSETUP_SETUP_AppPublisherURL "https://github.com/simonroqu/roqu-browser")
+    set(CPACK_INNOSETUP_SETUP_AppSupportURL "https://github.com/simonroqu/roqu-browser/issues")
+    set(CPACK_INNOSETUP_SETUP_AppUpdatesURL "https://github.com/simonroqu/roqu-browser/releases")
+
     # An id of its own, so that this installer never takes an installed Ladybird for an older version of itself.
     set(CPACK_INNOSETUP_SETUP_AppId "org.roqu.RoquBrowser")
     set(CPACK_INNOSETUP_SETUP_AppMutex "${CPACK_LADYBIRD_MUTEX_HELD_WHILE_RUNNING}")
