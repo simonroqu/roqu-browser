@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Packages an installed Ladybird build as an AppImage, which names the zsync file that updates it.
+# Packages an installed Ladybird build as an AppImage.
 #
 # Usage: package-appimage.sh BUILD_DIRECTORY VERSION ARCHITECTURE OUTPUT_DIRECTORY
 # BUILD_DIRECTORY is a configured and built Distribution build of Linux, and ARCHITECTURE is x86_64 or arm64.
@@ -42,9 +42,8 @@ case "$architecture" in
         ;;
 esac
 
-# AppImageUpdate finds Roqu's updates in the newest release on its GitHub repository.
+# Roqu updates itself, so the AppImage names no zsync file for AppImageUpdate.
 name="roqu-browser-${version}-Linux-${architecture}.AppImage"
-update_information="gh-releases-zsync|simonroqu|roqu-browser|latest|roqu-browser-*-Linux-${architecture}.AppImage.zsync"
 
 work_directory=$(mktemp -d)
 trap 'rm -rf "$work_directory"' EXIT
@@ -98,7 +97,5 @@ done < <(find "$appdir/usr/lib" -mindepth 2 -type f -name '*.so*')
 
 ln -sf usr/bin/ladybird "$appdir/AppRun"
 
-# appimagetool writes the zsync file to the current directory, so run it in the output directory.
-cd "$output_directory"
 ARCH="$architecture" "$work_directory/appimagetool" --no-appstream --runtime-file "$work_directory/runtime" \
-    -u "$update_information" "$appdir" "$name"
+    "$appdir" "$output_directory/$name"

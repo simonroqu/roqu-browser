@@ -168,6 +168,7 @@ private:
     virtual void app_display_error_dialog(String message) override;
     virtual void app_display_openssl_mismatch(String curl_openssl_version, String linked_openssl_version) override;
     virtual void app_display_update_check_result(WebView::UpdateCheckResult::Kind, Optional<String> version, Optional<URL::URL> release_notes, WebView::InstallMethod, WebView::UpdateCheckTrigger) override;
+    virtual void app_display_update_installed(WebView::UpdateCheckTrigger) override;
     virtual void app_display_download_confirmation_dialog(String download_name, ByteString path) override;
     virtual void app_read_clipboard_text(u64 request_id, WebView::Application::ClipboardType type) override;
     virtual void app_read_clipboard_item(u64 request_id) override;

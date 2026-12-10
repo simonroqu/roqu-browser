@@ -528,6 +528,9 @@ ErrorOr<NonnullOwnPtr<Application>> Application::create(Main::Arguments const& a
     application->m_command_line = String::from_utf8_with_replacement_character(ByteString::join(' ', arguments.strings), String::WithBOMHandling::No);
     if (auto executable = Core::System::current_executable_path(); !executable.is_error()) {
         application->m_restart_command.executable = executable.release_value();
+        // An AppImage runs from where it is mounted, which is gone once it quits, so restarting starts the AppImage.
+        if (auto appimage = Core::Environment::get("APPIMAGE"sv); appimage.has_value() && appimage->starts_with('/'))
+            application->m_restart_command.executable = *appimage;
         // FIXME: Should we omit --new-window --private and its URLs so restarting doesn't reopen private windows?
         for (auto argument : arguments.strings.slice(1))
             application->m_restart_command.arguments.append(argument);
@@ -2862,6 +2865,13 @@ void Application::watch_for_replaced_installation()
 }
 
 #endif
+
+// Roqu's Hub put a newer AppImage in place of the one that runs.
+void Application::display_update_installed(WebView::UpdateCheckTrigger trigger)
+{
+    m_installation_replaced = true;
+    offer_restart_after_update(trigger);
+}
 
 void Application::offer_restart_after_update(WebView::UpdateCheckTrigger trigger)
 {

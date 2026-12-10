@@ -178,6 +178,7 @@ public:
     Function<bool()> is_active = [] { return QGuiApplication::applicationState() == Qt::ApplicationActive; };
     Function<void(QWidget&)> alert = [](QWidget& window) { QApplication::alert(&window); };
     void offer_restart_after_update(WebView::UpdateCheckTrigger);
+    void display_update_installed(WebView::UpdateCheckTrigger);
     Optional<QString> update_button_label() const;
     void show_update_popover(BrowserWindow&);
     void restart();

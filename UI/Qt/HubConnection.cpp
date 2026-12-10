@@ -508,6 +508,11 @@ void HubConnection::app_display_update_check_result([[maybe_unused]] WebView::Up
 #endif
 }
 
+void HubConnection::app_display_update_installed(WebView::UpdateCheckTrigger trigger)
+{
+    Application::the().display_update_installed(trigger);
+}
+
 void HubConnection::app_display_download_confirmation_dialog(String download_name, ByteString path)
 {
     Application::the().display_download_confirmation_dialog(download_name, path);

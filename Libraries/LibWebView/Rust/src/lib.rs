@@ -13,6 +13,8 @@ mod rust_demangle;
 #[path = "../../../RustPanic.rs"]
 mod rust_panic;
 
+#[cfg(target_os = "linux")]
+pub mod appimage_update;
 pub mod authenticator;
 pub mod authenticator_ffi;
 pub mod cbor;
