@@ -4,8 +4,12 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
+#include <AK/LexicalPath.h>
+#include <LibCore/Directory.h>
 #include <LibCore/File.h>
+#include <LibCore/StandardPaths.h>
 #include <LibCore/System.h>
+#include <LibFileSystem/FileSystem.h>
 #include <LibTest/TestCase.h>
 #include <LibURL/Parser.h>
 #include <LibWebView/SavedLogins.h>
@@ -66,14 +70,14 @@ TEST_CASE(round_trip_and_merge)
 TEST_CASE(export_csv_imports_again)
 {
     auto logins = TRY_OR_FAIL(WebView::parse_login_csv(zen_csv));
-    auto directory = ByteString::formatted("/tmp/roqu-export-test-{}", getpid());
-    MUST(Core::System::mkdir(directory, 0700));
+    auto directory = LexicalPath::join(Core::StandardPaths::tempfile_directory(), ByteString::formatted("roqu-export-test-{}", Core::System::getpid())).string();
+    MUST(Core::Directory::create(directory, Core::Directory::CreateDirectories::Yes, 0700));
     auto path = TRY_OR_FAIL(WebView::export_saved_logins_csv(logins, directory));
     auto file = TRY_OR_FAIL(Core::File::open(path, Core::File::OpenMode::Read));
     auto csv = TRY_OR_FAIL(file->read_until_eof());
     auto exported = TRY_OR_FAIL(WebView::parse_login_csv(StringView { csv.bytes() }));
-    MUST(Core::System::unlink(path));
-    MUST(Core::System::rmdir(directory));
+    file->close();
+    MUST(FileSystem::remove(directory, FileSystem::RecursionMode::Allowed));
 
     EXPECT_EQ(exported.size(), logins.size());
     for (size_t i = 0; i < logins.size(); ++i) {
