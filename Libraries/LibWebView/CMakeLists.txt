@@ -219,6 +219,11 @@ target_link_libraries(LibWebView PRIVATE LibCamera LibCore LibCrypto LibDatabase
 import_rust_crate(MANIFEST_PATH Rust/Cargo.toml CRATE_NAME libwebview_rust FEATURES allocator FFI_HEADER RustFFI.h)
 # The crate calls OpenSSL through libcrypto_rust, which leaves linking it to its users.
 target_link_libraries(libwebview_rust INTERFACE OpenSSL::Crypto)
+if (WIN32)
+    # The saved logins call DPAPI and the Windows sign-in prompt. A static Rust library doesn't carry its #[link]
+    # attributes into the C++ link, so name those system libraries here.
+    target_link_libraries(libwebview_rust INTERFACE crypt32 credui)
+endif()
 target_link_libraries(LibWebView PRIVATE libwebview_rust)
 if ((LINUX OR BSD) AND BUILD_SHARED_LIBS)
     # NB: The crate is an implementation detail of this library. Keep its symbols, including its copy of the Rust
