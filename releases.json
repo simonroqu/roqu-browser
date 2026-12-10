@@ -1,0 +1,14 @@
+{
+  "releases": [
+    {
+      "version": "2026.50.0.2",
+      "downloads": [
+        {
+          "platform": "Linux",
+          "architecture": "x86_64",
+          "name": "roqu-browser-2026.50.0.2-Linux-x86_64.AppImage"
+        }
+      ]
+    }
+  ]
+}
