@@ -1502,6 +1502,12 @@ void WebContentView::paintEvent(QPaintEvent*)
     }
 
     auto background_color = page_background_color();
+#    ifdef LADYBIRD_QT_USE_WIN32_PAGE_WINDOW
+    // personal: The page's window covers the view but for its cut corners, where the frame's color shows. A background
+    //     in the page's color would show as a light rim around them.
+    if (m_hosts_remote_layer && m_remote_layer_window && m_corner_radius > 0)
+        background_color = Gfx::Color(m_corner_color.red(), m_corner_color.green(), m_corner_color.blue());
+#    endif
     QRegion background { QRect(0, 0, m_viewport_size.width(), m_viewport_size.height()) };
 #    ifdef LADYBIRD_QT_USE_VULKAN_WINDOW
     // NB: Filling the part of the widget under the page's window would only touch memory that nobody sees. During a
@@ -2268,6 +2274,9 @@ void WebContentView::set_corner_rounding(int radius, QColor color)
         return;
     m_corner_radius = radius;
     m_corner_color = color;
+#ifdef LADYBIRD_QT_USE_WIN32_PAGE_WINDOW
+    round_remote_layer_window_corners();
+#endif
 #ifdef LADYBIRD_HAS_WAYLAND_GPU_QUERY
     if (m_page_surface)
         m_page_surface->set_corner_rounding(radius, color, device_pixel_ratio());

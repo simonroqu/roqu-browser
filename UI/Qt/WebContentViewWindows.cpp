@@ -201,6 +201,8 @@ void WebContentView::remote_layer_changed(Compositing::RemoteLayerHostHandle hos
     m_remote_layer_window = nullptr;
     m_remote_layer_window_parent = 0;
     m_remote_layer_window_position = {};
+    m_remote_layer_window_rounded_size = {};
+    m_remote_layer_window_rounded_radius = -1;
     // A window that arrives after the view stopped hosting the page stays where the Compositor keeps it until it goes.
     if (m_hosts_remote_layer && host_handle.kind == Compositing::RemoteLayerHostKind::Win32ChildWindow && window()->internalWinId() != 0) {
         auto remote_layer_window = reinterpret_cast<HWND>(static_cast<uintptr_t>(host_handle.id));
@@ -237,6 +239,7 @@ void WebContentView::place_remote_layer_window(LayerUpdateStage stage)
 {
     if (!m_remote_layer_window)
         return;
+    round_remote_layer_window_corners();
     auto position = mapTo(window(), QPoint { 0, 0 }) * device_pixel_ratio();
     // Placing a window of another process waits for that process, so the page's window is only placed when it moves.
     if (m_remote_layer_window_position == position)
@@ -249,6 +252,33 @@ void WebContentView::place_remote_layer_window(LayerUpdateStage stage)
     // The page's window lies under the chrome's native windows, which overlay the page.
     if (SetWindowPos(static_cast<HWND>(m_remote_layer_window), HWND_BOTTOM, position.x(), position.y(), 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOCOPYBITS))
         m_remote_layer_window_position = position;
+}
+
+// personal: The page's window lies over the view, so the corners that the view paints in the frame's color only show
+// where the window is cut away. The window takes the view's size in device pixels, so it is cut to that.
+void WebContentView::round_remote_layer_window_corners()
+{
+    if (!m_remote_layer_window)
+        return;
+    auto size = QSize { qRound(width() * device_pixel_ratio()), qRound(height() * device_pixel_ratio()) };
+    auto radius = qRound(m_corner_radius * device_pixel_ratio());
+    // Cutting a window of another process waits for that process, so the window is only cut again when that changes.
+    if (size == m_remote_layer_window_rounded_size && radius == m_remote_layer_window_rounded_radius)
+        return;
+    m_remote_layer_window_rounded_size = size;
+    m_remote_layer_window_rounded_radius = radius;
+
+    auto window = static_cast<HWND>(m_remote_layer_window);
+    if (radius <= 0) {
+        SetWindowRgn(window, nullptr, TRUE);
+        return;
+    }
+    // The region leaves out its right and bottom edges, and takes the corners' ellipse size, not their radius.
+    auto region = CreateRoundRectRgn(0, 0, size.width() + 1, size.height() + 1, radius * 2, radius * 2);
+    // The window owns the region once it takes it.
+    if (region && !SetWindowRgn(window, region, TRUE))
+        DeleteObject(region);
+    update();
 }
 
 void WebContentView::childEvent(QChildEvent* event)

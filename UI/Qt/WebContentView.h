@@ -457,6 +457,10 @@ private:
     void update_whether_view_hosts_remote_layer();
     void update_remote_layer_window_position();
     void place_remote_layer_window(LayerUpdateStage);
+    // personal: Rounds the corners of the page's window, which lies over what Qt paints in them.
+    void round_remote_layer_window_corners();
+    QSize m_remote_layer_window_rounded_size;
+    int m_remote_layer_window_rounded_radius { -1 };
     bool m_hosts_remote_layer { false };
     void* m_remote_layer_window { nullptr };
     WId m_remote_layer_window_parent { 0 };
