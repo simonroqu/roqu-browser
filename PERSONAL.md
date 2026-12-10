@@ -276,6 +276,12 @@ Changes to this list are their own commits and are not listed here.
 - **Files:** `UI/Qt/FeedbackPopover.h` (`has_feedback_button = false`), `UI/Qt/ChromeLayoutSpec.cpp` (no `Feedback` element), `Libraries/LibWebView/WebCompatReport.cpp` (`new_bug_report_url`), `Libraries/LibWebView/WebUI/SettingsUI.cpp` (`reportProblem`, setting hidden), `Base/res/ladybird/about-pages/settings.html` + `settings/feedback.js`.
 - **Limits:** Help → Send Feedback → Report Website Issue and sent crash reports still go to Ladybird's report server.
 
+### Window controls in a right sidebar that holds everything
+- **Commits:** `9423c627`
+- **What:** With "Everything in the sidebar" and the sidebar on the right, minimize, maximize and close end the open sidebar's top row, after back/forward/reload, at the window's edge, in the desktop's order. Upstream hid them there and only slid them down over the page's corner when the pointer reached the window's top (`WindowControlsReveal`). On a tiling compositor (Hyprland, sway, niri, i3, river, bspwm, dwm, qtile; found through `HYPRLAND_INSTANCE_SIGNATURE`, `SWAYSOCK`, `NIRI_SOCKET`, `I3SOCK` or `XDG_CURRENT_DESKTOP`), they still stay hidden that way.
+- **Files:** `UI/Qt/WindowControlButton.{cpp,h}` (`desktop_tiles_windows`), `UI/Qt/TabBar.{cpp,h}` (`sidebar_header_ends_with_window_controls`, used in `build_sidebar_header`, the minimum sidebar width, `move_toolbar_with_toggling_sidebar` and `update_tab_chrome_visibility`).
+- **Limits:** While the sidebar opens or closes, the controls are hidden. Collapsed, the toolbar holds them as before. Not yet checked by looking at it under WSLg.
+
 ## Local build fixes
 
 ### Rust deprecations not as errors
