@@ -26,6 +26,8 @@
 #include <LibCore/System.h>
 #include <LibCore/TimeZoneWatcher.h>
 #include <LibCore/Timer.h>
+#include <LibCore/Version.h>
+#include <LibCrypto/Hash/Hash.h>
 #include <LibDatabase/Database.h>
 #include <LibDevTools/DevToolsServer.h>
 #include <LibDevTools/FirefoxClient.h>
@@ -1016,19 +1018,99 @@ ErrorOr<bool> Application::load_content_blocker_lists()
     return true;
 }
 
+// personal: Bump when what Roqu builds from the same rules changes, such as the preprocessing of `!#if` directives, so
+//           that an engine cached by an older build is not loaded.
+static constexpr u32 content_blocker_engine_cache_format = 1;
+
+static ByteString content_blocker_engine_cache_path()
+{
+    return LexicalPath::join(Application::profile().paths().cache, "ContentBlockerEngine.bin"sv).string();
+}
+
+// The digest that the cached engine is stored under: of the rules, and of what built the engine from them.
+static ByteBuffer content_blocker_engine_cache_key(ReadonlyBytes rules)
+{
+    Crypto::Hash::Hasher hasher(Crypto::Hash::HashKind::SHA256);
+    hasher.update(ByteString::formatted("{} {}\n", content_blocker_engine_cache_format, Core::Version::read_long_version_string()));
+    hasher.update(rules);
+    auto digest = hasher.finish();
+    return MUST(ByteBuffer::copy(digest.bytes()));
+}
+
+// The engine cached for the rules with this key, which starts the file.
+static Optional<Core::AnonymousBuffer> read_cached_content_blocker_engine(ReadonlyBytes key)
+{
+    auto read = [&] -> ErrorOr<Optional<Core::AnonymousBuffer>> {
+        auto file = TRY(Core::File::open(content_blocker_engine_cache_path(), Core::File::OpenMode::Read));
+        auto file_size = TRY(file->size());
+        if (file_size <= key.size())
+            return OptionalNone {};
+        auto stored_key = TRY(ByteBuffer::create_uninitialized(key.size()));
+        TRY(file->read_until_filled(stored_key));
+        if (stored_key.bytes() != key)
+            return OptionalNone {};
+        auto engine = TRY(Core::AnonymousBuffer::create_with_size(file_size - key.size()));
+        TRY(file->read_until_filled(Bytes { engine.data<u8>(), engine.size() }));
+        return engine;
+    };
+    auto engine = read();
+    if (engine.is_error())
+        return {};
+    return engine.release_value();
+}
+
+static ErrorOr<void> write_cached_content_blocker_engine(ReadonlyBytes key, Core::AnonymousBuffer const& engine)
+{
+    auto path = content_blocker_engine_cache_path();
+    // The file is replaced whole, so that a crash while writing it cannot leave half an engine behind.
+    auto temporary_path = ByteString::formatted("{}.new", path);
+    auto file = TRY(Core::File::open(temporary_path, Core::File::OpenMode::Write | Core::File::OpenMode::Truncate));
+    TRY(file->write_until_depleted(key));
+    TRY(file->write_until_depleted(engine.bytes()));
+    file->close();
+    TRY(FileSystem::move_file(path, temporary_path));
+    return {};
+}
+
 void Application::install_content_blocker_rules_in_ui_process()
 {
-    if (auto result = Web::ContentBlocker::the().set_rules_from_bytes(m_content_blocker_list_buffer->bytes()); result.is_error())
+    auto& blocker = Web::ContentBlocker::the();
+    auto rules = m_content_blocker_list_buffer->bytes();
+    m_content_blocker_buffer_for_web_content = m_content_blocker_list_buffer;
+
+    // personal: Parsing the rules takes a few hundred milliseconds at every start. The engine built from them last time
+    //           is kept in the profile's cache and loaded in a few milliseconds while the rules stay the same. Tests
+    //           start from nothing every time.
+    auto use_cache = !rules.is_empty() && m_web_content_options.is_test_mode == IsTestMode::No;
+    ByteBuffer cache_key;
+    if (use_cache) {
+        cache_key = content_blocker_engine_cache_key(rules);
+        if (auto cached_engine = read_cached_content_blocker_engine(cache_key); cached_engine.has_value()) {
+            if (!blocker.set_rules_from_bytes(cached_engine->bytes()).is_error()) {
+                m_content_blocker_buffer_for_web_content = cached_engine.release_value();
+                return;
+            }
+        }
+    }
+
+    if (auto result = blocker.set_rules_from_bytes(rules); result.is_error())
         warnln("Unable to set the content blocker rules of the UI process: {}", result.error());
 
     // personal: Parsing the rules takes a few hundred milliseconds, which every new WebContent process would spend before
     //           it shows its page. Hand them the engine this process just built, which they load in a few milliseconds.
-    m_content_blocker_buffer_for_web_content = m_content_blocker_list_buffer;
-    auto serialized_engine = Web::ContentBlocker::the().serialized_engine();
-    if (serialized_engine.is_error())
+    auto serialized_engine = blocker.serialized_engine();
+    if (serialized_engine.is_error()) {
         warnln("Unable to serialize the content blocker engine, WebContent processes parse the rules: {}", serialized_engine.error());
-    else if (serialized_engine.value().has_value())
-        m_content_blocker_buffer_for_web_content = serialized_engine.release_value();
+        return;
+    }
+    if (!serialized_engine.value().has_value())
+        return;
+    m_content_blocker_buffer_for_web_content = serialized_engine.release_value();
+
+    if (use_cache) {
+        if (auto result = write_cached_content_blocker_engine(cache_key, *m_content_blocker_buffer_for_web_content); result.is_error())
+            warnln("Unable to cache the content blocker engine: {}", result.error());
+    }
 }
 
 HashTable<String> Application::sites_without_content_blocking() const
