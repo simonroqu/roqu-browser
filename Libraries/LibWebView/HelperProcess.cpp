@@ -589,6 +589,17 @@ ErrorOr<NonnullRefPtr<WebView::CompositorClient>> launch_compositor_process(Byte
     arguments.append(ByteString::formatted("--platform-features={}", platform_features));
     if (web_content_options.force_fontconfig == WebView::ForceFontconfig::Yes)
         arguments.append("--force-fontconfig"sv);
+    // personal: The driver's own shader cache is off, as other programs of the user read its directory. Without a cache,
+    //           the first pages after each start wait for the shaders to compile, so the Compositor keeps one of its own
+    //           in the profile. Tests start from nothing every time.
+    Optional<ByteString> shader_cache_directory;
+#if defined(AK_OS_LINUX)
+    if (web_content_options.cache_path.has_value() && web_content_options.is_test_mode == WebView::IsTestMode::No) {
+        shader_cache_directory = LexicalPath { *web_content_options.cache_path }.append("GPUShaderCache"sv).string();
+        arguments.append("--shader-cache-path"sv);
+        arguments.append(*shader_cache_directory);
+    }
+#endif
     if (auto gpu_device = WebView::Application::the().platform_presentation_gpu_device(); gpu_device.has_value()) {
         arguments.append("--gpu-device"sv);
         arguments.append(gpu_device->to_byte_string());
@@ -604,7 +615,7 @@ ErrorOr<NonnullRefPtr<WebView::CompositorClient>> launch_compositor_process(Byte
         arguments.append(builder.to_byte_string());
     }
 
-    auto client = TRY(launch_server_process<WebView::CompositorClient>("ladybird-gpu"sv, move(arguments), Compositor::sandbox_policy(s_ladybird_resource_root), IsPrivate::No));
+    auto client = TRY(launch_server_process<WebView::CompositorClient>("ladybird-gpu"sv, move(arguments), Compositor::sandbox_policy(s_ladybird_resource_root, shader_cache_directory.map([](auto const& directory) -> StringView { return directory; })), IsPrivate::No));
     TRY(connect_to_font_service(*client));
     return client;
 }

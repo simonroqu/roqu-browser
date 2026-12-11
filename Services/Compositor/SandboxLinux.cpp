@@ -16,7 +16,7 @@
 
 namespace Compositor {
 
-ErrorOr<void> restrict_filesystem(StringView resource_root)
+ErrorOr<void> restrict_filesystem(StringView resource_root, Optional<StringView> shader_cache_directory)
 {
     TRY(Sandbox::install_no_new_privileges());
     TRY(Sandbox::configure_runtime());
@@ -28,7 +28,7 @@ ErrorOr<void> restrict_filesystem(StringView resource_root)
 #endif
 
     Vector<Sandbox::PathRule> paths;
-    auto shared_policy = sandbox_policy(resource_root);
+    auto shared_policy = sandbox_policy(resource_root, shader_cache_directory);
     for (auto const& path : shared_policy.paths)
         TRY(Sandbox::add_path_if_exists(paths, path.path, path.access));
     TRY(Sandbox::add_gpu_driver_paths(paths));

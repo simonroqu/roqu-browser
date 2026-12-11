@@ -10,14 +10,20 @@
 #include <AK/RefPtr.h>
 #include <AK/Time.h>
 #include <Compositor/PaintingSurface.h>
+#include <LibCore/DirIterator.h>
+#include <LibCore/Directory.h>
+#include <LibCore/File.h>
+#include <LibCore/System.h>
 #include <LibGfx/Bitmap.h>
 #ifdef USE_DIRECTX
 #    include <LibGfx/Direct3DContext.h>
 #endif
 #include <Compositor/SkiaBackendContext.h>
 
+#include <core/SkData.h>
 #include <core/SkGraphics.h>
 #include <core/SkSurface.h>
+#include <gpu/ganesh/GrContextOptions.h>
 #include <gpu/ganesh/GrDirectContext.h>
 #include <stdlib.h>
 
@@ -58,6 +64,91 @@ static constexpr auto skia_deferred_cleanup_resource_age = std::chrono::seconds(
 static constexpr auto skia_deferred_cleanup_resource_age = std::chrono::seconds(1);
 #endif
 static constexpr auto skia_idle_cleanup_delay = AK::Duration::from_seconds(1);
+// personal: Skia's shaders and the driver's pipeline cache take a few MiB. Past this, entries that Skia or the driver no
+//           longer ask for after an update would pile up, so the cache starts over.
+static constexpr u64 shader_cache_size_limit = 64 * MiB;
+
+// personal: Skia's compiled shaders and the driver's pipeline cache, one file per key. Each file starts with its whole key,
+//           so that two keys whose hashes collide never get each other's data. Only the Compositor's main thread uses it.
+class DiskShaderCache final : public GrContextOptions::PersistentCache {
+public:
+    explicit DiskShaderCache(ByteString directory)
+        : m_directory(move(directory))
+    {
+    }
+
+    sk_sp<SkData> load(SkData const& key) override
+    {
+        auto file = Core::File::open(path_for(key), Core::File::OpenMode::Read);
+        if (file.is_error())
+            return nullptr;
+        auto contents = file.value()->read_until_eof();
+        if (contents.is_error())
+            return nullptr;
+        auto bytes = contents.value().bytes();
+        if (bytes.size() < key.size() || bytes.slice(0, key.size()) != ReadonlyBytes { key.bytes(), key.size() })
+            return nullptr;
+        return SkData::MakeWithCopy(bytes.offset(key.size()), bytes.size() - key.size());
+    }
+
+    void store(SkData const& key, SkData const& data) override
+    {
+        auto path = path_for(key);
+        auto temporary_path = ByteString::formatted("{}.tmp", path);
+        auto result = [&] -> ErrorOr<void> {
+            auto file = TRY(Core::File::open(temporary_path, Core::File::OpenMode::Write | Core::File::OpenMode::Truncate));
+            TRY(file->write_until_depleted({ key.bytes(), key.size() }));
+            TRY(file->write_until_depleted({ data.bytes(), data.size() }));
+            file->close();
+            // NB: A reader sees the old file or the whole new one, never a part.
+            TRY(Core::System::rename(temporary_path, path));
+            return {};
+        }();
+        if (result.is_error()) {
+            (void)Core::System::unlink(temporary_path);
+            dbgln("Unable to store a shader in the cache: {}", result.error());
+        }
+    }
+
+private:
+    ByteString path_for(SkData const& key) const
+    {
+        // FNV-1a.
+        u64 hash = 0xcbf29ce484222325;
+        for (auto byte : ReadonlyBytes { key.bytes(), key.size() })
+            hash = (hash ^ byte) * 0x100000001b3;
+        return ByteString::formatted("{}/{:016x}-{}", m_directory, hash, key.size());
+    }
+
+    ByteString m_directory;
+};
+
+// NB: Never freed, as the GPU contexts that use it live until the process ends.
+static DiskShaderCache* s_shader_cache = nullptr;
+
+ErrorOr<void> SkiaBackendContext::use_shader_cache_directory(StringView directory)
+{
+    VERIFY(!s_shader_cache);
+    TRY(Core::Directory::create(directory, Core::Directory::CreateDirectories::Yes));
+
+    Vector<ByteString> paths;
+    u64 total_size = 0;
+    Core::DirIterator iterator(directory, Core::DirIterator::SkipDots);
+    while (iterator.has_next()) {
+        auto path = iterator.next_full_path();
+        if (auto stat = Core::System::lstat(path); !stat.is_error() && S_ISREG(stat.value().st_mode)) {
+            total_size += stat.value().st_size;
+            paths.append(move(path));
+        }
+    }
+    if (total_size > shader_cache_size_limit) {
+        for (auto const& path : paths)
+            (void)Core::System::unlink(path);
+    }
+
+    s_shader_cache = new DiskShaderCache(directory);
+    return {};
+}
 static constexpr auto skia_resource_cache_high_watermark = 144 * MiB;
 static constexpr auto skia_resource_cache_critical_watermark = 192 * MiB;
 
@@ -174,6 +265,12 @@ void SkiaBackendContext::perform_post_flush_cleanup()
             auto& context = *sk_context();
             context.checkAsyncWorkCompletion();
             context.purgeUnlockedResources(GrPurgeResourceOptions::kAllResources);
+#ifdef USE_VULKAN
+            // personal: The driver adds the pipelines it compiled to its pipeline cache, which Skia stores in ours on
+            //           request. Once drawing stops is a moment when that disk write delays nothing.
+            if (s_shader_cache && context.hasNewVkPipelineCacheData())
+                context.storeVkPipelineCacheData();
+#endif
         });
     }
     m_idle_cleanup_timer->restart();
@@ -391,7 +488,9 @@ RefPtr<SkiaBackendContext> SkiaBackendContext::create_vulkan_context(VulkanConte
     backend_context.fMemoryAllocator = create_skia_vulkan_memory_allocator(vulkan_context);
     VERIFY(backend_context.fMemoryAllocator);
 
-    sk_sp<GrDirectContext> ctx = GrDirectContexts::MakeVulkan(backend_context);
+    GrContextOptions options;
+    options.fPersistentCache = s_shader_cache;
+    sk_sp<GrDirectContext> ctx = GrDirectContexts::MakeVulkan(backend_context, options);
     VERIFY(ctx);
     ctx->setResourceCacheLimit(skia_resource_cache_limit);
     return adopt_ref(*new SkiaVulkanBackendContext(ctx, vulkan_context, move(extensions)));

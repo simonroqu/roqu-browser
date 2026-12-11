@@ -60,6 +60,9 @@ public:
     static void initialize_gpu_backend(Optional<GpuDeviceIdentity> const& preferred_device = {});
     static RefPtr<SkiaBackendContext> create_independent_gpu_backend(Optional<GpuDeviceIdentity> const& preferred_device = {});
     static RefPtr<SkiaBackendContext> the_main_thread_context();
+    // personal: Keeps the shaders that GPU contexts created afterwards compile in `directory`, so that later starts load
+    //           them instead of compiling them again. Creates the directory, and empties it once it grows too large.
+    static ErrorOr<void> use_shader_cache_directory(StringView directory);
 
     SkiaBackendContext() { }
     virtual ~SkiaBackendContext() { }
