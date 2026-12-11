@@ -102,11 +102,17 @@ Changes to this list are their own commits and are not listed here.
 - **Test:** `ninja -C Build/release libweb_content_blocker_rust-test` (layout, trusted scriptlets, `!#if` directives)
 
 ### Content blocker engine built once
-- **Commits:** `adf8436a`
+- **Commits:** `adf8436a`, `dc030630`
 - **What:** The UI process parses the filter lists into the adblock-rust engine once and sends every WebContent process that engine serialized (`ContentBlocker::serialized_engine`, `m_content_blocker_buffer_for_web_content`), instead of the raw rules that each process parsed again. With the user's 30 lists: 273 ms to build, 7 ms to load (2026-12-11). LinkedIn Games' first paint went from 855-900 ms to 410-450 ms (logged out, headless). The raw rules are still accepted (`Internals`, tests, an older UI process).
 - **Format:** `rust_content_blocker_serialize` in `Libraries/LibFetch/ContentBlocker/Rust/src/lib.rs`: a magic starting with a NUL byte (rules never do), a byte for "has element hiding rules", adblock-rust's own serialization and the generic selector lists (each after a u64 length), then the scriptlet resources JSON (adblock-rust leaves them out). `rust_content_blocker_create` loads it when the bytes start with the magic; damaged bytes give no engine. "Has element hiding rules" moved from C++ to Rust (`looks_like_supported_cosmetic_rule`).
-- **Still slow:** the first pages after a browser start wait ~450 ms for the GPU process compiling shaders, since upstream `962fc8d9f86` turned off the driver's shader disk cache (shared with other programs). A cache in Roqu's own profile would fix it (not done).
+- **Cached on disk:** commit `dc030630`: the UI process keeps the serialized engine in `<profile cache>/ContentBlockerEngine.bin` (~12 MB), after a SHA-256 of `content_blocker_engine_cache_format`, the version string and the rules, and loads it while they stay the same (~210 ms less CPU at startup). A damaged or outdated file is built again. **Bump `content_blocker_engine_cache_format` in `Libraries/LibWebView/Application.cpp`** when what Roqu builds from the same rules changes (e.g. `preprocess_rules`), or an old engine keeps loading. Off in test mode.
 - **Test:** `ninja -C Build/release libweb_content_blocker_rust-test` (`a_serialized_engine_works_like_the_one_it_came_from`)
+
+### Shader cache of the GPU process
+- **Commits:** `035e4d95`
+- **What:** Upstream `962fc8d9f86` turned off the driver's shader disk caches in the GPU process (their directories are shared with other programs), so every start compiled all shaders and pipelines again: the first page after a start stalled ~450 ms after the first paint (NVIDIA, 2026-12-11). The Compositor now gives Skia a `GrContextOptions::PersistentCache` (`DiskShaderCache` in `Services/Compositor/SkiaBackendContext.cpp`) in `<profile cache>/GPUShaderCache` (~1 MB): Skia's SPIR-V and the driver's `VkPipelineCache`, which is stored when the idle cleanup timer fires and `hasNewVkPipelineCacheData()`. One file per key, starting with the whole key (FNV-1a name), written via rename. Over 64 MiB, it is emptied at the next start. LinkedIn Games' first load after a start: complete after ~450 ms instead of ~930 ms.
+- **Sandbox:** the directory is the only writable path: `Compositor::sandbox_policy(resource_root, shader_cache_directory)`, passed as `--shader-cache-path` from `launch_compositor_process` (Linux only, not in test mode), created before Landlock in `Services/Compositor/main.cpp`.
+- **Limits:** the very first start after an update still compiles everything. Vulkan only.
 
 ### Cookie banners
 - **Commits:** `274bfb83`
