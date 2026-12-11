@@ -29,6 +29,8 @@
 #include <LibCore/System.h>
 #include <LibCore/TimeZoneWatcher.h>
 #include <LibCore/Timer.h>
+#include <LibCore/Version.h>
+#include <LibCrypto/Hash/Hash.h>
 #include <LibDatabase/Database.h>
 #include <LibDevTools/DevToolsServer.h>
 #include <LibDevTools/FirefoxClient.h>
@@ -1741,6 +1743,60 @@ static ByteBuffer ubo_scriptlet_resources()
     return MUST(ByteBuffer::copy(resource.value()->data()));
 }
 
+// personal: Bump when what Roqu builds from the same rules changes, such as the preprocessing of `!#if` directives, so
+//           that rules compiled by an older build are not loaded.
+static constexpr u32 content_blocker_engine_cache_format = 1;
+
+static ByteString content_blocker_engine_cache_path()
+{
+    return LexicalPath::join(Application::profile().paths().cache, "ContentBlockerEngine.bin"sv).string();
+}
+
+// The digest that the cached engine is stored under: of the rules, and of what built the engine from them.
+static ByteBuffer content_blocker_engine_cache_key(ReadonlyBytes rules)
+{
+    Crypto::Hash::Hasher hasher(Crypto::Hash::HashKind::SHA256);
+    hasher.update(ByteString::formatted("{} {}\n", content_blocker_engine_cache_format, Core::Version::read_long_version_string()));
+    hasher.update(rules);
+    auto digest = hasher.finish();
+    return MUST(ByteBuffer::copy(digest.bytes()));
+}
+
+// The engine cached for the rules with this key, which starts the file.
+static Optional<ByteBuffer> read_cached_content_blocker_engine(ReadonlyBytes key)
+{
+    auto read = [&] -> ErrorOr<Optional<ByteBuffer>> {
+        auto file = TRY(Core::File::open(content_blocker_engine_cache_path(), Core::File::OpenMode::Read));
+        auto file_size = TRY(file->size());
+        if (file_size <= key.size())
+            return OptionalNone {};
+        auto stored_key = TRY(ByteBuffer::create_uninitialized(key.size()));
+        TRY(file->read_until_filled(stored_key));
+        if (stored_key.bytes() != key)
+            return OptionalNone {};
+        auto engine = TRY(ByteBuffer::create_uninitialized(file_size - key.size()));
+        TRY(file->read_until_filled(engine));
+        return engine;
+    };
+    auto engine = read();
+    if (engine.is_error())
+        return {};
+    return engine.release_value();
+}
+
+static ErrorOr<void> write_cached_content_blocker_engine(ReadonlyBytes key, ReadonlyBytes compiled_rules)
+{
+    auto path = content_blocker_engine_cache_path();
+    // The file is replaced whole, so that a crash while writing it cannot leave half an engine behind.
+    auto temporary_path = ByteString::formatted("{}.new", path);
+    auto file = TRY(Core::File::open(temporary_path, Core::File::OpenMode::Write | Core::File::OpenMode::Truncate));
+    TRY(file->write_until_depleted(key));
+    TRY(file->write_until_depleted(compiled_rules));
+    file->close();
+    TRY(FileSystem::move_file(path, temporary_path));
+    return {};
+}
+
 ErrorOr<bool> Application::load_content_blocker_lists()
 {
     auto custom_filters = m_settings->custom_content_blocker_filters();
@@ -1812,13 +1868,33 @@ ErrorOr<bool> Application::load_content_blocker_lists()
 
     // Compiling the rules is the expensive step. Do it once here, so that every process that uses the rules can map the
     // result and read it in place.
-    auto compiled_rules = TRY(Web::ContentBlocker::compile_rules(blocker_list_buffer.bytes()));
-    auto compiled_rules_file = TRY(create_read_only_file(compiled_rules));
-    TRY(install_content_blocker_rules_in_ui_process(&compiled_rules_file, compiled_rules.size()));
+    auto install = [&](ReadonlyBytes compiled_rules) -> ErrorOr<void> {
+        auto compiled_rules_file = TRY(create_read_only_file(compiled_rules));
+        TRY(install_content_blocker_rules_in_ui_process(&compiled_rules_file, compiled_rules.size()));
 
-    m_content_blocker_list_buffer = move(blocker_list_buffer);
-    m_compiled_content_blocker_rules = move(compiled_rules_file);
-    m_compiled_content_blocker_rules_size = compiled_rules.size();
+        m_content_blocker_list_buffer = blocker_list_buffer;
+        m_compiled_content_blocker_rules = move(compiled_rules_file);
+        m_compiled_content_blocker_rules_size = compiled_rules.size();
+        return {};
+    };
+
+    // personal: Compiling takes a few hundred milliseconds at every start. The rules compiled last time are kept in the
+    //           profile's cache and loaded in a few milliseconds while the lists stay the same. Tests start from nothing
+    //           every time.
+    auto use_cache = m_web_content_options.is_test_mode == IsTestMode::No;
+    ByteBuffer cache_key;
+    if (use_cache) {
+        cache_key = content_blocker_engine_cache_key(blocker_list_buffer.bytes());
+        if (auto cached_rules = read_cached_content_blocker_engine(cache_key); cached_rules.has_value() && !install(*cached_rules).is_error())
+            return true;
+    }
+
+    auto compiled_rules = TRY(Web::ContentBlocker::compile_rules(blocker_list_buffer.bytes()));
+    TRY(install(compiled_rules));
+    if (use_cache) {
+        if (auto result = write_cached_content_blocker_engine(cache_key, compiled_rules); result.is_error())
+            warnln("Unable to cache the compiled content blocker rules: {}", result.error());
+    }
     return true;
 }
 
