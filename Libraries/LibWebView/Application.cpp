@@ -1020,6 +1020,15 @@ void Application::install_content_blocker_rules_in_ui_process()
 {
     if (auto result = Web::ContentBlocker::the().set_rules_from_bytes(m_content_blocker_list_buffer->bytes()); result.is_error())
         warnln("Unable to set the content blocker rules of the UI process: {}", result.error());
+
+    // personal: Parsing the rules takes a few hundred milliseconds, which every new WebContent process would spend before
+    //           it shows its page. Hand them the engine this process just built, which they load in a few milliseconds.
+    m_content_blocker_buffer_for_web_content = m_content_blocker_list_buffer;
+    auto serialized_engine = Web::ContentBlocker::the().serialized_engine();
+    if (serialized_engine.is_error())
+        warnln("Unable to serialize the content blocker engine, WebContent processes parse the rules: {}", serialized_engine.error());
+    else if (serialized_engine.value().has_value())
+        m_content_blocker_buffer_for_web_content = serialized_engine.release_value();
 }
 
 HashTable<String> Application::sites_without_content_blocking() const
@@ -1409,8 +1418,8 @@ ErrorOr<NonnullRefPtr<WebContentClient>> Application::create_web_content_client(
     if (auto* webdriver_bidi = WebDriverBiDi::the(); webdriver_bidi && webdriver_bidi->session_state().is_active)
         webdriver_bidi->push_session_state_for_client(*client);
 
-    if (m_content_blocker_list_buffer.has_value())
-        client->async_set_content_blockers(*m_content_blocker_list_buffer);
+    if (m_content_blocker_buffer_for_web_content.has_value())
+        client->async_set_content_blockers(*m_content_blocker_buffer_for_web_content);
 
     if (auto user_scripts = load_user_scripts(); !user_scripts.is_empty())
         client->async_set_user_scripts(move(user_scripts));
@@ -3581,7 +3590,7 @@ void Application::apply_content_blocker_settings()
             return IterationDecision::Continue;
         });
         if (rules_changed)
-            client.async_set_content_blockers(*m_content_blocker_list_buffer);
+            client.async_set_content_blockers(*m_content_blocker_buffer_for_web_content);
         return IterationDecision::Continue;
     });
     ViewImplementation::for_each_view([](ViewImplementation& view) {

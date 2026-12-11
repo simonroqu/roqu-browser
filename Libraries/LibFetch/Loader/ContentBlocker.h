@@ -13,6 +13,7 @@
 #include <AK/Utf16FlyString.h>
 #include <AK/Utf16String.h>
 #include <AK/kmalloc.h>
+#include <LibCore/AnonymousBuffer.h>
 #include <LibFetch/Export.h>
 #include <LibFetch/Fetch/Infrastructure/HTTP/Requests.h>
 #include <LibURL/URL.h>
@@ -50,7 +51,11 @@ public:
     bool is_filtered(URL::URL const&, URL::URL const& source_url, ResourceType) const;
     bool is_filtered(URL::URL const&, URL::URL const& source_url, Optional<Fetch::Infrastructure::Request::Destination> const&, Optional<Fetch::Infrastructure::Request::InitiatorType> const&, Fetch::Infrastructure::Request::Mode) const;
     ErrorOr<void> set_patterns(ReadonlySpan<String>);
+    // The rules may also be an engine that serialized_engine() gave.
     ErrorOr<void> set_rules_from_bytes(ReadonlyBytes);
+    // personal: the engine, which set_rules_from_bytes() loads far faster than it parses rules. The UI process parses
+    // the rules once and hands this to every WebContent process. None while there are no rules.
+    ErrorOr<Optional<Core::AnonymousBuffer>> serialized_engine() const;
 
     Utf16String cosmetic_style_sheet_for_url(URL::URL const&) const;
     Utf16String cosmetic_style_sheet_for_url(URL::URL const&, ReadonlySpan<Utf16FlyString> classes, ReadonlySpan<Utf16FlyString> ids) const;

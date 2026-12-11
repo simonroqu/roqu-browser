@@ -674,6 +674,8 @@ private:
     OwnPtr<FontServiceHost> m_font_service_host;
     JsonValue m_site_compatibility_data;
     Optional<Core::AnonymousBuffer> m_content_blocker_list_buffer;
+    // personal: what WebContent processes get, the UI process's engine serialized where it could be.
+    Optional<Core::AnonymousBuffer> m_content_blocker_buffer_for_web_content;
     RefPtr<Core::Timer> m_content_blocker_list_update_timer;
     ByteString m_instance_data_directory;
 #if defined(LADYBIRD_HAS_UPDATE_CHECK)

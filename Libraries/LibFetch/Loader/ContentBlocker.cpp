@@ -94,46 +94,6 @@ static ErrorOr<String> join_lines(ReadonlySpan<Utf16FlyString> lines)
     return builder.to_string();
 }
 
-static bool line_looks_like_supported_cosmetic_rule(StringView line)
-{
-    auto trimmed_line = line.trim_whitespace();
-    if (trimmed_line.is_empty() || trimmed_line.starts_with('!') || trimmed_line.starts_with('['))
-        return false;
-
-    auto sharp_index = trimmed_line.find('#');
-    if (!sharp_index.has_value())
-        return false;
-
-    auto after_sharp_index = *sharp_index + 1;
-    if (after_sharp_index >= trimmed_line.length())
-        return false;
-
-    auto second_sharp_index = trimmed_line.find('#', after_sharp_index);
-    if (!second_sharp_index.has_value())
-        return false;
-
-    auto between_sharps = trimmed_line.substring_view(after_sharp_index, *second_sharp_index - after_sharp_index);
-    if (between_sharps.starts_with('@')) {
-        if (*sharp_index == 0)
-            return false;
-        between_sharps = between_sharps.substring_view(1);
-    }
-    if (between_sharps.starts_with('?'))
-        between_sharps = between_sharps.substring_view(1);
-
-    return between_sharps.is_empty();
-}
-
-static bool rules_contain_cosmetic_rules(ReadonlyBytes rules_bytes)
-{
-    bool has_cosmetic_rules = false;
-    StringView { rules_bytes }.for_each_split_view('\n', SplitBehavior::Nothing, [&](StringView line) {
-        if (line_looks_like_supported_cosmetic_rule(line))
-            has_cosmetic_rules = true;
-    });
-    return has_cosmetic_rules;
-}
-
 ErrorOr<void> ContentBlocker::set_patterns(ReadonlySpan<String> patterns)
 {
     StringBuilder builder;
@@ -165,12 +125,29 @@ ErrorOr<void> ContentBlocker::set_rules_from_bytes(ReadonlyBytes rules_bytes)
     if (!engine)
         return Error::from_string_literal("Failed to create content blocker");
 
-    auto has_cosmetic_rules = rules_contain_cosmetic_rules(rules_bytes);
+    auto has_cosmetic_rules = ContentBlocking::FFI::rust_content_blocker_has_cosmetic_rules(engine);
 
     MutexLocker locker(m_mutex);
     ContentBlocking::FFI::rust_content_blocker_free(m_engine.exchange(engine));
     m_has_cosmetic_rules = has_cosmetic_rules;
     return {};
+}
+
+ErrorOr<Optional<Core::AnonymousBuffer>> ContentBlocker::serialized_engine() const
+{
+    ContentBlocking::FFI::ContentBlockerString bytes {};
+    {
+        MutexLocker locker(m_mutex);
+        auto* engine = m_engine.load();
+        if (!engine)
+            return OptionalNone {};
+        bytes = ContentBlocking::FFI::rust_content_blocker_serialize(engine);
+    }
+    ScopeGuard free_bytes = [&] { ContentBlocking::FFI::rust_content_blocker_free_string(bytes.data, bytes.length); };
+
+    auto buffer = TRY(Core::AnonymousBuffer::create_with_size(bytes.length));
+    ReadonlyBytes { bytes.data, bytes.length }.copy_to(Bytes { buffer.data<u8>(), buffer.size() });
+    return buffer;
 }
 
 bool ContentBlocker::is_filtered(URL::URL const& url) const
