@@ -62,6 +62,8 @@ ErrorOr<int> ladybird_main(Main::Arguments arguments)
     args_parser.add_option(gpu_device, "The GPU to paint on, as the presentation identifies it", "gpu-device", 0, "identity");
     StringView presentation_render_node;
     args_parser.add_option(presentation_render_node, "The presentation GPU's render node", "presentation-render-node", 0, "major:minor");
+    StringView shader_cache_path;
+    args_parser.add_option(shader_cache_path, "Directory to keep compiled shaders in", "shader-cache-path", 0, "path");
     StringView drm_format_modifiers;
     args_parser.add_option(drm_format_modifiers, "The DRM format modifiers the presentation can import from that GPU", "drm-format-modifiers", 0, "hex,...");
     args_parser.parse(arguments);
@@ -127,11 +129,19 @@ ErrorOr<int> ladybird_main(Main::Arguments arguments)
     if (force_fontconfig)
         Compositor::set_font_rasterizer(Compositor::FontRasterizer::FreeType);
 
+    Optional<StringView> shader_cache_directory;
+    if (!shader_cache_path.is_empty()) {
+        if (auto result = Gfx::SkiaBackendContext::use_shader_cache_directory(shader_cache_path); result.is_error())
+            warnln("Unable to use the shader cache in {}: {}", shader_cache_path, result.error());
+        else
+            shader_cache_directory = shader_cache_path;
+    }
+
 #if defined(AK_OS_LINUX)
     // NB: The GPU driver starts threads, and Landlock does not confine a thread that already runs. Seccomp covers every
     //     thread, so the rest of the sandbox can wait until the driver is done with the syscalls that only its setup uses.
     if (!disable_sandbox)
-        TRY(Compositor::restrict_filesystem(resource_root));
+        TRY(Compositor::restrict_filesystem(resource_root, shader_cache_directory));
 #endif
 
     // Test results must not depend on which of Skia's raster pipelines the CPU that runs them gets.
