@@ -101,6 +101,13 @@ Changes to this list are their own commits and are not listed here.
 - **Limits:** All scriptlets run in the page's world (uBO runs a few in an isolated one). Only `##+js` and what upstream already had (network blocking, CSS hiding); `$redirect`, `$removeparam` and the like aren't applied. On YouTube, uBO alone is enough (2026-12-07): the old YouTube ad skip script is removed, Response rewrites can stay off.
 - **Test:** `ninja -C Build/release libweb_content_blocker_rust-test` (layout, trusted scriptlets, `!#if` directives)
 
+### Content blocker engine built once
+- **Commits:** `adf8436a`
+- **What:** The UI process parses the filter lists into the adblock-rust engine once and sends every WebContent process that engine serialized (`ContentBlocker::serialized_engine`, `m_content_blocker_buffer_for_web_content`), instead of the raw rules that each process parsed again. With the user's 30 lists: 273 ms to build, 7 ms to load (2026-12-11). LinkedIn Games' first paint went from 855-900 ms to 410-450 ms (logged out, headless). The raw rules are still accepted (`Internals`, tests, an older UI process).
+- **Format:** `rust_content_blocker_serialize` in `Libraries/LibFetch/ContentBlocker/Rust/src/lib.rs`: a magic starting with a NUL byte (rules never do), a byte for "has element hiding rules", adblock-rust's own serialization and the generic selector lists (each after a u64 length), then the scriptlet resources JSON (adblock-rust leaves them out). `rust_content_blocker_create` loads it when the bytes start with the magic; damaged bytes give no engine. "Has element hiding rules" moved from C++ to Rust (`looks_like_supported_cosmetic_rule`).
+- **Still slow:** the first pages after a browser start wait ~450 ms for the GPU process compiling shaders, since upstream `962fc8d9f86` turned off the driver's shader disk cache (shared with other programs). A cache in Roqu's own profile would fix it (not done).
+- **Test:** `ninja -C Build/release libweb_content_blocker_rust-test` (`a_serialized_engine_works_like_the_one_it_came_from`)
+
 ### Cookie banners
 - **Commits:** `274bfb83`
 - **Needs:** User scripts (the loader), Switches for Roqu's blocking.
