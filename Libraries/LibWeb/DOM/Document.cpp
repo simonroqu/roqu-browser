@@ -5038,8 +5038,10 @@ void Document::add_media_query_list(GC::Ref<CSS::MediaQueryList> media_query_lis
         if (m_media_query_lists.size() > m_media_query_lists.capacity() / 2)
             m_media_query_lists.ensure_capacity(m_media_query_lists.capacity() * 2);
     }
+    // personal: A new list has evaluated its baseline state already, so it doesn't make the next rendering update
+    //           evaluate every other list. Pages that call matchMedia() every frame (testufo.com runs a binary search
+    //           over resolution queries) otherwise evaluated thousands of lists per frame until the GC collected them.
     m_media_query_lists.append(media_query_list);
-    m_needs_media_query_list_evaluation = true;
 }
 
 static constexpr CSS::Parser::ValueParserFFI::FfiSteadyViewport every_viewport {
