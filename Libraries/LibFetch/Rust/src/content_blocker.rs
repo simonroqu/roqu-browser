@@ -16,6 +16,8 @@ use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::collections::HashSet;
 use std::ffi::c_void;
+use std::sync::Arc;
+use std::sync::Mutex;
 
 #[repr(C)]
 #[derive(Default)]
@@ -28,6 +30,31 @@ pub struct ContentBlockerEngine {
     engine: adblock::engine::Engine,
     generic_selector_list_rules: GenericSelectorListRules,
     has_cosmetic_rules: bool,
+    // personal: `url_cosmetic_resources` for the last few URLs. A document asks again for each new class or id.
+    cosmetic_resources_cache: Mutex<HashMap<String, Arc<adblock::cosmetic_filter_cache::UrlSpecificResources>>>,
+}
+
+/// personal: how many URLs `cosmetic_resources_cache` holds before it starts over; a page and its frames fit easily.
+const COSMETIC_RESOURCES_CACHE_SIZE: usize = 32;
+
+impl ContentBlockerEngine {
+    /// The engine's `url_cosmetic_resources`, which depends on nothing but the URL, computed once per URL.
+    fn url_cosmetic_resources(&self, url: &str) -> Arc<adblock::cosmetic_filter_cache::UrlSpecificResources> {
+        let mut cache = self
+            .cosmetic_resources_cache
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(resources) = cache.get(url) {
+            return resources.clone();
+        }
+        // shortcut: starts over when full instead of evicting the oldest; an LRU if pages ever use more URLs.
+        if cache.len() >= COSMETIC_RESOURCES_CACHE_SIZE {
+            cache.clear();
+        }
+        let resources = Arc::new(self.engine.url_cosmetic_resources(url));
+        cache.insert(url.to_string(), resources.clone());
+        resources
+    }
 }
 
 // The rules are compiled once, and every process that uses them maps the result and reads it in place. The compiled
@@ -448,8 +475,8 @@ fn is_cosmetic_rule_allowed(selector: &str, style: &str) -> bool {
 }
 
 fn cosmetic_css_for_url(engine: &ContentBlockerEngine, url: &str, classes: &[&str], ids: &[&str]) -> String {
-    let resources = engine.engine.url_cosmetic_resources(url);
-    let mut selectors = resources.hide_selectors;
+    let resources = engine.url_cosmetic_resources(url);
+    let mut selectors = resources.hide_selectors.clone();
 
     if !resources.generichide {
         selectors.extend(engine.engine.hidden_class_id_selectors(
@@ -469,8 +496,8 @@ fn cosmetic_css_for_url(engine: &ContentBlockerEngine, url: &str, classes: &[&st
         .map(|selector| (selector, "display: none !important".to_string()))
         .collect();
 
-    for action in resources.procedural_actions {
-        let Ok(filter) = serde_json::from_str::<adblock::cosmetic_filter_cache::ProceduralOrActionFilter>(&action)
+    for action in &resources.procedural_actions {
+        let Ok(filter) = serde_json::from_str::<adblock::cosmetic_filter_cache::ProceduralOrActionFilter>(action)
         else {
             continue;
         };
@@ -502,7 +529,7 @@ fn has_generic_cosmetic_selectors_for_url(
     classes: &[&str],
     ids: &[&str],
 ) -> bool {
-    let resources = engine.engine.url_cosmetic_resources(url);
+    let resources = engine.url_cosmetic_resources(url);
     if resources.generichide {
         return false;
     }
@@ -825,6 +852,7 @@ pub unsafe extern "C" fn rust_content_blocker_create(
             engine,
             generic_selector_list_rules,
             has_cosmetic_rules,
+            cosmetic_resources_cache: Mutex::default(),
         }))
     })
 }
@@ -995,7 +1023,7 @@ pub extern "C" fn rust_content_blocker_injected_script(
             return string_to_ffi(String::new());
         };
         string_to_ffi(wrap_injected_script(
-            engine.engine.url_cosmetic_resources(url).injected_script,
+            engine.url_cosmetic_resources(url).injected_script.clone(),
         ))
     })
 }
@@ -1184,6 +1212,31 @@ mod tests {
         assert!(script("https://d.example/").is_empty());
         // SAFETY: The engine was created above.
         unsafe { rust_content_blocker_free(engine) };
+    }
+
+    #[test]
+    fn cosmetic_resources_are_cached_per_url() {
+        let engine = engine_for("a.example##.ad-a\nb.example##.ad-b\n");
+        // SAFETY: The engine was just created.
+        let engine = unsafe { engine.as_ref() };
+        let css = |url: &str| {
+            ffi_string(rust_content_blocker_cosmetic_css(
+                engine,
+                ak::Span::new(url.as_bytes()),
+                ak::Span::new(b""),
+                ak::Span::new(b""),
+            ))
+        };
+        // More URLs than the cache holds, twice over, each still with its own rules.
+        for round in 0..2 {
+            for index in 0..COSMETIC_RESOURCES_CACHE_SIZE + 5 {
+                let a = css(&format!("https://a.example/{round}/{index}"));
+                let b = css(&format!("https://b.example/{round}/{index}"));
+                assert!(a.contains(".ad-a") && !a.contains(".ad-b"), "{a}");
+                assert!(b.contains(".ad-b") && !b.contains(".ad-a"), "{b}");
+            }
+        }
+        assert!(engine.unwrap().cosmetic_resources_cache.lock().unwrap().len() <= COSMETIC_RESOURCES_CACHE_SIZE);
     }
 
     #[test]
