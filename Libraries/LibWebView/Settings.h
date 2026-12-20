@@ -140,7 +140,8 @@ struct TabSettings {
     u32 discard_hidden_tabs_after_minutes { 120 };
     TabProcesses tab_processes { TabProcesses::PerOrigin };
     // A WebContent process is launched ahead of time, so the next new tab opens faster. The waiting process uses memory.
-    bool keep_spare_web_content_process { false };
+    // personal: Off upstream, for its memory. Cross-site navigations and new tabs show their page sooner with it.
+    bool keep_spare_web_content_process { true };
 };
 
 struct SearchEngineSettings {

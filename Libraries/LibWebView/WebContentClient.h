@@ -131,6 +131,13 @@ public:
     }
     WebContentPage& open_initial_page_for_new_top_level_traversable();
     WebContentPage& open_page_for_fresh_top_level_traversable();
+
+    // personal: A process is launched before it is initialized, so that a spare one can wait in between. The allocator
+    //           it is initialized with is kept until then.
+    void set_cross_process_id_allocator_for_initialization(Badge<Application>, Web::HTML::CrossProcessIdAllocator allocator) { m_cross_process_id_allocator_for_initialization = allocator; }
+    Web::HTML::CrossProcessIdAllocator take_cross_process_id_allocator_for_initialization(Badge<Application>) { return m_cross_process_id_allocator_for_initialization.release_value(); }
+    Web::HTML::CrossProcessId root_navigable_id() const { return m_root_navigable_id; }
+    Optional<Web::PageId> unassigned_initial_page_id() const { return m_unassigned_initial_page_id; }
     WebContentPage& open_page_for_new_top_level_traversable(Web::PageId, CanonicalTraversable&);
     void discard_page_of_undisplayed_top_level_traversable(Web::PageId);
     void close_page_of_closed_tab(Web::PageId page_id);
@@ -394,6 +401,7 @@ private:
     u64 m_next_keyboard_dispatch_id { 1 };
     Optional<Web::PageId> m_unassigned_initial_page_id;
     Web::HTML::CrossProcessId m_root_navigable_id;
+    Optional<Web::HTML::CrossProcessIdAllocator> m_cross_process_id_allocator_for_initialization;
     Optional<Web::HTML::SessionHistoryEntryDescriptor> m_initial_top_level_history_entry;
     Web::HTML::CrossProcessId m_initial_top_level_document_id;
     Optional<Web::HTML::EnvironmentId> m_initial_top_level_environment_id;

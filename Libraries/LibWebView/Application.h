@@ -660,6 +660,10 @@ private:
     void update_website_color_scheme();
     void send_motion_preference_to_compositor();
     ErrorOr<NonnullRefPtr<WebContentClient>> create_web_content_client(BrowsingSession&, Web::PageId initial_page_id, Optional<Web::HTML::CrossProcessId> navigable_to_adopt = {}, Optional<Web::HTML::CrossProcessId> initial_document_state_id = {}, Vector<Web::HTML::RemoteNavigableDescriptor> remote_navigables = {}, Optional<Web::HTML::SessionHistoryEntryDescriptor> canonical_initial_history_entry = {}, Web::HTML::VisibilityState system_visibility_state = Web::HTML::VisibilityState::Hidden);
+    // personal: create_web_content_client in two steps, so that the spare process takes the first step ahead of need.
+    ErrorOr<NonnullRefPtr<WebContentClient>> launch_web_content_client(BrowsingSession&, Web::PageId initial_page_id);
+    NonnullRefPtr<WebContentClient> initialize_web_content_client(NonnullRefPtr<WebContentClient>, Optional<Web::HTML::CrossProcessId> navigable_to_adopt = {}, Optional<Web::HTML::CrossProcessId> initial_document_state_id = {}, Vector<Web::HTML::RemoteNavigableDescriptor> remote_navigables = {}, Optional<Web::HTML::SessionHistoryEntryDescriptor> canonical_initial_history_entry = {}, Web::HTML::VisibilityState system_visibility_state = Web::HTML::VisibilityState::Hidden);
+    RefPtr<WebContentClient> take_spare_web_content_process();
 
     ErrorOr<void> launch_services();
     void launch_spare_web_content_process();

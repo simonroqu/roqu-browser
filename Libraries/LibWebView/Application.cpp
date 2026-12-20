@@ -2261,20 +2261,52 @@ ByteString Application::response_rewrite_rules()
 
 ErrorOr<NonnullRefPtr<WebContentClient>> Application::create_web_content_client(BrowsingSession& session, Web::PageId initial_page_id, Optional<Web::HTML::CrossProcessId> navigable_to_adopt, Optional<Web::HTML::CrossProcessId> initial_document_state_id, Vector<Web::HTML::RemoteNavigableDescriptor> remote_navigables, Optional<Web::HTML::SessionHistoryEntryDescriptor> canonical_initial_history_entry, Web::HTML::VisibilityState system_visibility_state)
 {
+    auto client = TRY(launch_web_content_client(session, initial_page_id));
+    return initialize_web_content_client(move(client), navigable_to_adopt, initial_document_state_id, move(remote_navigables), move(canonical_initial_history_entry), system_visibility_state);
+}
+
+// personal: What a process needs whichever page it takes first, which takes the time a spare process saves: the
+//           process starts, connects to its services, and loads the content blockers and user scripts.
+ErrorOr<NonnullRefPtr<WebContentClient>> Application::launch_web_content_client(BrowsingSession& session, Web::PageId initial_page_id)
+{
     auto cross_process_id_allocator = allocate_cross_process_id_allocator();
-    auto root_navigable_id = navigable_to_adopt.has_value() ? *navigable_to_adopt : cross_process_id_allocator.allocate();
-    if (!initial_document_state_id.has_value())
-        initial_document_state_id = cross_process_id_allocator.allocate();
-    auto initial_document_id = cross_process_id_allocator.allocate();
-    auto initial_environment_id = Web::HTML::EnvironmentId::generate();
+    // The traversable of the tab the process may open. A process initialized to adopt a navigable leaves it unused.
+    auto root_navigable_id = cross_process_id_allocator.allocate();
 
     auto client = TRY(WebView::launch_web_content_process(session, initial_page_id, root_navigable_id));
+    client->set_cross_process_id_allocator_for_initialization({}, cross_process_id_allocator);
     // A process launched while there is no Compositor is connected to it along with every other process once it is up.
     // That goes for a Compositor that died too, whether we know of its death yet or learn of it from this connection.
     if (m_compositor_client && m_compositor_client->is_open()) {
         if (auto result = connect_web_content_to_compositor(*client); result.is_error() && m_compositor_client && m_compositor_client->is_open())
             return result.release_error();
     }
+
+    TRY(client->request_server_site_bindings().connect(session));
+    client->async_set_site_compatibility_data(m_site_compatibility_data);
+    // A process learns a site's permissions only when it shows that site and asks; at launch, just the defaults.
+    client->async_set_permission_snapshot(client->session().permission_manager->snapshot_for({}));
+
+    if (m_content_blocker_list_buffer.has_value())
+        send_content_blockers(*client);
+    if (auto observed_urls = ExtensionWebRequests::urls_that_extensions_observe(client->is_private()); !observed_urls.is_empty())
+        client->async_set_urls_that_extensions_observe(Vector<String> { observed_urls });
+
+    if (auto user_scripts = load_user_scripts(); !user_scripts.is_empty())
+        client->async_set_user_scripts(move(user_scripts));
+
+    m_web_content_clients.set(client);
+    return client;
+}
+
+NonnullRefPtr<WebContentClient> Application::initialize_web_content_client(NonnullRefPtr<WebContentClient> client, Optional<Web::HTML::CrossProcessId> navigable_to_adopt, Optional<Web::HTML::CrossProcessId> initial_document_state_id, Vector<Web::HTML::RemoteNavigableDescriptor> remote_navigables, Optional<Web::HTML::SessionHistoryEntryDescriptor> canonical_initial_history_entry, Web::HTML::VisibilityState system_visibility_state)
+{
+    auto cross_process_id_allocator = client->take_cross_process_id_allocator_for_initialization({});
+    auto root_navigable_id = navigable_to_adopt.value_or(client->root_navigable_id());
+    if (!initial_document_state_id.has_value())
+        initial_document_state_id = cross_process_id_allocator.allocate();
+    auto initial_document_id = cross_process_id_allocator.allocate();
+    auto initial_environment_id = Web::HTML::EnvironmentId::generate();
 
     // A tab's first process creates its traversable from this entry. A process hosting a navigable of an existing tab
     // stands in for the canonical current entry.
@@ -2287,29 +2319,15 @@ ErrorOr<NonnullRefPtr<WebContentClient>> Application::create_web_content_client(
         entry.document_state.origin = URL::Origin::create_opaque();
         return entry;
     }();
-    client->async_initialize(initial_page_id, move(remote_navigables), root_navigable_id, cross_process_id_allocator, initial_history_entry, initial_document_id, initial_environment_id, system_visibility_state);
+    client->async_initialize(*client->unassigned_initial_page_id(), move(remote_navigables), root_navigable_id, cross_process_id_allocator, initial_history_entry, initial_document_id, initial_environment_id, system_visibility_state);
 
     if (!navigable_to_adopt.has_value())
         client->set_initial_top_level_history_entry({}, move(initial_history_entry), initial_document_id, move(initial_environment_id));
-
-    TRY(client->request_server_site_bindings().connect(session));
-    client->async_set_site_compatibility_data(m_site_compatibility_data);
-    // A process learns a site's permissions only when it shows that site and asks; at launch, just the defaults.
-    client->async_set_permission_snapshot(client->session().permission_manager->snapshot_for({}));
 
     // NB: A WebDriver BiDi session gives its state to every process hosting web content when it changes.
     if (auto* webdriver_bidi = WebDriverBiDi::the(); webdriver_bidi && webdriver_bidi->session_state().is_active)
         webdriver_bidi->push_session_state_for_client(*client);
 
-    if (m_content_blocker_list_buffer.has_value())
-        send_content_blockers(*client);
-    if (auto observed_urls = ExtensionWebRequests::urls_that_extensions_observe(client->is_private()); !observed_urls.is_empty())
-        client->async_set_urls_that_extensions_observe(Vector<String> { observed_urls });
-
-    if (auto user_scripts = load_user_scripts(); !user_scripts.is_empty())
-        client->async_set_user_scripts(move(user_scripts));
-
-    m_web_content_clients.set(client);
     return client;
 }
 
@@ -3048,15 +3066,11 @@ bool Application::tabs_may_share_processes() const
 
 ErrorOr<NonnullRefPtr<WebContentPage>> Application::open_page_for_new_tab(IsPrivate is_private)
 {
-    if (m_spare_web_content_process && !m_spare_web_content_process->is_open())
-        m_spare_web_content_process = nullptr;
-
     RefPtr<WebContentClient> web_content_client;
     if (is_private == IsPrivate::Yes) {
         web_content_client = TRY(create_web_content_client(session_for_new_view(IsPrivate::Yes), allocate_page_id()));
-    } else if (m_spare_web_content_process) {
-        web_content_client = m_spare_web_content_process.release_nonnull();
-        launch_spare_web_content_process();
+    } else if (auto spare = take_spare_web_content_process()) {
+        web_content_client = initialize_web_content_client(spare.release_nonnull());
     } else {
         launch_spare_web_content_process();
         web_content_client = TRY(create_web_content_client(default_session(), allocate_page_id()));
@@ -3077,6 +3091,18 @@ Optional<CanonicalTraversable&> Application::create_traversable_for_extension_po
     return process->open_page_for_fresh_top_level_traversable().traversable();
 }
 
+// personal: The spare process, launched but not yet initialized, with the next one on its way. Null if there is none.
+RefPtr<WebContentClient> Application::take_spare_web_content_process()
+{
+    if (m_spare_web_content_process && !m_spare_web_content_process->is_open())
+        m_spare_web_content_process = nullptr;
+    if (!m_spare_web_content_process)
+        return nullptr;
+    auto spare = move(m_spare_web_content_process);
+    launch_spare_web_content_process();
+    return spare;
+}
+
 ErrorOr<NonnullRefPtr<WebContentClient>> Application::launch_web_content_process_without_page(BrowsingSession& session)
 {
     return create_web_content_client(session, allocate_page_id());
@@ -3084,8 +3110,21 @@ ErrorOr<NonnullRefPtr<WebContentClient>> Application::launch_web_content_process
 
 ErrorOr<Application::ChildFrameWebContentProcess> Application::launch_child_frame_web_content_process(IsPrivate is_private, Vector<Web::HTML::RemoteNavigableDescriptor> remote_navigables, Web::HTML::CrossProcessId root_navigable_id, Web::HTML::SessionHistoryEntryDescriptor initial_history_entry, Web::HTML::VisibilityState system_visibility_state)
 {
-    auto page_id = allocate_page_id();
     auto initial_document_state_id = initial_history_entry.document_state.id;
+    // personal: A cross-site navigation, or an isolated iframe, takes the spare process too, as a new tab does: the
+    //           spare has hosted nothing yet, and is of the session every page that is not private is of.
+    if (is_private == IsPrivate::No) {
+        if (auto spare = take_spare_web_content_process()) {
+            auto page_id = *spare->unassigned_initial_page_id();
+            auto client = initialize_web_content_client(spare.release_nonnull(), root_navigable_id, initial_document_state_id, move(remote_navigables), move(initial_history_entry), system_visibility_state);
+            return ChildFrameWebContentProcess {
+                .client = move(client),
+                .page_id = page_id,
+            };
+        }
+        launch_spare_web_content_process();
+    }
+    auto page_id = allocate_page_id();
     auto client = TRY(create_web_content_client(session_for_new_view(is_private), page_id, root_navigable_id, initial_document_state_id, move(remote_navigables), move(initial_history_entry), system_visibility_state));
     return ChildFrameWebContentProcess {
         .client = move(client),
@@ -3126,7 +3165,7 @@ void Application::launch_spare_web_content_process()
         if (!keeps_spare_web_content_process())
             return;
 
-        auto web_content_client = create_web_content_client(default_session(), allocate_page_id());
+        auto web_content_client = launch_web_content_client(default_session(), allocate_page_id());
         if (web_content_client.is_error()) {
             dbgln("Unable to create spare web content client: {}", web_content_client.error());
             return;
