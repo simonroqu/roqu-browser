@@ -1522,6 +1522,12 @@ CSS::RequiredInvalidationAfterStyleChange Element::compose_style_pseudo_element_
 void Element::apply_style_main_effects(Layout::BegunRead const& read, CSS::MainEffects effects, CSS::LayoutTreeRebuildRoot rebuild_root, CSS::RequiredInvalidationAfterStyleChange const& invalidation, CSS::InstalledStyle const& old_style)
 {
     auto& style_computer = document().style_computer();
+    if (old_style) {
+        auto is_out_of_flow = [](CSS::Positioning position) { return first_is_one_of(position, CSS::Positioning::Absolute, CSS::Positioning::Fixed); };
+        if (is_out_of_flow(style_computer.computed_style_record_view(old_style)->position()) != is_out_of_flow(computed_style()->position()))
+            document().suppress_scroll_anchoring();
+    }
+
     if (has_flag(effects, CSS::MainEffects::ContainerEffects))
         record_engine_container_query_effects(read);
 

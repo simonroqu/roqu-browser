@@ -1,0 +1,71 @@
+<!doctype html>
+<script src="include.js"></script>
+<style>
+    body { margin: 0; }
+    .block { height: 300px; }
+</style>
+<div id="header" style="height: 50px"></div>
+<div id="ad" style="height: 0"></div>
+<div id="content"></div>
+<script>
+    asyncTest(async done => {
+        for (let i = 0; i < 30; ++i) {
+            const block = document.createElement("div");
+            block.className = "block";
+            content.appendChild(block);
+        }
+        const header = document.getElementById("header");
+        const ad = document.getElementById("ad");
+        const read = content.children[4];
+
+        async function frames() {
+            for (let i = 0; i < 3; ++i) await animationFrame();
+        }
+
+        async function movementOf(change, scrollTo = 1000) {
+            window.scrollTo(0, scrollTo);
+            await frames();
+            const before = read.getBoundingClientRect().top;
+            change();
+            await frames();
+            const movement = read.getBoundingClientRect().top - before;
+            header.removeAttribute("style");
+            header.style.height = "50px";
+            ad.removeAttribute("style");
+            ad.style.height = "0px";
+            document.body.removeAttribute("style");
+            await frames();
+            return movement;
+        }
+
+        println(`Content above grows: ${await movementOf(() => (ad.style.height = "200px"))}`);
+        println(`Content above grows twice: ${await movementOf(() => {
+            ad.style.height = "200px";
+            requestAnimationFrame(() => (ad.style.height = "500px"));
+        })}`);
+        println(`Content above shrinks: ${await movementOf(() => (header.style.height = "10px"))}`);
+        println(`Page is at its top: ${await movementOf(() => (ad.style.height = "200px"), 0)}`);
+        println(`Anchoring is off: ${await movementOf(() => {
+            document.body.style.overflowAnchor = "none";
+            ad.style.height = "200px";
+        })}`);
+        println(`Script scrolls along: ${await movementOf(() => {
+            ad.style.height = "200px";
+            window.scrollBy(0, 200);
+        })}`);
+        println(`Header becomes fixed: ${await movementOf(() => (header.style.position = "fixed"))}`);
+        println(`Padding above changes: ${await movementOf(() => (document.body.style.paddingTop = "70px"))}`);
+        window.scrollTo(0, 1000);
+        await frames();
+        const before = read.getBoundingClientRect().top;
+        await scrollSettled(document, () => {
+            internals.wheel(100, 100, 0, 120);
+            setTimeout(() => (ad.style.height = "200px"), 30);
+        });
+        await frames();
+        println(`User scrolls by 120 meanwhile: ${read.getBoundingClientRect().top - before}`);
+
+        println(`overflow-anchor: ${CSS.supports("overflow-anchor", "none")} ${getComputedStyle(content).overflowAnchor}`);
+        done();
+    });
+</script>

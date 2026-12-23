@@ -501,6 +501,18 @@ pub struct FfiNavigableContainerPaintFacts {
     pub composited_context_id: u64,
 }
 
+/// The box that keeps its place on the screen when content above it changes its size.
+#[derive(Clone, Copy)]
+#[repr(C)]
+pub struct FfiScrollAnchor {
+    /// Invalid where no box can be the anchor.
+    pub slot: crate::layout::node_data::NodeSlotId,
+    /// Where the top of the box is in the document.
+    pub top: crate::css::css_pixels::CssPixels,
+    /// Stands for the styles that move the box without anything above it changing its size.
+    pub styles: u64,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[repr(C)]
 pub struct FfiSnapAxes {

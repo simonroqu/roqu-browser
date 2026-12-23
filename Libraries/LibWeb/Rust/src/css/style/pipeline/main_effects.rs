@@ -333,7 +333,10 @@ impl RetainedState {
         let effects = (damage_effects | record_change)
             .with(
                 MainEffects::SCROLL_SNAP,
-                adjustment_facts & element_adjustment_fact::IS_DOCUMENT_ELEMENT != 0,
+                adjustment_facts & element_adjustment_fact::IS_DOCUMENT_ELEMENT != 0
+                    // personal: The host leaves the scroll offset alone where a box starts or stops taking up space.
+                    || old_values
+                        .is_some_and(|old| old.is_absolutely_positioned() != new_values.is_absolutely_positioned()),
             )
             .with(MainEffects::CONTAINER_EFFECTS, container_effects)
             .with(MainEffects::IMAGES, facts.pseudo_elements.holds_images)

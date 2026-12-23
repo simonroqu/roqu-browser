@@ -134,6 +134,17 @@ impl NavigableScrolling {
         in_flight_scroll
     }
 
+    /// personal: The compositor carries the user's scroll along with a relative one.
+    pub(super) fn move_destinations_of_pending_scrolls(&self, id: StableId, displacement: CssPixelPoint) {
+        for pending in self.pending_async_scroll_operations.borrow_mut(self.vm()).iter_mut() {
+            if pending.stable_node_id == Some(id)
+                && let Some(destination) = pending.destination_scroll_offset.as_mut()
+            {
+                *destination = add(*destination, displacement);
+            }
+        }
+    }
+
     pub(super) fn in_flight_user_scroll_destination(
         &self,
         id: StableId,

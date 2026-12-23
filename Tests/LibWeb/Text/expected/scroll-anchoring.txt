@@ -1,0 +1,10 @@
+Content above grows: 0
+Content above grows twice: 0
+Content above shrinks: 0
+Page is at its top: 200
+Anchoring is off: 200
+Script scrolls along: 0
+Header becomes fixed: -50
+Padding above changes: 70
+User scrolls by 120 meanwhile: -120
+overflow-anchor: true auto

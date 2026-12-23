@@ -250,6 +250,31 @@ pub(crate) fn select_resnap_destination(
     ))
 }
 
+/// The box below `viewport` that is to keep its place on the screen, which shows what is between `top` and `bottom`.
+#[unsafe(no_mangle)]
+pub extern "C" fn layout_row_select_scroll_anchor(
+    host: &crate::render_state::DocumentHost,
+    viewport: NodeSlotId,
+    top: CssPixels,
+    bottom: CssPixels,
+) -> crate::painting::host::FfiScrollAnchor {
+    use crate::painting::scroll_anchor;
+    read_measured_rows(host, super::node_read(), |rows| {
+        scroll_anchor::select(rows, viewport, top, bottom)
+            .map_or_else(scroll_anchor::no_anchor, |slot| scroll_anchor::measure(rows, slot))
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn layout_row_measure_scroll_anchor(
+    host: &crate::render_state::DocumentHost,
+    anchor: NodeSlotId,
+) -> crate::painting::host::FfiScrollAnchor {
+    read_measured_rows(host, super::node_read(), |rows| {
+        crate::painting::scroll_anchor::measure(rows, anchor)
+    })
+}
+
 pub(crate) fn layout_row_scroll_snapport_rect(
     host: &crate::render_state::DocumentHost,
     snap_container: NodeSlotId,

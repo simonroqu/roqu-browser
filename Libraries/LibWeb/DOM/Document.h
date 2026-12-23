@@ -1406,6 +1406,11 @@ public:
     void did_render_list_item_counter_value(Element&);
     void did_leave_list_item_counters_stale(Element&);
 
+    // personal: A box that starts or stops taking up space, such as a header that becomes fixed once the page is scrolled,
+    //           would have the page scroll back, which would undo that very change.
+    void suppress_scroll_anchoring() { m_suppresses_scroll_anchoring = true; }
+    [[nodiscard]] bool take_suppresses_scroll_anchoring() { return exchange(m_suppresses_scroll_anchoring, false); }
+
     void schedule_scroll_container_resnap() { m_needs_scroll_container_resnap = true; }
     void cancel_scheduled_scroll_container_resnap() { m_needs_scroll_container_resnap = false; }
     [[nodiscard]] bool needs_scroll_container_resnap() const { return m_needs_scroll_container_resnap; }
@@ -2224,6 +2229,7 @@ private:
     bool m_design_mode_enabled { false };
 
     bool m_needs_scroll_container_resnap { false };
+    bool m_suppresses_scroll_anchoring { false };
     // Whether an image box handed the provider it owns after a layout update found its image already there, so it lays
     // out again with it.
     bool m_owed_image_provider_arrived_with_image { false };

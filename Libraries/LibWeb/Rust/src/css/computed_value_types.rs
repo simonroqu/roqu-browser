@@ -552,6 +552,7 @@ pub struct MiscInteractionValues {
     pub scroll_snap_align_block: u8,
     pub scroll_snap_align_inline: u8,
     pub scroll_snap_stop: u8,
+    pub overflow_anchor: u8,
     pub scroll_snap_axis: u8,
     pub scroll_snap_strictness: u8,
     pub scrollbar_gutter: u8,

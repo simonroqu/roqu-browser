@@ -1281,7 +1281,7 @@ static void update_style_and_layout_for_rendering(DOM::Document& document, u64 u
         // Clamp viewport scroll offset to valid range after layout, in case the
         // scrollable overflow area has shrunk (e.g. after a viewport size change).
         if (auto navigable = document.navigable()) {
-            navigable->clamp_viewport_scroll_offset();
+            navigable->adjust_viewport_scroll_offset_after_layout(read);
 
             // AD-HOC: A user scroll gesture that ended while layout was out of date could not select the snap
             //         position it ends at, so it does now.
@@ -1657,8 +1657,10 @@ bool EventLoop::finish_ended_rendering_update_as_its_layout_flew()
         if (!document.take_flown_layout_in())
             return false;
         update = m_rendering_update_in_flight.release_nonnull();
-        if (auto navigable = document.navigable())
-            navigable->clamp_viewport_scroll_offset();
+        if (auto navigable = document.navigable()) {
+            Layout::ForcedReadScope read { document };
+            navigable->adjust_viewport_scroll_offset_after_layout(read);
+        }
         update_the_rendering_after_style_and_layout(update->docs, update->frame_timestamp, update->serial, TakenLayout::AsItFlew, update.ptr());
     }
     update_whether_font_face_sets_are_pending_on_the_environment(update->docs, TakenLayout::AsItFlew);

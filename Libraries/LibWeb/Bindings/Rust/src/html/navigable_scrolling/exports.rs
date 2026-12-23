@@ -121,6 +121,37 @@ pub extern "C" fn web_navigable_scrolling_did_store_viewport_scroll_offset(
     }
 }
 
+/// personal: Whether a script has scrolled the box `id`, which `moved` since. A script that scrolls the page has chosen
+/// what it shows, but the user's scroll goes on over a change of the page.
+#[unsafe(no_mangle)]
+pub extern "C" fn web_navigable_scrolling_was_scrolled_by_script(
+    scrolling: &Scrolling,
+    id: StableId,
+    moved: bool,
+) -> bool {
+    let _call_in = scrolling.call_in(None);
+    match scrolling.in_flight_scroll_for(id) {
+        Some(scroll) => scroll.trigger == ScrollTrigger::Programmatic,
+        None => moved && scrolling.user_scroll_gesture_for(id).is_none(),
+    }
+}
+
+/// personal: Has the compositor scroll the box `id` by `displacement`, which the box has already stored, because content
+/// above what it shows has changed its size.
+#[unsafe(no_mangle)]
+pub extern "C" fn web_navigable_scrolling_scroll_along(
+    scrolling: &Scrolling,
+    id: StableId,
+    displacement: FfiCssPixelPoint,
+) {
+    let _call_in = scrolling.call_in(None);
+    let displacement = displacement.into();
+    if scrolling.has_compositor_context() {
+        scrolling.request_relative_scroll(id, displacement, ScrollTrigger::Programmatic);
+    }
+    scrolling.move_destinations_of_pending_scrolls(id, displacement);
+}
+
 /// Answers whether the re-snap waits for a scroll or a gesture of the box to settle.
 #[unsafe(no_mangle)]
 pub extern "C" fn web_navigable_scrolling_re_snap(

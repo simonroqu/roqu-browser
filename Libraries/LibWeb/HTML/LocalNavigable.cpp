@@ -890,6 +890,59 @@ void LocalNavigable::release_held_scroll_key()
         web_navigable_scrolling_tear_down(*m_scrolling, ScrollingTeardown::HeldScrollKey);
 }
 
+// https://drafts.csswg.org/css-scroll-anchoring/
+void LocalNavigable::adjust_viewport_scroll_offset_after_layout(Layout::BegunRead const& read)
+{
+    auto document = active_document();
+    if (!document)
+        return;
+    auto suppressed = document->take_suppresses_scroll_anchoring();
+    auto previous_anchor = exchange(m_scroll_anchor, {});
+    auto const* viewport = document->layout_node(read);
+    // A page at its top shows what is added there, and one with snap areas snaps again to where it was.
+    if (m_viewport_scroll_offset.y() <= 0 || !viewport || !Painting::has_committed_box(*viewport) || document->may_have_scroll_snap_areas()) {
+        clamp_viewport_scroll_offset();
+        return;
+    }
+    auto* host = document->layout_node_arena().host();
+
+    if (previous_anchor.has_value() && !suppressed) {
+        auto element = previous_anchor->element.ptr();
+        auto const* box = element && &element->document() == document.ptr() && element->is_connected() ? element->unsafe_layout_node(read) : nullptr;
+        if (box && Painting::has_committed_box(*box)) {
+            auto measured = Layout::RustFFI::layout_row_measure_scroll_anchor(host, Painting::committed_row_slot(*box));
+            CSSPixels distance = measured.top - previous_anchor->top;
+            Web::AsyncScrollNodeStableID viewport_stable_node_id { .node_id = document->unique_id(), .kind = Web::AsyncScrollNodeKind::Viewport };
+            auto script_scrolled = web_navigable_scrolling_was_scrolled_by_script(scrolling(), viewport_stable_node_id, previous_anchor->viewport_scroll_offset != m_viewport_scroll_offset);
+            if (measured.styles == previous_anchor->styles && !script_scrolled) {
+                if (abs(distance) >= 1) {
+                    CSSPixelPoint displacement { 0, distance };
+                    store_scroll_offset(viewport_stable_node_id, viewport_scroll_offset_in_scroll_range(*document, m_viewport_scroll_offset + displacement), Painting::CompositorScrollRequest::None);
+                    web_navigable_scrolling_scroll_along(scrolling(), viewport_stable_node_id, displacement);
+                } else if (previous_anchor->viewport_scroll_offset == m_viewport_scroll_offset) {
+                    // Movements too small to follow add up.
+                    m_scroll_anchor = move(previous_anchor);
+                }
+            }
+        }
+    }
+    clamp_viewport_scroll_offset();
+    if (m_scroll_anchor.has_value() && m_scroll_anchor->viewport_scroll_offset == m_viewport_scroll_offset)
+        return;
+
+    m_scroll_anchor.clear();
+    auto selected = Layout::RustFFI::layout_row_select_scroll_anchor(host, Painting::committed_row_slot(*viewport), m_viewport_scroll_offset.y(), m_viewport_scroll_offset.y() + m_viewport_size.height());
+    auto* box = Painting::layout_node_for_committed_slot(read, document->layout_node_arena(), selected.slot);
+    if (auto* element = box ? as_if<DOM::Element>(box->dom_node()) : nullptr) {
+        m_scroll_anchor = ScrollAnchor {
+            .element = *element,
+            .top = selected.top,
+            .styles = selected.styles,
+            .viewport_scroll_offset = m_viewport_scroll_offset,
+        };
+    }
+}
+
 // https://html.spec.whatwg.org/multipage/document-sequences.html#nav-document
 GC::Ptr<DOM::Document> LocalNavigable::active_document() const
 {

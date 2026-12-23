@@ -301,6 +301,9 @@ public:
     void adopt_pending_async_scroll_offsets(Compositing::AsyncScrollUpdateFreshness = Compositing::AsyncScrollUpdateFreshness::Pushed);
     void run_scrolls_for_rendering_update();
     void note_wheel_event(bool notes_phase, Web::ScrollGesturePhase, Compositing::SnapSelectionStrategy::Type intent);
+    // personal: Scrolls the viewport along with what it shows where content above that has changed its size, and brings
+    //           the scroll offset into the scroll range.
+    void adjust_viewport_scroll_offset_after_layout(Layout::BegunRead const&);
 
     // https://html.spec.whatwg.org/multipage/webappapis.html#rendering-opportunity
     [[nodiscard]] bool has_a_rendering_opportunity() const;
@@ -550,6 +553,15 @@ private:
     Optional<CSSPixelSize> m_viewport_size_held_for_rendering_update_in_flight;
     Optional<CSSPixelRect> m_viewport_intersection;
     CSSPixelPoint m_viewport_scroll_offset;
+
+    // https://drafts.csswg.org/css-scroll-anchoring/#anchor-node
+    struct ScrollAnchor {
+        GC::Weak<DOM::Element> element;
+        CSSPixels top;
+        u64 styles { 0 };
+        CSSPixelPoint viewport_scroll_offset;
+    };
+    Optional<ScrollAnchor> m_scroll_anchor;
     struct PendingPersistedStateRestoration {
         GC::Weak<DOM::Document> document;
         CrossProcessId document_state_id;
@@ -597,6 +609,8 @@ GC::ForeignCell* web_navigable_scrolling_create(LocalNavigable&, DOM::Document* 
 void web_navigable_scrolling_set_active_document(GC::ForeignCell&, DOM::Document*, GC::ForeignCell* visual_viewport);
 bool web_navigable_scrolling_store_scroll_offset(GC::ForeignCell&, Web::AsyncScrollNodeStableID, CSSPixelPoint, Painting::CompositorScrollRequest);
 void web_navigable_scrolling_did_store_viewport_scroll_offset(GC::ForeignCell&, Web::AsyncScrollNodeStableID, Painting::CompositorScrollRequest, bool moved);
+bool web_navigable_scrolling_was_scrolled_by_script(GC::ForeignCell&, Web::AsyncScrollNodeStableID, bool moved);
+void web_navigable_scrolling_scroll_along(GC::ForeignCell&, Web::AsyncScrollNodeStableID, CSSPixelPoint displacement);
 bool web_navigable_scrolling_re_snap(GC::ForeignCell&, DOM::Document&, u32 slot, DOM::Node const* focused_node, DOM::Element const* targeted_element);
 void web_navigable_scrolling_extend_user_scroll_gesture_of(GC::ForeignCell&, Web::AsyncScrollNodeStableID);
 void web_navigable_scrolling_note_user_scroll_gesture_phase(GC::ForeignCell&, Web::ScrollGesturePhase);
