@@ -5,11 +5,13 @@
  */
 
 #include <AK/StdLibExtras.h>
+#include <UI/Qt/ChromeStyle.h>
 #include <UI/Qt/SelectDropdown.h>
 #include <UI/Qt/StringUtils.h>
 
 #include <QAction>
 #include <QApplication>
+#include <QCursor>
 #include <QGuiApplication>
 #include <QHeaderView>
 #include <QKeyEvent>
@@ -18,10 +20,38 @@
 #include <QPointer>
 #include <QScreen>
 #include <QScrollBar>
+#include <QStyleOptionMenuItem>
+#include <QStyledItemDelegate>
 #include <QVariant>
 #include <QWidgetAction>
 
 namespace Ladybird {
+
+static constexpr int IS_CHECKED_ROLE = Qt::UserRole + 1;
+static constexpr int IS_SEPARATOR_ROLE = Qt::UserRole + 2;
+
+// personal: The rows of a long list look like the menu items of a short one.
+class SelectOptionDelegate final : public QStyledItemDelegate {
+public:
+    AK_ALLOC_WITH_KMALLOC;
+
+    using QStyledItemDelegate::QStyledItemDelegate;
+
+    virtual void paint(QPainter* painter, QStyleOptionViewItem const& option, QModelIndex const& index) const override
+    {
+        QStyleOptionMenuItem item;
+        item.rect = option.rect;
+        item.palette = option.palette;
+        item.font = option.font;
+        item.state = option.state;
+        item.text = escape_ampersands(index.data().toString());
+        item.menuItemType = index.data(IS_SEPARATOR_ROLE).toBool() ? QStyleOptionMenuItem::Separator : QStyleOptionMenuItem::Normal;
+        item.menuHasCheckableItems = true;
+        item.checkType = QStyleOptionMenuItem::NonExclusive;
+        item.checked = index.data(IS_CHECKED_ROLE).toBool();
+        QApplication::style()->drawControl(QStyle::CE_MenuItem, &item, painter);
+    }
+};
 
 class SelectOptionList final : public QListWidget {
 public:
@@ -31,6 +61,9 @@ public:
     explicit SelectOptionList(Web::HTML::SelectTypeAhead& type_ahead)
         : m_type_ahead(type_ahead)
     {
+        setItemDelegate(new SelectOptionDelegate(this));
+        setStyleSheet(ChromeStyle::popup_list_style_sheet("QListWidget"));
+        setMouseTracking(true);
     }
 
 protected:
@@ -49,6 +82,17 @@ protected:
             setCurrentRow(static_cast<int>(*match));
     }
 
+    // The highlight follows the mouse, as in a menu, but not when the list opens or scrolls under a resting one.
+    void mouseMoveEvent(QMouseEvent* event) override
+    {
+        QListWidget::mouseMoveEvent(event);
+        auto position = event->globalPosition().toPoint();
+        if (exchange(m_mouse_position, position) == position)
+            return;
+        if (auto* item = itemAt(event->position().toPoint()); item && item->flags().testFlag(Qt::ItemIsEnabled))
+            setCurrentItem(item);
+    }
+
     void keyPressEvent(QKeyEvent* event) override
     {
         if (event->key() == Qt::Key_Enter || event->key() == Qt::Key_Return) {
@@ -61,6 +105,7 @@ protected:
 
 private:
     Web::HTML::SelectTypeAhead& m_type_ahead;
+    QPoint m_mouse_position { QCursor::pos() };
 };
 
 SelectDropdown::SelectDropdown(QWidget* parent)
@@ -261,25 +306,19 @@ void SelectDropdown::populate(int minimum_width, QSize maximum_size, float item_
             auto size = builder.actionGeometry(action).size();
             item->setSizeHint(size);
             row_height = qMax(row_height, size.height());
-            if (action->isChecked()) {
-                item->setIcon(style()->standardIcon(QStyle::SP_DialogApplyButton, nullptr, list));
-                if (!highlighted_item_id.has_value())
-                    list->setCurrentItem(item);
-            }
+            item->setData(IS_CHECKED_ROLE, action->isChecked());
+            item->setData(IS_SEPARATOR_ROLE, action->isSeparator());
+            if (action->isChecked() && !highlighted_item_id.has_value())
+                list->setCurrentItem(item);
             if (highlighted_item_id.has_value() && action->data().isValid() && action->data().toUInt() == *highlighted_item_id)
                 list->setCurrentItem(item);
-            if (action->isSeparator()) {
-                auto* line = new QFrame;
-                line->setFrameShape(QFrame::HLine);
-                list->setItemWidget(item, line);
-            }
             if (!action->isEnabled() || action->isSeparator())
                 item->setFlags(Qt::NoItemFlags);
         }
         builder.clear();
         if (refreshing)
             retire_actions();
-        int const width = qMax(minimum_width, list->sizeHintForColumn(0) + list->verticalScrollBar()->sizeHint().width());
+        int const width = qMax(minimum_width, list->sizeHintForColumn(0) + ChromeStyle::POPUP_LIST_SCROLL_BAR_WIDTH);
         auto panel_width = style()->pixelMetric(QStyle::PM_MenuPanelWidth, nullptr, this);
         auto horizontal_margin = panel_width + style()->pixelMetric(QStyle::PM_MenuHMargin, nullptr, this);
         auto vertical_margin = panel_width + style()->pixelMetric(QStyle::PM_MenuVMargin, nullptr, this);

@@ -59,6 +59,8 @@ public:
         , m_arrow(create_chrome_icon(ChromeIcon::ChevronDown, palette()))
     {
         view()->window()->setAttribute(Qt::WA_TranslucentBackground);
+        // personal: The platform style may ask for a popup like a menu, which has no scroll bar.
+        view()->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
         setItemDelegate(new BookmarkFolderDelegate(view()));
     }
 

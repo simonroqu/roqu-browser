@@ -457,6 +457,11 @@ TEST_CASE(canceling_a_long_dropdown_preserves_the_selected_option_and_reports_no
         }
         EXPECT_EQ(list->currentRow(), 39);
         EXPECT(list->viewport()->rect().contains(list->visualItemRect(list->currentItem()).center()));
+        // personal: The highlight follows the mouse once it moves.
+        auto position = list->visualItemRect(list->item(37)).center();
+        QMouseEvent move(QEvent::MouseMove, position, list->viewport()->mapToGlobal(position), Qt::NoButton, Qt::NoButton, {});
+        QApplication::sendEvent(list->viewport(), &move);
+        EXPECT_EQ(list->currentRow(), 37);
         send_key(*list, Qt::Key_Escape);
         EXPECT(!dropdown.isVisible());
         if (dropdown.isVisible())

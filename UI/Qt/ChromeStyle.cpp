@@ -1698,6 +1698,44 @@ QLabel#LadybirdPasswordImportSteps {{
                style_sheet_color(panel.text), style_sheet_color(over(panel.edge, panel.surface)), style_sheet_color(panel.control), style_sheet_color(mix(panel.surface, primary, 0.16)), style_sheet_color(primary), style_sheet_color(panel.body));
 }
 
+// personal: The list a drop-down opens, with the look of a menu, for the list view `selector` picks.
+QString popup_list_style_sheet(QString const& selector)
+{
+    auto const& panel = Theme::panel();
+    return qformatted(R"(
+{0} {{
+    color: {1};
+    background: transparent;
+    border: 0;
+    outline: 0;
+}}
+
+{0} QScrollBar:vertical {{
+    background: transparent;
+    width: {3}px;
+    margin: 0;
+    padding-left: 4px;
+}}
+
+{0} QScrollBar::handle:vertical {{
+    background: {2};
+    border-radius: 3px;
+    min-height: 24px;
+}}
+
+{0} QScrollBar::add-line:vertical,
+{0} QScrollBar::sub-line:vertical {{
+    height: 0;
+}}
+
+{0} QScrollBar::add-page:vertical,
+{0} QScrollBar::sub-page:vertical {{
+    background: transparent;
+}}
+)",
+        selector, style_sheet_color(panel.text), style_sheet_color(mix(panel.surface, panel.muted, 0.5)), POPUP_LIST_SCROLL_BAR_WIDTH);
+}
+
 QString bookmark_popover_style_sheet(QPalette const&)
 {
     auto const& panel = Theme::panel();
@@ -1760,6 +1798,10 @@ QComboBox#LadybirdBookmarkPopoverFolder::down-arrow {{
     image: none;
 }}
 
+QComboBox#LadybirdBookmarkPopoverFolder {{
+    combobox-popup: 0;
+}}
+
 QPushButton#LadybirdBookmarkPopoverRemove {{
     color: {0};
     background: {5};
@@ -1792,7 +1834,29 @@ QPushButton#LadybirdBookmarkPopoverDone:pressed {{
                style_sheet_color(panel.text), style_sheet_color(panel.surface), style_sheet_color(over(panel.edge, panel.surface)), style_sheet_color(panel.muted),
                style_sheet_color(panel.page), style_sheet_color(panel.control), style_sheet_color(primary), style_sheet_color(primary.darker(122)),
                style_sheet_color(Theme::focus_edge()), style_sheet_color(panel.pressed))
-        + panel_text_selection_style_sheet({ "QLineEdit#LadybirdBookmarkPopoverName" }, panel.text);
+        + panel_text_selection_style_sheet({ "QLineEdit#LadybirdBookmarkPopoverName" }, panel.text)
+        + popup_list_style_sheet("QComboBox#LadybirdBookmarkPopoverFolder QAbstractItemView")
+        + qformatted(R"(
+QComboBox#LadybirdBookmarkPopoverFolder QAbstractItemView {{
+    background: {0};
+    border: 1px solid {1};
+    border-radius: 10px;
+    padding: 5px;
+    font-size: 13px;
+}}
+
+QComboBox#LadybirdBookmarkPopoverFolder QAbstractItemView::item {{
+    min-height: 26px;
+    padding: 0 9px;
+    border-radius: 6px;
+}}
+
+QComboBox#LadybirdBookmarkPopoverFolder QAbstractItemView::item:selected {{
+    color: #ffffff;
+    background: {2};
+}}
+)",
+            style_sheet_color(panel.surface), style_sheet_color(over(panel.edge, panel.surface)), style_sheet_color(Theme::selected_row()));
 }
 
 // A permission prompt looks like a message popover, its three answers stacked as equal secondary buttons, since the
