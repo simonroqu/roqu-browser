@@ -1,0 +1,8 @@
+link, while it loads: before true, after false
+link, once it has loaded: after 10px
+import, while it loads: before true, after false
+import, once it has loaded: after 10px
+print, while it loads: before true, after true
+print, once it has loaded: after 0px
+removed, while it loads: before true, after false
+removed, once it has loaded: after 0px

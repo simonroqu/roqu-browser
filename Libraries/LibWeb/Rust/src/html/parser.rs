@@ -121,6 +121,7 @@ use crate::html::style_element;
 use crate::html::template::set_template_contents;
 use crate::html::template::template_contents;
 use crate::html::the_end;
+use crate::html::title::body_element;
 #[cfg(not(test))]
 use crate::incremental_document_parser::IncrementalDocumentParser;
 use crate::main_thread_cell::CellHeader;
@@ -1279,6 +1280,11 @@ pub struct HtmlParser {
     parser_pause_flag: Cell<bool>,
     /// https://html.spec.whatwg.org/multipage/parsing.html#stop-parsing
     stop_parsing: Cell<bool>,
+    /// Whether the parser is in run().
+    is_running: Cell<bool>,
+    /// personal: Whether the parser is paused until the style sheets in the body have loaded, see
+    /// wait_for_style_sheet_in_body().
+    awaits_style_sheet_in_body: Cell<bool>,
     /// Whether a resume check is deferred, see schedule_resume_check().
     resume_check_pending: Cell<bool>,
     /// Whether the owner of the parser has appended all of the response body to its input stream.
@@ -1421,6 +1427,8 @@ impl HtmlParser {
             aborted: Cell::new(false),
             parser_pause_flag: Cell::new(false),
             stop_parsing: Cell::new(false),
+            is_running: Cell::new(false),
+            awaits_style_sheet_in_body: Cell::new(false),
             resume_check_pending: Cell::new(false),
             streaming_body_is_exhausted: Cell::new(false),
             script_nesting_level: Cell::new(0),
@@ -1666,6 +1674,7 @@ impl HtmlParser {
 
     pub(crate) fn run(&self, mut stop_at_insertion_point: bool) {
         self.stop_parsing.set(false);
+        let was_running = self.is_running.replace(true);
 
         // NB: document.close() leaves the explicit "EOF" character to us when a script that we are executing has
         //     paused the parser. Once such a script is done, the outermost invocation tokenizes up to that character
@@ -1703,7 +1712,13 @@ impl HtmlParser {
                 self.stop_parsing.set(true);
             }
             match result {
-                RunResult::Ok => break,
+                RunResult::Ok => {
+                    if self.awaits_style_sheet_in_body.get() {
+                        self.start_the_speculative_html_parser();
+                        self.schedule_resume_check();
+                    }
+                    break;
+                }
                 RunResult::ExecuteScript => {
                     let script = self
                         .with_tree_construction(TreeConstruction::take_pending_script)
@@ -1727,6 +1742,7 @@ impl HtmlParser {
             }
         }
 
+        self.is_running.set(was_running);
         self.with_tokenizer(HtmlTokenizer::parser_did_run);
 
         if finish_script_created_parser && !self.parser_pause_flag.get() {
@@ -1962,6 +1978,17 @@ impl HtmlParser {
             return;
         }
 
+        if self.awaits_style_sheet_in_body.get() {
+            if script::has_a_style_sheet_that_is_blocking_scripts(self.document()) {
+                return;
+            }
+            self.awaits_style_sheet_in_body.set(false);
+            self.stop_the_speculative_html_parser();
+            self.parser_pause_flag.set(false);
+            self.continue_after_pause();
+            return;
+        }
+
         // 5. If the parser's Document has a style sheet that is blocking scripts or the script's ready to be
         //    parser-executed is false: spin the event loop until the parser's Document has no style sheet that is
         //    blocking scripts and the script's ready to be parser-executed becomes true.
@@ -2046,6 +2073,35 @@ impl HtmlParser {
         // NB: The spec's "While the pending parsing-blocking script is not null" iteration is realized by run()
         //     pausing again on the next </script> end tag if the executed script set up a new pending blocking script
         //     (e.g. via document.write).
+        self.continue_after_pause();
+    }
+
+    /// INTEROP: The spec lets a page be painted with what follows a style sheet in the body before the sheet has loaded,
+    ///          and everything moves once it has. Blink, Gecko and WebKit parse on only when the sheet has loaded, so
+    ///          what comes before it is painted, and what comes after it is painted with its styles.
+    pub(crate) fn wait_for_style_sheet_in_body(&self, owner: NodeRef) {
+        // NB: Text that a script writes is parsed before document.write() returns, so that parser can't wait.
+        if !self.is_running.get()
+            || self.script_nesting_level.get() != 0
+            || self.script_created
+            || self.parsing_fragment
+            || self.aborted.get()
+        {
+            return;
+        }
+        let document = self.document();
+        if !document.document_core().has_browsing_context()
+            || !body_element(document).is_some_and(|body| body.is_inclusive_ancestor_of(owner))
+        {
+            return;
+        }
+        self.awaits_style_sheet_in_body.set(true);
+        self.parser_pause_flag.set(true);
+        // SAFETY: The state is live.
+        unsafe { TreeConstruction::request_pause(self.tree_construction()) };
+    }
+
+    fn continue_after_pause(&self) {
         self.run(false);
 
         // AD-HOC: The spec converts input bytes as the tokenizer consumes them, so a declaration can still re-encode

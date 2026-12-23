@@ -6091,6 +6091,17 @@ impl TreeConstruction {
         self.state.visit_edges(dom, visitor);
     }
 
+    /// Makes the current run stop after the token it is processing.
+    ///
+    /// # Safety
+    ///
+    /// `this` must be live.
+    pub unsafe fn request_pause(this: *mut Self) {
+        // NB: No reference is made to the state, as the run that calls out to the host is still using it.
+        // SAFETY: Guaranteed by the caller.
+        unsafe { (*this).state.parser_pause_requested = true };
+    }
+
     /// Takes the script element that made the last run stop with ExecuteScript.
     pub fn take_pending_script(&mut self) -> Option<usize> {
         self.state.pending_script.take()

@@ -716,6 +716,11 @@ pub(crate) fn script_blocking_style_sheet_set_append(
     if !set.contains(element) {
         set.push(element);
     }
+    // personal: The rest of the page waits for a style sheet in the body.
+    if let Some(parser) = document.document_core().parser() {
+        // SAFETY: The document keeps its parser alive.
+        unsafe { parser.as_ref() }.wait_for_style_sheet_in_body(element);
+    }
 }
 
 /// https://html.spec.whatwg.org/multipage/semantics.html#script-blocking-style-sheet-set

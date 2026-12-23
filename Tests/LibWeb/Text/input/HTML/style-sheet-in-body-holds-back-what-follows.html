@@ -1,0 +1,55 @@
+<!doctype html>
+<script src="../include.js"></script>
+<script>
+    promiseTest(async () => {
+        const httpServer = httpTestServer();
+
+        async function gatedStyleSheet(path) {
+            const token = crypto.randomUUID();
+            const url = await httpServer.createEcho("GET", path, {
+                status: 200,
+                headers: { "Cache-Control": "no-store", "Content-Type": "text/css" },
+                body: "p { height: 10px; }",
+                wait_for_unblock: token,
+            });
+            return { url, unblock: () => fetch(new URL(`/unblock/${token}`, url)) };
+        }
+
+        async function check(name, markup) {
+            const sheet = await gatedStyleSheet(`/${name}.css`);
+            const reporter = `<script>onmessage = () => parent.postMessage({
+                before: !!document.getElementById("before"),
+                after: !!document.getElementById("after"),
+                height: window.after && getComputedStyle(after).height,
+            }, "*");</scr` + `ipt>`;
+            const page = await httpServer.createEcho("GET", `/${name}.html`, {
+                status: 200,
+                headers: { "Cache-Control": "no-store", "Content-Type": "text/html" },
+                body: `<!DOCTYPE html><body>${reporter}<p id="before"></p>${markup(sheet.url)}<p id="after"></p>`,
+            });
+            const frame = document.createElement("iframe");
+            const loaded = new Promise(resolve => frame.addEventListener("load", resolve, { once: true }));
+            const report = () =>
+                new Promise(resolve => {
+                    window.addEventListener("message", event => resolve(event.data), { once: true });
+                    frame.contentWindow.postMessage("", "*");
+                });
+            frame.src = page;
+            document.body.appendChild(frame);
+            const requested = () => fetch(httpServer.recordedRequestHeadersURL(sheet.url)).then(r => r.ok, () => false);
+            while (!(await requested())) await timeout(10);
+            await timeout(50);
+            let { before, after } = await report();
+            println(`${name}, while it loads: before ${before}, after ${after}`);
+            await sheet.unblock();
+            await loaded;
+            println(`${name}, once it has loaded: after ${(await report()).height}`);
+            frame.remove();
+        }
+
+        await check("link", url => `<link rel="stylesheet" href="${url}">`);
+        await check("import", url => `<style>@import url("${url}");</style>`);
+        await check("print", url => `<link rel="stylesheet" media="print" href="${url}">`);
+        await check("removed", url => `<link id="sheet" rel="stylesheet" href="${url}"><script>sheet.remove();</scr` + `ipt>`);
+    });
+</script>
