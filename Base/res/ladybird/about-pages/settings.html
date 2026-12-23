@@ -1282,6 +1282,27 @@
                             <button id="languages-settings" class="secondary-button">Edit…</button>
                         </div>
                         <div class="card-group inline-container control-row">
+                            <label for="offers-translation">
+                                Offer to translate pages
+                                <p class="description">
+                                    Pages in other languages get a translate button in the address bar. When this is off,
+                                    you can still translate a page from the menu at the left of its address, or by
+                                    right-clicking it.
+                                </p>
+                            </label>
+                            <input id="offers-translation" type="checkbox" switch />
+                        </div>
+                        <div class="card-group inline-container control-row">
+                            <label for="translation-language">
+                                Translate pages into
+                                <p class="description">
+                                    The language suggested when you translate a page; the one you picked last. Pages are
+                                    translated on this computer, and a language is downloaded once.
+                                </p>
+                            </label>
+                            <select id="translation-language"></select>
+                        </div>
+                        <div class="card-group inline-container control-row">
                             <label for="enable-autoscroll">
                                 Use autoscrolling
                                 <p class="description">

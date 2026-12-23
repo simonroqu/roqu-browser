@@ -15,6 +15,7 @@ set(SOURCES
     SavedLogins.cpp
     SelfUpdate.cpp
     Spelling.cpp
+    LocalTranslator.cpp
     BlobURLStore.cpp
     BrowsingSession.cpp
     CameraServerControlClient.cpp
@@ -250,7 +251,8 @@ endif()
 target_link_libraries(LibWebView PUBLIC LibCompositing LibFetch LibPlatformFeatures LibSandbox LibWebCommon)
 target_link_libraries(LibWebView PRIVATE LibAudio LibCamera LibCore LibCrypto LibDatabase LibDevTools LibFileSystem LibGfx LibHTTP LibImageDecoderClient LibIPC LibRequests LibMediaClient LibMediaCodecs LibUnicode LibURL LibTextCodec LibThreading LibWakeLock)
 
-import_rust_crate(MANIFEST_PATH Rust/Cargo.toml CRATE_NAME libwebview_rust FEATURES allocator FFI_HEADER RustFFI.h)
+# personal: PANIC_UNWIND, so the translator can contain a panic over a page's text (translation.rs).
+import_rust_crate(MANIFEST_PATH Rust/Cargo.toml CRATE_NAME libwebview_rust FEATURES allocator FFI_HEADER RustFFI.h PANIC_UNWIND)
 # The crate calls OpenSSL through libcrypto_rust, which leaves linking it to its users.
 target_link_libraries(libwebview_rust INTERFACE OpenSSL::Crypto)
 if (WIN32)

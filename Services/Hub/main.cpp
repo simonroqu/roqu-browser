@@ -13,6 +13,7 @@
 #include <LibCore/System.h>
 #include <LibMain/Main.h>
 #include <LibWebView/BrowserProcess.h>
+#include <LibWebView/LocalTranslator.h>
 #include <LibWebView/Spelling.h>
 #if defined(AK_OS_WINDOWS)
 #    include <AK/Windows.h>
@@ -79,6 +80,9 @@ static void install_ui_proxies(Application& application)
     // NB: Translation on macOS needs the UI's run loop.
     if (application.ui_has_translator())
         application.set_translator(make<TranslatorInUI>());
+    // personal: where the UI has no translator of the system's (Linux, Windows), Roqu's own, with Firefox's models.
+    else if (WebView::LocalTranslator::is_supported())
+        application.set_translator(make<WebView::LocalTranslator>());
     if (auto const* info = application.ui_info(); info && info->has_spell_checker)
         application.set_spell_checker(make<SpellCheckerInUI>(info->spell_checker_learns_for_every_tag, info->spell_checker_can_suggest));
     // personal: where the UI has no spell checker of the system's (Linux, Windows), Roqu's own, with Hunspell's

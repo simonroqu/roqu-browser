@@ -24,8 +24,8 @@ pub mod ffi_bytes;
 pub mod flow;
 pub mod hybrid;
 pub mod passkey_vault;
-pub mod qr_code;
 pub mod pretty_print;
+pub mod qr_code;
 pub mod saved_logins;
 #[cfg(target_os = "macos")]
 mod saved_logins_macos;
@@ -34,6 +34,7 @@ mod saved_logins_windows;
 pub mod security_key;
 pub mod web_extensions;
 pub mod spelling;
+pub mod translation;
 #[cfg(any(target_os = "linux", windows))]
 pub mod update_checksum;
 #[cfg(windows)]

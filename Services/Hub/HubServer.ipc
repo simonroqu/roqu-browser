@@ -43,6 +43,7 @@ struct WebView::Translator::TargetLanguage {
     bool faster_after_download;
     bool higher_quality_available;
     bool downloading;
+    bool download_failed;
     Vector<String> languages_to_download;
 }
 
@@ -210,6 +211,7 @@ endpoint HubServer
     view_traverse_the_history_to_step(u64 view_id, i32 step) =|
     view_traverse_the_history_by_delta(u64 view_id, i32 delta) =|
     view_translate_to(u64 view_id, String target_language) =|
+    view_request_translation(u64 view_id, String target_language) =|
     view_show_original(u64 view_id) =|
     view_download_translation_languages(u64 view_id, String target_language) =|
     view_prefer_higher_quality_translation(u64 view_id, bool prefers_higher_quality) =|

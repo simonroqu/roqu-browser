@@ -264,6 +264,8 @@ struct WEBVIEW_API SettingsData {
     bool m_restore_previous_session { false };
     Vector<String> m_languages;
     bool m_translation_prefers_higher_quality { false };
+    bool m_offers_translation { false };
+    Optional<String> m_translation_language;
 
     Appearance m_appearance;
     ContentSettings m_content_settings;
@@ -360,6 +362,13 @@ public:
     // Whether pages are translated with the platform's higher-quality models, rather than its faster ones.
     bool translation_prefers_higher_quality() const { return m_translation_prefers_higher_quality; }
     void set_translation_prefers_higher_quality(bool);
+    // personal: whether pages in other languages are offered for translation by themselves. Off until the user turns it on;
+    // they can still translate a page from its context menu.
+    bool offers_translation() const { return m_offers_translation; }
+    void set_offers_translation(bool);
+    // personal: the language pages are translated into first, whichever languages websites are asked for.
+    Optional<String> const& translation_language() const { return m_translation_language; }
+    void set_translation_language(Optional<String>);
 
     static Appearance parse_appearance(JsonValue const&);
     Appearance const& appearance() const { return m_appearance; }

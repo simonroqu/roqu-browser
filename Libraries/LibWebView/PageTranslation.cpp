@@ -39,7 +39,9 @@ PageTranslation::~PageTranslation()
 
 bool PageTranslation::is_offered() const
 {
-    return is_translated() || !m_target_languages.is_empty();
+    // personal: Roqu's own pages, such as the settings, can be translated but don't offer it.
+    return is_translated() || m_is_requested
+        || (Application::settings().offers_translation() && !m_target_languages.is_empty() && m_view.url().scheme() != "about"sv);
 }
 
 void PageTranslation::translate_to(String const& target_language)
@@ -69,6 +71,55 @@ void PageTranslation::translate_to(String const& target_language)
     });
 
     did_change_state();
+}
+
+void PageTranslation::request_translation(String target_language)
+{
+    if (!Application::the().translator())
+        return;
+    // The language is the first choice from now on, for update_target_languages() too.
+    Application::settings().set_translation_language(target_language);
+    if (is_translated() && is_same_language(*m_page_language, target_language)) {
+        show_original();
+        return;
+    }
+
+    m_is_requested = true;
+    m_request_is_answered = false;
+    auto translate = [this, target_language = move(target_language)] {
+        // NB: This runs from callbacks that check that the translation is still alive.
+        m_request_is_answered = true;
+        did_change_state();
+        auto target = m_target_languages.find_if([&](auto const& target) { return is_same_language(target.language, target_language); });
+        if (target.is_end())
+            return;
+        if (target->needs_download)
+            download_languages_for(target_language);
+        else
+            translate_to(target_language);
+    };
+    // The text of a translated page is no longer in the page's language.
+    if (is_translated())
+        update_target_languages(move(translate));
+    else
+        detect_page_language(move(translate));
+}
+
+Optional<String> PageTranslation::problem() const
+{
+    if (!m_is_requested || !m_request_is_answered || is_translated())
+        return {};
+    auto const& requested = Application::settings().translation_language();
+    if (!requested.has_value())
+        return {};
+    if (m_page_language.has_value() && is_same_language(*m_page_language, *requested))
+        return "This page is already in this language."_string;
+    auto target = m_target_languages.find_if([&](auto const& target) { return is_same_language(target.language, *requested); });
+    if (target.is_end())
+        return "This page can’t be translated into this language."_string;
+    if (target->download_failed)
+        return "The language could not be downloaded. Check your connection and try again."_string;
+    return {};
 }
 
 void PageTranslation::show_original()
@@ -105,10 +156,10 @@ void PageTranslation::translate_again()
 void PageTranslation::download_languages_for(String const& target_language)
 {
     auto* translator = Application::the().translator();
-    if (!translator || !any_of(m_target_languages, [&](auto const& target) { return is_same_language(target.language, target_language); }))
+    if (!translator || !m_page_language.has_value() || !any_of(m_target_languages, [&](auto const& target) { return is_same_language(target.language, target_language); }))
         return;
     m_translate_after_download = target_language;
-    translator->open_language_download_settings();
+    translator->download_languages(*m_page_language, target_language);
 }
 
 void PageTranslation::prefer_higher_quality_models(bool prefers_higher_quality)
@@ -128,6 +179,9 @@ void PageTranslation::prefer_higher_quality_models(bool prefers_higher_quality)
 void PageTranslation::did_finish_loading()
 {
     if (is_translated() || !Application::the().translator())
+        return;
+    // personal: Without the setting, only the next page of a site the user is translating is looked at.
+    if (!Application::settings().offers_translation() && !m_previous_translation.has_value())
         return;
 
     detect_page_language([this] {
@@ -160,6 +214,7 @@ void PageTranslation::did_change_active_document()
         stop_translating_pages();
     close_session();
     m_translate_after_download.clear();
+    m_is_requested = false;
     m_page_language.clear();
     m_target_languages.clear();
     m_target_language.clear();
@@ -280,9 +335,24 @@ void PageTranslation::update_target_languages(Function<void()> on_complete)
     if (!translator)
         return;
 
-    // A page in a language the user reads isn't offered for translation.
+    // A page in a language the user reads isn't offered for translation. personal: With a language to translate into
+    // picked in Settings, only a page in that one isn't.
     auto languages = languages_the_user_reads();
+    if (auto const& picked = Application::settings().translation_language(); picked.has_value()) {
+        languages.remove_all_matching([&](auto const& language) {
+            return is_same_language(language, *picked) || (m_page_language.has_value() && is_same_language(language, *m_page_language));
+        });
+        languages.prepend(*picked);
+        // A site that is being translated goes on in its language, whatever was picked for another one since.
+        if (m_previous_translation.has_value() && !any_of(languages, [&](auto const& language) { return is_same_language(language, m_previous_translation->target_language); }))
+            languages.insert(1, m_previous_translation->target_language);
+    }
     if (!m_page_language.has_value() || any_of(languages, [&](auto const& language) { return is_same_language(language, *m_page_language); })) {
+        // personal: An open page may have been offered before the language was picked.
+        if (!is_translated() && !m_target_languages.is_empty()) {
+            m_target_languages.clear();
+            did_change_state();
+        }
         if (on_complete)
             on_complete();
         return;

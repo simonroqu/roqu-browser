@@ -46,6 +46,7 @@ class QVariantAnimation;
 namespace Ladybird {
 
 class BookmarkPopover;
+class TranslationPopover;
 class BrowserWindow;
 enum class ChromeIcon;
 class MessagePopover;
@@ -259,6 +260,7 @@ private:
     void refresh_site_settings_popover();
     void show_zoom_popover(QAction& zoom_level);
     void show_translation_menu();
+    void show_translation_popover();
 
     void update_chrome_style();
     void update_tab_title();
@@ -283,6 +285,7 @@ private:
     QPointer<Popover> m_zoom_popover;
     QPointer<QMenu> m_translation_menu;
     QPointer<BookmarkPopover> m_bookmark_popover;
+    QPointer<TranslationPopover> m_translation_popover;
     QPointer<Tab> m_tab_to_activate_on_close;
     QPointer<LocationEdit> m_location_edit;
     WebContentView* m_view { nullptr };

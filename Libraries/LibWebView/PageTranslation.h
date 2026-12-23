@@ -54,6 +54,11 @@ public:
     Vector<Translator::TargetLanguage> const& target_languages() const { return m_target_languages; }
 
     WEBVIEW_API void translate_to(String const& target_language);
+    // personal: The user asks for this page to be translated, whether or not pages are offered for translation. What the
+    // language needs is downloaded first.
+    WEBVIEW_API void request_translation(String target_language);
+    // personal: Why the last request came to nothing, for the user to read.
+    WEBVIEW_API Optional<String> problem() const;
     // Shows the page as it was before it was translated, by loading it again.
     WEBVIEW_API void show_original();
     // Opens the platform's settings to download what translating into the target language needs, and translates the
@@ -97,6 +102,9 @@ private:
     ViewImplementation& m_view;
 
     Optional<String> m_page_language;
+    // personal: The user asked for this page to be translated.
+    bool m_is_requested { false };
+    bool m_request_is_answered { false };
     Vector<Translator::TargetLanguage> m_target_languages;
     Optional<String> m_target_language;
     // The site of the page that was translated, for continuing on the next page of that site.

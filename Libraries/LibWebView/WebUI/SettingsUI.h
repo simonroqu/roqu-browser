@@ -77,6 +77,8 @@ private:
     void set_new_tab_page_url(JsonValue const&);
     void set_restore_previous_session(JsonValue const&);
     void set_languages(JsonValue const&);
+    void set_offers_translation(JsonValue const&);
+    void set_translation_language(JsonValue const&);
     void set_appearance(JsonValue const&);
     void set_content_settings(JsonValue const&);
     void reset_host_setting(JsonValue const&);

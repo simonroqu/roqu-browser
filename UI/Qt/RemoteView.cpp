@@ -663,6 +663,16 @@ static String language_display_name(StringView language)
     return MUST(String::from_utf8(primary_language));
 }
 
+void RemoteView::request_translation(String target_language)
+{
+    HubConnection::the().async_view_request_translation(view_id(), target_language);
+}
+
+void RemoteView::show_original()
+{
+    HubConnection::the().async_view_show_original(view_id());
+}
+
 void RemoteView::create_translation_actions()
 {
     m_translate_action = create_action(m_action_owner, "Translate"sv);

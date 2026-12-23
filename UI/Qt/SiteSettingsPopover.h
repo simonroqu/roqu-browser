@@ -59,8 +59,12 @@ public:
     Function<void()> on_open_all_site_settings;
     Function<void()> on_report_broken_site;
     Function<void()> on_open_filter_lists;
+    // personal: The row that translates the page, which is hidden where Roqu has no translator.
+    Function<void()> on_translate_page;
+    void set_can_translate(bool can_translate) { m_translate_section->setVisible(can_translate); }
 
 private:
+    virtual void hideEvent(QHideEvent*) override;
     virtual void content_settings_changed() override;
     virtual void autoplay_settings_changed() override { update_autoplay(); }
 
@@ -104,6 +108,10 @@ private:
     PopoverSwitch* m_content_blocking_switch { nullptr };
     QPushButton* m_blocked_row { nullptr };
     QLabel* m_blocked_row_chevron { nullptr };
+    QWidget* m_translate_section { nullptr };
+    bool m_translate_once_hidden { false };
+    QLabel* m_translate_icon { nullptr };
+    QLabel* m_translate_row_chevron { nullptr };
     QToolButton* m_back_button { nullptr };
     QLabel* m_blocked_count { nullptr };
     QLabel* m_blocked_page_count { nullptr };

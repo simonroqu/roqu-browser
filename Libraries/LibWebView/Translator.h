@@ -44,6 +44,8 @@ public:
         bool higher_quality_available { false };
         // A language the pair needs is being downloaded.
         bool downloading { false };
+        // personal: The last download of a language the pair needs failed.
+        bool download_failed { false };
         // The languages of the pair the platform knows aren't installed, which may be the page's own as well as the
         // target. Empty if the platform doesn't say.
         Vector<String> languages_to_download {};
@@ -66,6 +68,13 @@ public:
 
     // Opens the platform's settings where the user downloads the languages a translation needs.
     virtual void open_language_download_settings() = 0;
+    // personal: Downloads what the pair needs, if the translator does that itself.
+    virtual void download_languages(String const& source_language, String const& target_language)
+    {
+        (void)source_language;
+        (void)target_language;
+        open_language_download_settings();
+    }
 
     // What the user knows the platform's higher-quality models as, if it has any.
     virtual Optional<StringView> higher_quality_models_name() const { return {}; }

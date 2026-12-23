@@ -17,6 +17,7 @@
 #include <QMenu>
 #include <QPushButton>
 #include <QSignalBlocker>
+#include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -288,6 +289,38 @@ SiteSettingsPopover::SiteSettingsPopover(QWidget* parent, WebView::Settings& set
     blocked_row_layout->addWidget(m_blocked_row_chevron);
     QObject::connect(m_blocked_row, &QPushButton::clicked, this, [this] { show_blocked_resources(true); });
     layout->addWidget(m_blocked_row);
+
+    // personal: Translating the page, which asks for the language next.
+    m_translate_section = new QWidget(m_site_page);
+    auto* translate_section_layout = new QVBoxLayout(m_translate_section);
+    translate_section_layout->setContentsMargins(0, 0, 0, 0);
+    translate_section_layout->setSpacing(0);
+    add_separator(*m_translate_section, *translate_section_layout, 6, 6);
+    auto* translate_row = new QPushButton(m_translate_section);
+    translate_row->setObjectName("LadybirdPopoverRow");
+    translate_row->setAccessibleName("Translate page");
+    translate_row->setFixedHeight(ROW_HEIGHT);
+    translate_row->setAttribute(Qt::WA_LayoutUsesWidgetRect);
+    auto* translate_row_layout = new QHBoxLayout(translate_row);
+    translate_row_layout->setContentsMargins(10, 0, 10, 0);
+    translate_row_layout->setSpacing(10);
+    m_translate_icon = create_icon(*translate_row);
+    m_translate_icon->setAttribute(Qt::WA_TransparentForMouseEvents);
+    translate_row_layout->addWidget(m_translate_icon);
+    auto* translate_label = new QLabel("Translate page…", translate_row);
+    translate_label->setAttribute(Qt::WA_TransparentForMouseEvents);
+    translate_row_layout->addWidget(translate_label, 1);
+    m_translate_row_chevron = new QLabel(translate_row);
+    m_translate_row_chevron->setFixedSize(12, 12);
+    m_translate_row_chevron->setAttribute(Qt::WA_TransparentForMouseEvents);
+    translate_row_layout->addWidget(m_translate_row_chevron);
+    QObject::connect(translate_row, &QPushButton::clicked, this, [this] {
+        // NB: On Wayland, a popup opened while this one fades out belongs to it, and goes away with it.
+        m_translate_once_hidden = true;
+        close();
+    });
+    translate_section_layout->addWidget(translate_row);
+    layout->addWidget(m_translate_section);
 
     add_separator(*m_site_page, *layout, 6, 2);
 
@@ -581,6 +614,17 @@ void SiteSettingsPopover::fit_to_page()
     adjustSize();
 }
 
+void SiteSettingsPopover::hideEvent(QHideEvent* event)
+{
+    Popover::hideEvent(event);
+    if (exchange(m_translate_once_hidden, false)) {
+        QTimer::singleShot(0, this, [this] {
+            if (on_translate_page)
+                on_translate_page();
+        });
+    }
+}
+
 void SiteSettingsPopover::content_settings_changed()
 {
     QSignalBlocker blocker(m_force_dark_switch);
@@ -632,6 +676,8 @@ void SiteSettingsPopover::update_icons()
     m_force_dark_icon->setPixmap(create_chrome_icon(ChromeIcon::Moon, panel.body).pixmap(QSize(16, 16), devicePixelRatioF()));
     m_content_blocking_icon->setPixmap(create_chrome_icon(ChromeIcon::ContentBlocking, panel.body).pixmap(QSize(16, 16), devicePixelRatioF()));
     m_blocked_row_chevron->setPixmap(create_chrome_icon(ChromeIcon::Forward, panel.muted).pixmap(QSize(12, 12), devicePixelRatioF()));
+    m_translate_icon->setPixmap(create_translate_icon(palette(), false).pixmap(QSize(16, 16), devicePixelRatioF()));
+    m_translate_row_chevron->setPixmap(create_chrome_icon(ChromeIcon::Forward, panel.muted).pixmap(QSize(12, 12), devicePixelRatioF()));
     m_back_button->setIcon(create_chrome_icon(ChromeIcon::Back, panel.body));
 }
 

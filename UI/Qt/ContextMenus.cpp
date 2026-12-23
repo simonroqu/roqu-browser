@@ -233,6 +233,13 @@ static QMenu& create_page_context_menu(WebContentView& view, ContextMenuRequest 
         });
     }
     menu->addSeparator();
+    if (is_about_page && view.state().translation_available) {
+        add_menu_action(*menu, "Translate Page…"sv, on_view(view_id, [](RemoteView& view) {
+            if (view.on_request_translation)
+                view.on_request_translation();
+        }));
+        menu->addSeparator();
+    }
     add_text_edit_actions(*menu, view_id, request.is_editable, request.selected_text.has_value());
     menu->addSeparator();
     add_search_action(*menu, view_id, request.selected_text);

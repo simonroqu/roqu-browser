@@ -524,6 +524,10 @@ ViewState View::current_state() const
         auto& translation = const_cast<View&>(*this).page_translation();
         state.is_translated = translation.is_translated();
         state.translation_offered = translation.is_offered();
+        // personal: Roqu's own translator, with the language to suggest and why the last request came to nothing.
+        state.translation_available = Application::the().translator() && !Application::the().ui_has_translator();
+        state.translation_language = Application::settings().translation_language().value_or(Application::settings().languages().first());
+        state.translation_problem = translation.problem();
         for (auto const& target : translation.target_languages()) {
             state.translation_targets.append({
                 .language = target.language,

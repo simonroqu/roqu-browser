@@ -81,6 +81,7 @@ public:
     void did_show_permission_prompt(WebView::PermissionPromptRequest const& request) { HubConnection::the().async_view_did_show_permission_prompt(view_id(), request); }
     void did_choose_permission_prompt_device(WebView::PermissionPromptRequest const& request, ByteString const& device_id) { HubConnection::the().async_view_did_choose_permission_prompt_device(view_id(), request, device_id); }
     u64 view_id() const { return m_view_id; }
+    Hub::ViewState const& state() const { return m_state; }
     pid_t web_content_pid() const { return m_state.web_content_pid; }
     URL::URL url() const { return m_state.url; }
     URL::URL const& displayed_url() const { return m_state.displayed_url; }
@@ -250,6 +251,8 @@ public:
     QAction& reset_zoom_action() { return *m_reset_zoom_action; }
     QAction& copy_link_to_highlight_action() { return *m_copy_link_to_highlight_action; }
     QAction& translate_action() { return *m_translate_action; }
+    void request_translation(String target_language);
+    void show_original();
     void populate_translation_menu(QMenu&) const;
     void update_action_icons();
 
@@ -454,6 +457,8 @@ public:
     decltype(Hub::View::on_request_accept_dialog) on_request_accept_dialog;
     decltype(Hub::View::on_request_website_issue_report) on_request_website_issue_report;
     decltype(Hub::View::on_request_screenshot) on_request_screenshot;
+    // personal: The user wants to translate the page, and picks a language next.
+    Function<void()> on_request_translation;
     decltype(Hub::View::on_request_dismiss_dialog) on_request_dismiss_dialog;
     decltype(Hub::View::on_accessibility_tree_received) on_accessibility_tree_received;
     decltype(Hub::View::on_accessibility_tree_changed) on_accessibility_tree_changed;

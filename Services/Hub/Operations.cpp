@@ -487,6 +487,11 @@ void hub_view_translate_to(View* view, Arguments::ViewTranslateTo& arguments)
     view->page_translation().translate_to(target_language);
 }
 
+void hub_view_request_translation(View* view, Arguments::ViewRequestTranslation& arguments)
+{
+    view->page_translation().request_translation(move(arguments.target_language));
+}
+
 void hub_view_show_original(View* view)
 {
     view->page_translation().show_original();

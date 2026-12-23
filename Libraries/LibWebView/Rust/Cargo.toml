@@ -17,13 +17,18 @@ ak = { path = "../../../AK/Rust" }
 getrandom = "0.4"
 ladybird_allocator = { path = "../../RustAllocator", optional = true }
 libcompress_rust = { path = "../../LibCompress/Rust" }
+flate2 = "1"
+fxtranslate = { version = "0.5", default-features = false, features = ["fast"] }
 libcrypto_rust = { path = "../../LibCrypto/Rust" }
 libhttp_rust = { path = "../../LibHTTP/Rust" }
 libwebcommon_rust = { path = "../../LibWebCommon/Rust" }
 liburl_rust = { path = "../../LibURL/Rust", default-features = false }
 rustc-demangle = "0.1"
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
+sha2 = "0.10"
 spellbook = "0.4"
+tinyjson = "2"
+whatlang = "0.18"
 
 [dev-dependencies]
 libcrypto_rust = { path = "../../LibCrypto/Rust", features = ["link-openssl"] }

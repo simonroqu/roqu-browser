@@ -670,6 +670,7 @@ impl Handler for Rc<Service> {
 
     view_commands! { with_traversable {
         view_translate_to => ViewTranslateTo,
+        view_request_translation => ViewRequestTranslation,
         view_show_original => ViewShowOriginal,
         view_download_translation_languages => ViewDownloadTranslationLanguages,
         view_prefer_higher_quality_translation => ViewPreferHigherQualityTranslation,

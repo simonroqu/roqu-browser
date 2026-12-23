@@ -6,6 +6,8 @@ const languagesDialog = document.querySelector("#languages-dialog");
 const languagesList = document.querySelector("#languages-list");
 const languagesSelect = document.querySelector("#languages-select");
 const languagesSettings = document.querySelector("#languages-settings");
+const offersTranslation = document.querySelector("#offers-translation");
+const translationLanguage = document.querySelector("#translation-language");
 
 let LANGUAGES = [];
 
@@ -15,6 +17,8 @@ function loadSettings(settings) {
     }
 
     LANGUAGES = settings.languages;
+    offersTranslation.checked = settings.offersTranslation;
+    translationLanguage.value = settings.translationLanguage ?? "";
 
     if (languagesDialog.open) {
         showLanguages();
@@ -48,6 +52,17 @@ function loadLanguages() {
 
         languagesSelect.add(option);
     }
+
+    // personal: the languages there are translation models for (LANGUAGES in translation.rs, and English).
+    const names = new Intl.DisplayNames([], { type: "language" });
+    const translationLanguages = (
+        "af ar az be bg bn bs ca cs da de el en es et eu fa fi fr gl gu he hi hr hu id is it ja kn ko lt lv ml mr ms " +
+        "nb nl pl pt ro ru sk sl sq sr sv ta te th tl tr ug uk ur vi zh-Hans zh-Hant"
+    )
+        .split(" ")
+        .map(language => new Option(names.of(language), language))
+        .sort((a, b) => a.text.localeCompare(b.text));
+    translationLanguage.replaceChildren(new Option("Website languages", ""), ...translationLanguages);
 }
 
 function showLanguages() {
@@ -133,6 +148,14 @@ languagesAdd.addEventListener("click", () => {
 
     LANGUAGES.push(language);
     saveLanguages();
+});
+
+offersTranslation.addEventListener("change", () => {
+    ladybird.sendMessage("setOffersTranslation", offersTranslation.checked);
+});
+
+translationLanguage.addEventListener("change", () => {
+    ladybird.sendMessage("setTranslationLanguage", translationLanguage.value);
 });
 
 languagesClose.addEventListener("click", () => {

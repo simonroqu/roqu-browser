@@ -41,6 +41,7 @@
 #include <UI/Qt/SuggestionProvider.h>
 #include <UI/Qt/SystemAppearance.h>
 #include <UI/Qt/Theme.h>
+#include <UI/Qt/TranslationPopover.h>
 
 #include <QAction>
 #include <QApplication>
@@ -440,7 +441,10 @@ void Tab::initialize(Optional<u64> hub_view_id)
             emit url_changed();
         if (previous_state.page_mute_state != view().page_mute_state() || previous_state.page_volume != view().page_volume())
             emit audio_state_changed(tab_index());
+        if (view().state().translation_problem.has_value() && previous_state.translation_problem != view().state().translation_problem && isVisible())
+            show_translation_popover();
     };
+    view().on_request_translation = [this] { show_translation_popover(); };
 
     view().on_media_session_change = [this](auto const& previous_state) {
         auto was_playing = previous_state.has_value() && previous_state->playback_state == Web::Bindings::MediaSessionPlaybackState::Playing;
@@ -1373,8 +1377,29 @@ void Tab::update_chrome_style()
     m_is_updating_chrome_style = false;
 }
 
+void Tab::show_translation_popover()
+{
+    if (!m_translation_popover) {
+        m_translation_popover = new TranslationPopover(this);
+        m_translation_popover->on_translate = [this](String language) { view().request_translation(AK::move(language)); };
+        m_translation_popover->on_show_original = [this] { view().show_original(); };
+        m_location_edit->follow_translation_menu(*m_translation_popover);
+    }
+    m_translation_popover->update_chrome_style(palette());
+    m_translation_popover->set_state(view().state());
+    auto& translate_button = m_location_edit->translate_button();
+    auto& anchor = translate_button.isVisible() ? translate_button : m_location_edit->trailing_action_button();
+    move_popover_below(*m_translation_popover, anchor);
+    m_translation_popover->show();
+    move_popover_below(*m_translation_popover, anchor);
+}
+
 void Tab::show_translation_menu()
 {
+    if (view().state().translation_available) {
+        show_translation_popover();
+        return;
+    }
     if (!m_translation_menu) {
         m_translation_menu = new QMenu("Translation", this);
         view().populate_translation_menu(*m_translation_menu);
@@ -1446,7 +1471,7 @@ void Tab::show_bookmark_popover()
 
 void Tab::close_popovers()
 {
-    for (auto* popover : { static_cast<QWidget*>(m_private_session_popover), static_cast<QWidget*>(m_site_settings_popover), static_cast<QWidget*>(m_zoom_popover), static_cast<QWidget*>(m_bookmark_popover) }) {
+    for (auto* popover : { static_cast<QWidget*>(m_private_session_popover), static_cast<QWidget*>(m_site_settings_popover), static_cast<QWidget*>(m_zoom_popover), static_cast<QWidget*>(m_bookmark_popover), static_cast<QWidget*>(m_translation_popover) }) {
         if (popover)
             popover->close();
     }
@@ -1490,6 +1515,7 @@ void Tab::show_site_settings_popover()
         m_site_settings_popover->on_open_filter_lists = [this] {
             m_window->new_tab_from_url(URL::Parser::basic_parse("about:settings#blocking"sv).release_value(), Web::HTML::ActivateTab::Yes, BrowserWindow::TabLocation::after_current_tab());
         };
+        m_site_settings_popover->on_translate_page = [this] { show_translation_popover(); };
         // A change reaches every page of the site at once, and the panel shows it right away. It applies to the site
         // the panel was opened for, as the tab may move on to another while a menu of the panel is open.
         m_site_settings_popover->on_permission_change = [this](Web::Permissions::PermissionName name, Optional<WebView::PermissionDecision> decision) {
@@ -1503,6 +1529,7 @@ void Tab::show_site_settings_popover()
     }
 
     m_site_settings_popover->update_chrome_style(palette());
+    m_site_settings_popover->set_can_translate(view().state().translation_available);
     if (origin.is_opaque()) {
         // NB: The popover no longer shows the site it was last opened for.
         m_site_settings_popover_origin = {};

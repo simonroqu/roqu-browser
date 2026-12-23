@@ -221,6 +221,12 @@ void SettingsUI::register_interfaces()
     register_interface("setLanguages"sv, [this](auto const& data) {
         set_languages(data);
     });
+    register_interface("setOffersTranslation"sv, [this](auto const& data) {
+        set_offers_translation(data);
+    });
+    register_interface("setTranslationLanguage"sv, [this](auto const& data) {
+        set_translation_language(data);
+    });
     register_interface("resetHostSetting"sv, [this](auto const& data) {
         reset_host_setting(data);
     });
@@ -518,6 +524,20 @@ void SettingsUI::set_languages(JsonValue const& languages)
 {
     auto parsed_languages = Settings::parse_json_languages(languages);
     Application::settings().set_languages(move(parsed_languages));
+}
+
+void SettingsUI::set_offers_translation(JsonValue const& offers_translation)
+{
+    if (offers_translation.is_bool())
+        Application::settings().set_offers_translation(offers_translation.as_bool());
+}
+
+void SettingsUI::set_translation_language(JsonValue const& language)
+{
+    // Only a language tag, or nothing for the website languages.
+    if (!language.is_string() || language.as_string().bytes().size() > 16 || !all_of(language.as_string().bytes_as_string_view(), [](auto c) { return is_ascii_alphanumeric(c) || c == '-'; }))
+        return;
+    Application::settings().set_translation_language(language.as_string().is_empty() ? Optional<String> {} : language.as_string());
 }
 
 void SettingsUI::set_appearance(JsonValue const& appearance)

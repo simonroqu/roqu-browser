@@ -23,6 +23,7 @@
 #include <LibWebView/Application.h>
 #include <LibWebView/BrowsingSession.h>
 #include <LibWebView/Settings.h>
+#include <LibWebView/Translator.h>
 #include <LibWebView/Utilities.h>
 
 namespace WebView {
@@ -37,6 +38,8 @@ static constexpr auto DEVTOOLS_DOCK_KEY = "devtoolsDock"sv;
 static constexpr auto SPELLING_ENABLED_KEY = "enabled"sv;
 static constexpr auto SPELLING_LANGUAGES_KEY = "languages"sv;
 static constexpr auto TRANSLATION_PREFERS_HIGHER_QUALITY_KEY = "translationPrefersHigherQuality"sv;
+static constexpr auto OFFERS_TRANSLATION_KEY = "offersTranslation"sv;
+static constexpr auto TRANSLATION_LANGUAGE_KEY = "translationLanguage"sv;
 
 static constexpr auto APPEARANCE_KEY = "appearance"sv;
 static constexpr auto SHOW_ALL_TABS_BUTTON_KEY = "showAllTabsButton"sv;
@@ -559,6 +562,8 @@ void Settings::load_from_json(JsonValue const& json_value)
     }
 
     m_translation_prefers_higher_quality = json.get_bool(TRANSLATION_PREFERS_HIGHER_QUALITY_KEY).value_or(false);
+    m_offers_translation = json.get_bool(OFFERS_TRANSLATION_KEY).value_or(false);
+    m_translation_language = json.get_string(TRANSLATION_LANGUAGE_KEY).copy();
 
     if (auto appearance = json.get(APPEARANCE_KEY); appearance.has_value())
         m_appearance = parse_appearance(*appearance);
@@ -991,6 +996,9 @@ JsonValue Settings::serialize_json() const
     settings.set(SPELLING_KEY, move(spelling));
     settings.set(DEVTOOLS_DOCK_KEY, m_devtools_dock);
     settings.set(TRANSLATION_PREFERS_HIGHER_QUALITY_KEY, m_translation_prefers_higher_quality);
+    settings.set(OFFERS_TRANSLATION_KEY, m_offers_translation);
+    if (m_translation_language.has_value())
+        settings.set(TRANSLATION_LANGUAGE_KEY, *m_translation_language);
 
     JsonObject appearance;
     appearance.set(SHOW_ALL_TABS_BUTTON_KEY, m_appearance.show_all_tabs_button);
@@ -1330,6 +1338,27 @@ void Settings::set_translation_prefers_higher_quality(bool translation_prefers_h
 {
     m_translation_prefers_higher_quality = translation_prefers_higher_quality;
     persist_settings();
+}
+
+// The open pages are offered for translation, or into other languages, as when a language was downloaded.
+static void did_change_translation_offers()
+{
+    if (auto* translator = Application::the().translator(); translator && translator->on_languages_changed)
+        translator->on_languages_changed();
+}
+
+void Settings::set_offers_translation(bool offers_translation)
+{
+    m_offers_translation = offers_translation;
+    persist_settings();
+    did_change_translation_offers();
+}
+
+void Settings::set_translation_language(Optional<String> language)
+{
+    m_translation_language = move(language);
+    persist_settings();
+    did_change_translation_offers();
 }
 
 Appearance Settings::parse_appearance(JsonValue const& settings)

@@ -142,6 +142,7 @@ CUSTOM_VIEW_CALLS = {
     "load_navigation",
     "decline_discard",
     "translate_to",
+    "request_translation",
     "show_original",
     "download_translation_languages",
     "prefer_higher_quality_translation",
