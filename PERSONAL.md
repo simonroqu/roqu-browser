@@ -5,7 +5,7 @@ Changes to this list are their own commits and are not listed here.
 
 ## Status
 - **Base (upstream release):** `2026.50.2` (`d43b0f6e`)
-- **Last checked release:** `2026.51.1` (2026.51.x is cut from master before 2026.50.0's last commits, so it doesn't contain the base)
+- **Last checked release:** `2026.52.0` (like 2026.51.x, it doesn't contain the base)
 
 ## Own repo
 - **GitHub:** https://github.com/simonroqu/roqu-browser (public, not a GitHub fork, but with Ladybird's full history), branch `personal` → `main` there.
@@ -324,6 +324,38 @@ Changes to this list are their own commits and are not listed here.
 - **Files:** `Meta/personal/install-windows.ps1`, `Meta/CMake/innosetup_register_browser.iss`, `Meta/CMake/cpack_project_config.cmake`, `Libraries/LibWebView/DefaultBrowserWindows.{h,cpp}`, `Libraries/LibWebView/Application.cpp` (`create_default_browser`), `Services/Hub/Application.cpp` (the Hub runs in the browser's process on Windows), `Libraries/LibWebView/WebUI/SettingsUI.cpp` (reads the status again when the page loads).
 - **Needs:** Inno Setup (`winget install JRSoftware.InnoSetup`) besides the Windows build tools; the 64-bit CMake and Ninja, since the CMake that comes with Visual Studio runs as 32 bit and vcpkg then takes the machine for x86.
 - **Limits:** Only the installed browser can be the default; one run from `Build` says it can't. After choosing it in Windows, the settings page shows it once it loads again. The installer refuses to run while the installed browser is open. Run the install script from a normal terminal: run from inside a sandboxed or packaged app (such as the Claude desktop app), its registry entries land in that app's private copy of the registry, and neither Windows nor the browser started from the Start menu sees them.
+
+### Mini player and a volume for each tab
+- **Commits:** `82a6cac4`
+- **What:** A tab that plays something in the background shows a small player at the bottom of the sidebar: play/pause, seek, go to the tab, close. With several such tabs it is the topmost one's. It stays while paused, until closed. The collapsed sidebar only has room for the play button. The mouse wheel over a tab's speaker sets how loud the tab is (5 % a step); its tooltip shows the volume.
+- **Files:** `UI/Qt/MiniPlayer.{h,cpp}` (new), `UI/Qt/TabBar.{h,cpp}`, `UI/Qt/Tab.{h,cpp}`, `UI/Qt/BrowserWindow.cpp`, `UI/Qt/RemoteView.{h,cpp}`, `Libraries/LibWebView/MediaSessionCoordinator.{h,cpp}`, `Services/AudioServer/` (the volume is applied to everything a tab plays).
+- **Tunable:** the constants at the top of `MiniPlayer.cpp`.
+
+### Translating pages (local)
+- **Commits:** `c8f6f518`
+- **What:** Upstream translates with macOS' translator only. Elsewhere Roqu brings its own: Firefox's models, run on this computer. A language pair is downloaded once from Mozilla's public model storage; no text of a page is sent anywhere. Nothing is translated until the user picks a language and confirms: page context menu, "Translate page…" in the site settings, or the address field's button.
+- **Switch:** Settings → Languages; `offersTranslation` (bool, default off) offers it on pages in another language, `translationLanguage` is the language to suggest.
+- **Files:** `Libraries/LibWebView/Rust/src/translation.rs` (new), `Libraries/LibWebView/LocalTranslator.{h,cpp}` (new), `Libraries/LibWebView/PageTranslation.{h,cpp}`, `UI/Qt/TranslationPopover.{h,cpp}` (new), `UI/Qt/SiteSettingsPopover.{h,cpp}`, `Services/Hub/main.cpp`.
+- **Needs:** the crates `fxtranslate`, `whatlang`, `flate2` and `sha2`; after changing them, regenerate `Meta/CMake/flatpak/cargo-sources.json`.
+- **Test:** the crate's tests; with `ROQU_TRANSLATION_MODELS` (a folder with en-de, fr-en and en-da) and `ROQU_TRANSLATION_LIST` (Mozilla's `models.json`) they run real models too.
+
+### Long drop-down lists in Roqu's design
+- **Commits:** `c96eaee9`
+- **What:** Lists too long for a menu are drawn like Roqu's menus with a thin scroll bar, on pages and in the bookmark popover, instead of in the system's style.
+- **Files:** `UI/Qt/SelectDropdown.cpp`, `UI/Qt/ChromeStyle.{h,cpp}` (`popup_list_style_sheet`), `UI/Qt/BookmarkDialog.cpp`.
+
+### Style sheets in the body hold back what follows
+- **Commits:** `baead2f1`
+- **What:** The parser waits for a style sheet in the body (`<link>` or `<style>` with `@import`), so what follows isn't painted without its styles and then moved. What is before it is painted meanwhile.
+- **Files:** `Libraries/LibWeb/HTML/Parser/HTMLParser.{h,cpp}` (`wait_for_style_sheet_in_body`), `Libraries/LibWeb/HTML/Parser/Rust/src/parser.rs`, `Libraries/LibWeb/HTML/HTMLLinkElement.cpp`, `Libraries/LibWeb/DOM/StyleElementBase.cpp`.
+- **Test:** `Tests/LibWeb/Text/input/HTML/style-sheet-in-body-holds-back-what-follows.html`.
+
+### Scroll anchoring
+- **Commits:** `7f906e61`
+- **What:** When content above what the user reads changes its size (an image or an ad loads), the page scrolls along, so that it stays in place. New CSS property `overflow-anchor`.
+- **Files:** `Libraries/LibWeb/Rust/src/painting/scroll_anchor.rs` (new, picks the box), `Libraries/LibWeb/HTML/LocalNavigable.cpp` (`adjust_viewport_scroll_offset_after_layout`), `Libraries/LibWeb/HTML/EventLoop/EventLoop.cpp`, `Libraries/LibWeb/CSS/{Properties,Enums}.json`.
+- **Limits:** Only the page itself, not scrollable boxes in it. Not at the top of the page, and not on pages with scroll snapping.
+- **Test:** `Tests/LibWeb/Text/input/scroll-anchoring.html`.
 
 ## Local build fixes
 

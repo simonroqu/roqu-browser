@@ -19,6 +19,8 @@ Browser adds its own name, logo and a few features on top, and follows Ladybird'
   sites right below it.
 - **Sidebar:** the vertical tab sidebar can sit on the right, collapses without a top bar, and has bigger tabs.
 - **Pinned tabs** load only when you click them.
+- **Mini player** in the sidebar for what plays in a background tab, and a volume for each tab.
+- **Translation** of pages on your own computer, on Linux and Windows too.
 - **Bookmarks** in menus open in a new tab on middle click.
 - **User scripts** (`*.user.js`, run at document start) and **skipping YouTube ads**.
 - **Password manager** with import and autofill.
