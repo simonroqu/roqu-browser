@@ -53,7 +53,13 @@ public:
     void handle_action_for_view(u64 view_id, Web::Bindings::MediaSessionAction, Optional<double> seek_offset = {}, Optional<double> seek_time = {}, Optional<bool> fast_seek = {});
     Function<void(MediaSessionSource, Web::Bindings::MediaSessionAction, Optional<double>, Optional<double>, Optional<bool>)> on_action;
 
+    // personal: Tells the browser's own player of a view's media session. Unlike what the platform is given, a private
+    //           view's session keeps its metadata, as it doesn't leave the view's window.
+    Function<void(u64 view_id, Optional<Web::MediaSession::MediaSessionState> const&)> on_view_state_change;
+
 private:
+    void report_view_state(u64 view_id);
+
     struct SourceState {
         MediaSessionSource source;
         Web::MediaSession::MediaSessionState state;

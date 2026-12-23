@@ -35,6 +35,7 @@ add_library(ladybird_impl STATIC
     CrashReportReviewWidget.cpp
     DevToolsBanner.cpp
     ElidedLabel.cpp
+    MiniPlayer.cpp
     EventLoopImplementationQt.cpp
     EventLoopImplementationQtEventTarget.cpp
     ExtensionInstall.cpp

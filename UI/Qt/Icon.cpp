@@ -403,6 +403,10 @@ static constexpr auto WARNING_ICON_PATH = "M7.5 1.5l6.5 12H1zM7.5 5.5v4M7.5 11.5
 static constexpr auto SEARCH_ICON_PATH = "M6.5 1.5a5 5 0 1 1 0 10a5 5 0 1 1 0-10zM10.5 10.5l4 4"sv;
 static constexpr auto ZOOM_OUT_ICON_PATH = "M2.5 7.5h10"sv;
 static constexpr auto PAUSE_ICON_PATH = "M5.5 3.5v9M10.5 3.5v9"sv;
+static constexpr auto PLAY_ICON_PATH = "M5.5 3.5v9l7-4.5z"sv;
+static constexpr auto PREVIOUS_TRACK_ICON_PATH = "M4.5 3.5v9M12.5 3.5v9l-6-4.5z"sv;
+static constexpr auto NEXT_TRACK_ICON_PATH = "M11.5 3.5v9M3.5 3.5v9l6-4.5z"sv;
+static constexpr auto PICTURE_IN_PICTURE_ICON_PATH = "M6.5 12.5h-4a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v3M9.5 9.5h5v4h-5z"sv;
 static constexpr auto GLOBE_ICON_PATH = "M7.5 1.5a6 6 0 1 1 0 12a6 6 0 1 1 0-12zM1.5 7.5h12M7.5 1.5c-2 1.6-3 3.6-3 6s1 4.4 3 6M7.5 1.5c2 1.6 3 3.6 3 6s-1 4.4-3 6"sv;
 static constexpr auto MOON_ICON_PATH = "M13.39 9.15A6 6 0 1 1 6.54 2.08a5 5 0 0 0 6.85 7.07z"sv;
 static constexpr auto DOCUMENT_ICON_PATH = "M3.5 1.5h5l4 4v9h-9zM8.5 1.5v4h4"sv;
@@ -512,6 +516,14 @@ static StringView chrome_icon_path(ChromeIcon icon)
         return WARNING_ICON_PATH;
     case ChromeIcon::Pause:
         return PAUSE_ICON_PATH;
+    case ChromeIcon::Play:
+        return PLAY_ICON_PATH;
+    case ChromeIcon::PreviousTrack:
+        return PREVIOUS_TRACK_ICON_PATH;
+    case ChromeIcon::NextTrack:
+        return NEXT_TRACK_ICON_PATH;
+    case ChromeIcon::PictureInPicture:
+        return PICTURE_IN_PICTURE_ICON_PATH;
     case ChromeIcon::Feedback:
         return FEEDBACK_ICON_PATH;
     case ChromeIcon::Extensions:

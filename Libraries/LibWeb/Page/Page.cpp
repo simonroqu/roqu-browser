@@ -2588,12 +2588,14 @@ void Page::toggle_media_fullscreen_state()
 
 void Page::toggle_media_picture_in_picture_state()
 {
-    auto* video_element = as_if<HTML::HTMLVideoElement>(media_context_menu_element().ptr());
-    if (!video_element)
-        return;
+    if (auto* video_element = as_if<HTML::HTMLVideoElement>(media_context_menu_element().ptr()))
+        toggle_picture_in_picture(*video_element);
+}
 
-    auto& document = video_element->document();
-    if (video_element->is_picture_in_picture_element()) {
+void Page::toggle_picture_in_picture(HTML::HTMLVideoElement& video_element)
+{
+    auto& document = video_element.document();
+    if (video_element.is_picture_in_picture_element()) {
         picture_in_picture_controller().enqueue_exit(document, nullptr);
         return;
     }
@@ -2604,7 +2606,7 @@ void Page::toggle_media_picture_in_picture_state()
     // The request is the page's own, so a page that has changed since the menu opened can still reject it.
     auto promise = WebIDL::create_promise_for(document.relevant_settings_object());
     WebIDL::mark_promise_as_handled(promise);
-    video_element->request_picture_in_picture(promise);
+    video_element.request_picture_in_picture(promise);
 }
 
 void Page::toggle_media_controls_state()

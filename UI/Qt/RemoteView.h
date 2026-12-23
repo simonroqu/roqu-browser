@@ -207,6 +207,12 @@ public:
     void commit_text_from_input_method(Utf16String const& text, i32 replacement_start = 0, i32 replacement_length = 0) { HubConnection::the().async_view_commit_text_from_input_method(view_id(), text, replacement_start, replacement_length); }
     InputMethodState const& input_method_state() const { return m_state.input_method_state; }
     Web::HTML::MuteState page_mute_state() const { return m_state.page_mute_state; }
+    float page_volume() const { return m_state.page_volume; }
+    void set_page_volume(float volume) { HubConnection::the().async_view_set_page_volume(view_id(), volume); }
+    // personal: What the page plays, if it plays something that can be controlled.
+    Optional<Web::MediaSession::MediaSessionState> const& media_session() const { return m_media_session; }
+    void set_media_session(Optional<Web::MediaSession::MediaSessionState>);
+    void media_session_action(Web::Bindings::MediaSessionAction action, Optional<double> seek_time = {}) { HubConnection::the().async_view_media_session_action(view_id(), action, seek_time); }
     void toggle_page_mute_state() { HubConnection::the().async_view_toggle_page_mute_state(view_id()); }
     bool tab_indicator_visible(WebView::TabIndicator indicator) const
     {
@@ -341,6 +347,7 @@ private:
     void update_bookmark_icon(bool is_bookmarked);
     void update_translation_icon();
 
+    Optional<Web::MediaSession::MediaSessionState> m_media_session;
     QWidget& m_widget;
     QObject m_action_owner;
     QAction* m_navigate_back_action { nullptr };
@@ -476,6 +483,7 @@ public:
     decltype(Hub::View::on_show_passkey_message) on_show_passkey_message;
     decltype(Hub::View::on_tab_indicator_change) on_tab_indicator_change;
     Function<void(Hub::ViewState const& previous_state)> on_state_change;
+    Function<void(Optional<Web::MediaSession::MediaSessionState> const& previous_state)> on_media_session_change;
     decltype(Hub::View::on_request_file_picker) on_request_file_picker;
     decltype(Hub::View::on_show_validation_message) on_show_validation_message;
     decltype(Hub::View::on_request_select_dropdown) on_request_select_dropdown;

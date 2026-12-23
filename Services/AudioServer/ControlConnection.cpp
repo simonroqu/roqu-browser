@@ -62,4 +62,9 @@ void ControlConnection::unmute_playback_group(u64 tab_id, Audio::PlaybackGroupId
     Tabs::the().set_playback_group_mute_state(tab_id, group, Audio::PlaybackGroupMuteState::Unmuted);
 }
 
+void ControlConnection::set_playback_group_volume(u64 tab_id, Audio::PlaybackGroupId group, float volume)
+{
+    Tabs::the().set_playback_group_volume(tab_id, group, volume);
+}
+
 }

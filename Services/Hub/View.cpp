@@ -539,6 +539,7 @@ ViewState View::current_state() const
     }
     state.input_method_state = input_method_state();
     state.page_mute_state = page_mute_state();
+    state.page_volume = page_volume();
     state.plays_audio_indicator_visible = tab_indicator_visible(WebView::TabIndicator::PlayingAudio);
     state.uses_location_indicator_visible = tab_indicator_visible(WebView::TabIndicator::UsingLocation);
     state.uses_microphone_indicator_visible = tab_indicator_visible(WebView::TabIndicator::UsingMicrophone);

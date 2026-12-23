@@ -670,6 +670,9 @@ public:
     Web::HTML::MuteState page_mute_state() const { return m_mute_state; }
     void toggle_page_mute_state();
     void set_page_mute_state(Web::HTML::MuteState);
+    // personal: How loud the user wants the tab, from 0 to 1, whatever its pages set their own players to.
+    float page_volume() const { return m_page_volume; }
+    void set_page_volume(float);
 
     // The tab plays audio while the AudioServer has recently heard any page of it.
     void update_audibility(Badge<WebContentPage>) { update_audibility(); }
@@ -1448,6 +1451,7 @@ protected:
     Web::ScreenWakeLockState m_screen_wake_lock_state { Web::ScreenWakeLockState::Released };
 
     Web::HTML::MuteState m_mute_state { Web::HTML::MuteState::Unmuted };
+    float m_page_volume { 1 };
 
     CanonicalTraversable* m_top_level_traversable { nullptr };
     bool m_reports_session_history { false };

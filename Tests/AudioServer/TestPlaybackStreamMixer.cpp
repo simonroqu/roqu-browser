@@ -618,6 +618,24 @@ TEST_CASE(a_group_is_measured_after_its_streams_gain_and_muted_or_not)
     EXPECT(fixture.audibility_reports == Vector<AudibilityReport> { { AUTHORIZED_GROUP, AUDIBLE } });
 }
 
+TEST_CASE(a_group_plays_at_its_volume_and_is_measured_at_full_volume)
+{
+    MixerFixture fixture;
+    auto client = fixture.add_client(1);
+    EXPECT_EQ(client.try_push(constant_frames(128, 1.0f)), 128u);
+    fixture.mixer->resume_client(1);
+
+    fixture.mixer->set_group_volume(AUTHORIZED_GROUP, 0.25f);
+    fixture.expect_render_of(32, 0.25f);
+    fixture.mixer->set_group_volume(AUTHORIZED_GROUP, 0);
+    fixture.expect_render_of(32, 0.0f);
+    fixture.pump();
+    EXPECT(fixture.audibility_reports == Vector<AudibilityReport> { { AUTHORIZED_GROUP, AUDIBLE } });
+    // The user can only turn a tab down.
+    fixture.mixer->set_group_volume(AUTHORIZED_GROUP, 3);
+    fixture.expect_render_of(32, 1.0f);
+}
+
 TEST_CASE(groups_too_quiet_on_their_own_are_audible_while_their_total_is)
 {
     MixerFixture fixture;

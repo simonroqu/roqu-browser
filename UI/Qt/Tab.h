@@ -110,6 +110,12 @@ public:
     bool is_loaded() const { return m_view != nullptr; }
     bool is_pointer_over_link() const { return !m_hover_text.isEmpty(); }
 
+    // personal: Whether the tab played something when it was left, or started to play since, so that the mini player
+    //           offers to control it. It stays so while paused, until the user closes the player.
+    bool has_background_media() const { return m_has_background_media; }
+    void set_has_background_media(bool has_background_media) { m_has_background_media = has_background_media; }
+    bool is_playing_media() const;
+
     // personal: Roqu's own DevTools (about:devtools), docked below the page. Opening them the first time attaches them
     // to the page; hiding them keeps what they collected.
     void toggle_devtools();
@@ -218,6 +224,7 @@ signals:
     void title_changed(int id, QString const&);
     void favicon_changed(int id, QIcon const&);
     void audio_state_changed(int id);
+    void media_session_changed();
     void capture_in_use_changed();
     void loading_changed();
     void performance_stats_changed();
@@ -326,6 +333,7 @@ private:
 
     bool m_window_is_closing { false };
     bool m_is_pinned { false };
+    bool m_has_background_media { false };
 
     Optional<SessionTabId> m_session_tab_id;
     Optional<DeferredTab> m_deferred_tab;

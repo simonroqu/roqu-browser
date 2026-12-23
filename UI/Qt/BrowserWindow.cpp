@@ -2145,6 +2145,10 @@ void BrowserWindow::update_tab_audio_button(Tab& tab)
         connect(button, &QPushButton::clicked, this, [&tab]() {
             tab.view().toggle_page_mute_state();
         });
+        // personal: The wheel over the speaker sets how loud the tab is.
+        button->on_scroll = [&tab](double steps) {
+            tab.view().set_page_volume(clamp(tab.view().page_volume() + static_cast<float>(steps * 0.05), 0.0f, 1.0f));
+        };
         tab_bar->set_tab_audio_button(index, button);
         m_tabs_container->update_tab_button_visibility();
     }
@@ -2170,7 +2174,7 @@ QString BrowserWindow::tool_tip_for_page_mute_state(Tab& tab) const
     case Web::HTML::MuteState::Muted:
         return "Unmute tab";
     case Web::HTML::MuteState::Unmuted:
-        return "Mute tab";
+        return QString("Mute tab (volume %1%, scroll to change)").arg(qRound(tab.view().page_volume() * 100));
     }
 
     VERIFY_NOT_REACHED();

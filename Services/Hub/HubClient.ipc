@@ -377,6 +377,7 @@ struct Hub::ViewState {
     WebView::ContentBlockingSnapshot content_blocking_snapshot;
     WebView::ViewImplementation::InputMethodState input_method_state;
     Web::HTML::MuteState page_mute_state;
+    float page_volume;
     bool plays_audio_indicator_visible;
     bool uses_location_indicator_visible;
     bool uses_microphone_indicator_visible;
@@ -588,6 +589,7 @@ endpoint HubClient
     view_show_validation_message(u64 view_id, Gfx::IntPoint position, Utf16String message) =|
     view_close_select_dropdown(u64 view_id) =|
     view_request_select_dropdown(u64 view_id, u64 request_id, Gfx::IntRect select_rect, float item_font_size, Vector<Web::HTML::SelectItem> items) =|
+    view_media_session_changed(u64 view_id, Optional<Web::MediaSession::MediaSessionState> state) =|
     view_picture_in_picture_control_activated(u64 view_id, Compositing::PictureInPictureControl control) =|
     view_find_in_page(u64 view_id, size_t current_match_index, Optional<size_t> total_match_count) =|
     view_page_background_color_change(u64 view_id, Gfx::Color color) =|

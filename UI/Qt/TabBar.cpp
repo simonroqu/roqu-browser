@@ -33,6 +33,7 @@
 #endif
 #include <UI/Qt/HiddenPageSizing.h>
 #include <UI/Qt/Menu.h>
+#include <UI/Qt/MiniPlayer.h>
 #include <UI/Qt/Motion.h>
 #include <UI/Qt/Popover.h>
 #include <UI/Qt/StringUtils.h>
@@ -584,7 +585,7 @@ static QColor horizontal_tab_separator(QPalette const& palette)
 }
 
 // In the sidebar, the selected tab is raised: a card in the toolbar's color, with a fine outline and a soft shadow.
-static void paint_selected_vertical_tab(QPainter& painter, QPalette const& palette, QRectF const& shape_rect, qreal radius)
+void paint_selected_vertical_tab(QPainter& painter, QPalette const& palette, QRectF const& shape_rect, qreal radius)
 {
     // personal: On liquid glass, the selected tab is a frosted glass button.
     if (Theme::is_liquid_glass()) {
@@ -3697,6 +3698,13 @@ TabWidget::TabWidget(WebView::IsPrivate is_private, QWidget* parent)
     m_bookmarks_bar->set_sidebar(*m_vertical_tab_bar_column);
     m_bookmarks_menu_button->setParent(m_vertical_tab_bar_column);
 
+    m_mini_player = new MiniPlayer(m_vertical_tab_bar_column);
+    m_mini_player->on_open_tab = [this](Tab& tab) { set_current_tab(&tab); };
+    m_mini_player->on_close = [this](Tab& tab) {
+        tab.set_has_background_media(false);
+        update_mini_player();
+    };
+
     m_vertical_tabs_toggle_button = new ChromeHeaderButton(m_vertical_tab_bar_column);
     m_vertical_tabs_toggle_button->setObjectName("LadybirdVerticalTabsToggleButton");
     // The toolbar button has its own visibility setting, separate from the View menu action.
@@ -3787,6 +3795,10 @@ TabWidget::TabWidget(WebView::IsPrivate is_private, QWidget* parent)
         if (auto* previous_tab = qobject_cast<Tab*>(m_stacked_widget->currentWidget()); previous_tab && m_stacked_widget->indexOf(previous_tab) != index)
             previous_tab->park_location_editing();
 
+        // personal: The mini player takes over what the tab being left is playing.
+        if (auto* previous_tab = qobject_cast<Tab*>(m_stacked_widget->currentWidget()); previous_tab && m_stacked_widget->indexOf(previous_tab) != index)
+            previous_tab->set_has_background_media(previous_tab->is_playing_media());
+
         // Showing a tab shows its waiting permission prompt, which is placed below the tab's location field, so the
         // field moves into the toolbar first.
         m_toolbar->bind(as_if<Tab>(m_stacked_widget->widget(index)));
@@ -3796,6 +3808,7 @@ TabWidget::TabWidget(WebView::IsPrivate is_private, QWidget* parent)
 
         m_bookmarks_bar->bind(as_if<Tab>(m_stacked_widget->widget(index)));
         emit current_tab_changed(index);
+        update_mini_player();
 
         // The all-tabs list closes as another tab is selected, such as a new tab opened in front of it. Tabs opened or
         // closed behind it only change its rows.
@@ -3817,6 +3830,7 @@ TabWidget::TabWidget(WebView::IsPrivate is_private, QWidget* parent)
         m_stacked_widget->removeWidget(widget);
         m_stacked_widget->insertWidget(to, widget);
         m_stacked_widget->setCurrentIndex(m_tab_bar->currentIndex());
+        update_mini_player();
     });
 
     if constexpr (!use_native_macos_window_controls()) {
@@ -3891,6 +3905,8 @@ void TabWidget::insert_tab(int index, Tab* widget, QString const& label)
         connect(widget, &Tab::loaded, this, [this, widget] { did_get_view_of(*widget); }, Qt::SingleShotConnection);
     }
 
+    connect(widget, &Tab::media_session_changed, this, &TabWidget::update_mini_player);
+    connect(widget, &Tab::audio_state_changed, this, &TabWidget::update_mini_player);
     m_stacked_widget->insertWidget(index, widget);
     m_tab_bar->insertTab(index, label);
     if (!m_tab_updates_deferred)
@@ -3913,6 +3929,8 @@ Tab* TabWidget::replace_tab(int index, Tab* widget)
 
     m_stacked_widget->removeWidget(old_widget);
     forget_view_of(*old_widget);
+    connect(widget, &Tab::media_session_changed, this, &TabWidget::update_mini_player);
+    connect(widget, &Tab::audio_state_changed, this, &TabWidget::update_mini_player);
     m_toolbar->release_location_edit(*old_widget);
 
     if (widget->is_loaded())
@@ -3923,6 +3941,7 @@ Tab* TabWidget::replace_tab(int index, Tab* widget)
     if (m_tab_bar->currentIndex() >= 0)
         m_stacked_widget->setCurrentIndex(m_tab_bar->currentIndex());
     m_tab_bar->did_replace_tab(*old_widget, *widget);
+    update_mini_player();
 
     m_tab_bar->update();
     m_tab_bar->update_loading_ring_animation();
@@ -3956,6 +3975,7 @@ Tab* TabWidget::take_tab(int index)
 
     update_tab_layout();
     update_tab_button_visibility();
+    update_mini_player();
     return as<Tab>(widget);
 }
 
@@ -3979,6 +3999,8 @@ void TabWidget::forget_view_of(Tab& tab)
     if (tab.is_loaded())
         tab.view().removeEventFilter(this);
     disconnect(&tab, &Tab::loaded, this, nullptr);
+    disconnect(&tab, &Tab::media_session_changed, this, nullptr);
+    disconnect(&tab, &Tab::audio_state_changed, this, nullptr);
 }
 
 void TabWidget::show_page_of(Tab* tab)
@@ -5395,6 +5417,7 @@ void TabWidget::set_tab_text(int index, QString const& text)
 {
     m_tab_bar->setTabText(index, text);
     update_all_tabs_entries_soon();
+    update_mini_player();
 }
 
 void TabWidget::set_tab_icon(int index, QIcon const& icon)
@@ -5402,6 +5425,21 @@ void TabWidget::set_tab_icon(int index, QIcon const& icon)
     if (m_tab_bar->tabIcon(index).cacheKey() != icon.cacheKey())
         m_tab_bar->setTabIcon(index, icon);
     update_all_tabs_entries_soon();
+    update_mini_player();
+}
+
+void TabWidget::update_mini_player()
+{
+    if (m_tab_bar->tab_layout() == TabLayout::Horizontal)
+        return;
+    Tab* playing_tab = nullptr;
+    for (int index = 0; index < m_stacked_widget->count() && !playing_tab; ++index) {
+        auto* tab = this->tab(index);
+        if (tab != m_stacked_widget->currentWidget() && tab->is_loaded() && tab->has_background_media())
+            playing_tab = tab;
+    }
+    m_mini_player->set_compact(m_tab_bar->tab_layout() == TabLayout::VerticalCollapsed);
+    m_mini_player->show_tab(playing_tab);
 }
 
 // The open all-tabs list shows the tabs as they are, so it is filled again as tabs open, close or change behind it.
@@ -5794,6 +5832,8 @@ void TabWidget::rebuild_layout_for_vertical_tabs()
     m_vertical_tab_bar_column_layout->addWidget(m_tab_bar);
     m_vertical_tab_bar_column_layout->addWidget(m_new_tab_button, 0, vertical_tabs_are_on_right() ? Qt::AlignRight : Qt::AlignLeft);
     m_vertical_tab_bar_column_layout->addStretch(1);
+    m_vertical_tab_bar_column_layout->addWidget(m_mini_player);
+    update_mini_player();
 
     // The toolbar's other buttons sit at the bottom of the sidebar that holds it.
     if (m_vertical_tabs_expanded && toolbar_is_in_sidebar() && !toggle_moves_toolbar()) {
@@ -6074,6 +6114,7 @@ void TabWidget::update_vertical_tabs_hover_layout()
     place_sidebar_toggle_in_corner();
     update_tab_button_visibility();
     update_tab_layout();
+    update_mini_player();
 }
 
 QRect TabWidget::vertical_tabs_chrome_rect() const
@@ -6221,6 +6262,8 @@ void TabWidget::update_tab_chrome_visibility()
 
 void TabWidget::recreate_icons()
 {
+    if (m_mini_player)
+        m_mini_player->recreate_icons();
     m_tab_bar->recreate_icons();
     update_vertical_tabs_toggle_icon();
     auto activity = ChromeStyle::window_activity(*this);
@@ -6701,6 +6744,11 @@ void TabBarButton::set_tab_emphasized(bool emphasized)
 
 bool TabBarButton::event(QEvent* event)
 {
+    if (event->type() == QEvent::Wheel && on_scroll) {
+        on_scroll(static_cast<QWheelEvent*>(event)->angleDelta().y() / static_cast<double>(QWheelEvent::DefaultDeltasPerStep));
+        event->accept();
+        return true;
+    }
     if (event->type() == QEvent::Enter)
         setFlat(false);
     if (event->type() == QEvent::Leave)

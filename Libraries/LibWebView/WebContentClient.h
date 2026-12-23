@@ -268,6 +268,8 @@ public:
     void revoke_audio_playback(Web::PageId);
     // Muting the page leaves its sound out whether or not it is authorized, and authorizes nothing.
     void set_audio_playback_mute_state(Web::PageId, Web::HTML::MuteState);
+    // personal: How loud the page plays, from 0 to 1.
+    void set_audio_playback_volume(Web::PageId, float volume);
     void forget_audio_playback(Web::PageId);
     void replay_compositor_view_state_after_reconnect(Badge<Application>);
     void notify_compositor_process_reconnected(Badge<Application>);
@@ -450,6 +452,7 @@ private:
     // Likewise, the AudioServer is told again of the groups it may play, and of those the user has muted.
     HashTable<Audio::PlaybackGroupId> m_authorized_audio_playback_groups;
     HashTable<Audio::PlaybackGroupId> m_muted_audio_playback_groups;
+    HashMap<Audio::PlaybackGroupId, float> m_audio_playback_group_volumes;
     AudioServerActivity m_audio_server_activity {
         [this](Audio::PlaybackGroupId group, Audio::Audibility audibility) { did_change_audio_playback_audibility(group, audibility); },
         [this] { update_audio_capture_indicators(); },

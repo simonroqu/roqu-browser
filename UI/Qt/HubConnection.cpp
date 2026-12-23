@@ -1523,6 +1523,12 @@ void HubConnection::view_request_select_dropdown(u64 view_id, u64 request_id, Gf
         view->on_request_select_dropdown(request_id, select_rect, item_font_size, move(items));
 }
 
+void HubConnection::view_media_session_changed(u64 view_id, Optional<Web::MediaSession::MediaSessionState> state)
+{
+    if (auto* view = RemoteView::find(view_id))
+        view->set_media_session(move(state));
+}
+
 void HubConnection::view_picture_in_picture_control_activated(u64 view_id, Compositing::PictureInPictureControl control)
 {
     if (auto* view = RemoteView::find(view_id); view && view->on_picture_in_picture_control_activated)

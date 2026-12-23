@@ -132,6 +132,10 @@ Tabs::Tab& Tabs::tab_for(u64 tab_id)
             for (auto group : *muted_groups)
                 mixer->set_group_mute_state(group, Audio::PlaybackGroupMuteState::Muted);
         }
+        if (auto volumes = m_playback_group_volumes.get(tab_id); volumes.has_value()) {
+            for (auto const& [group, volume] : *volumes)
+                mixer->set_group_volume(group, volume);
+        }
         mixer->on_group_audibility_changed = [this, tab_id](Audio::PlaybackGroupId group, Audio::Audibility audibility) {
             if (auto control_connection = m_control_connection.strong_ref())
                 control_connection->async_playback_group_audibility_changed(tab_id, group, audibility);
@@ -232,6 +236,19 @@ void Tabs::set_playback_group_mute_state(u64 tab_id, Audio::PlaybackGroupId grou
     }
     if (auto tab = m_tabs.get(tab_id); tab.has_value())
         tab->mixer->set_group_mute_state(group, mute_state);
+}
+
+void Tabs::set_playback_group_volume(u64 tab_id, Audio::PlaybackGroupId group, float volume)
+{
+    if (volume < 1) {
+        m_playback_group_volumes.ensure(tab_id).set(group, volume);
+    } else if (auto volumes = m_playback_group_volumes.get(tab_id); volumes.has_value()) {
+        volumes->remove(group);
+        if (volumes->is_empty())
+            m_playback_group_volumes.remove(tab_id);
+    }
+    if (auto tab = m_tabs.get(tab_id); tab.has_value())
+        tab->mixer->set_group_volume(group, volume);
 }
 
 void Tabs::request_capture_permission(u64 tab_id, ByteString const& device_id, Audio::PlaybackGroupId group, Function<void(bool)> on_decided)

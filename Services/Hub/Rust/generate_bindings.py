@@ -149,6 +149,8 @@ CUSTOM_VIEW_CALLS = {
     "click_extension_menu_item",
     "dump_gc_graph",
     "paste",
+    "set_page_volume",
+    "media_session_action",
 }
 
 

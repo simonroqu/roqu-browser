@@ -1785,6 +1785,8 @@ ErrorOr<void> WebContentClient::initialize_audio_server_controller()
     // A muted group is never heard: the mutes land before the authorizations.
     for (auto group : m_muted_audio_playback_groups)
         m_audio_server_client->async_mute_playback_group(m_audio_tab_id, group);
+    for (auto const& [group, volume] : m_audio_playback_group_volumes)
+        m_audio_server_client->async_set_playback_group_volume(m_audio_tab_id, group, volume);
     for (auto group : m_authorized_audio_playback_groups)
         TRY(tell_audio_server_of_playback_authorization(group));
     return {};
@@ -2022,10 +2024,24 @@ void WebContentClient::set_audio_playback_mute_state(Web::PageId page_id, Web::H
     }
 }
 
+void WebContentClient::set_audio_playback_volume(Web::PageId page_id, float volume)
+{
+    auto group = audio_playback_group(page_id);
+    if (m_audio_playback_group_volumes.get(group).value_or(1) == volume)
+        return;
+    if (volume < 1)
+        m_audio_playback_group_volumes.set(group, volume);
+    else
+        m_audio_playback_group_volumes.remove(group);
+    if (m_audio_server_client && m_audio_server_client->is_open())
+        m_audio_server_client->async_set_playback_group_volume(m_audio_tab_id, group, volume);
+}
+
 void WebContentClient::forget_audio_playback(Web::PageId page_id)
 {
     revoke_audio_playback(page_id);
     set_audio_playback_mute_state(page_id, Web::HTML::MuteState::Unmuted);
+    set_audio_playback_volume(page_id, 1);
 }
 
 ErrorOr<void> WebContentClient::tell_audio_server_of_playback_authorization(Audio::PlaybackGroupId group)

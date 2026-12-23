@@ -4233,6 +4233,14 @@ void ViewImplementation::set_page_mute_state(Web::HTML::MuteState mute_state)
     ExtensionTabs::view_did_change(*this);
 }
 
+void ViewImplementation::set_page_volume(float volume)
+{
+    m_page_volume = volume >= 0 ? min(volume, 1.0f) : 0;
+    traversable().for_each_hosting_page([&](WebContentPage& page) {
+        page.client().set_audio_playback_volume(page.id(), m_page_volume);
+    });
+}
+
 void ViewImplementation::update_audibility()
 {
     auto audible = false;
@@ -4937,6 +4945,7 @@ void ViewImplementation::prepare_page_for_navigable(WebContentPage& page)
         page.async_attach_debugger();
     // The page's sound plays while it hosts the tab's documents, unless the tab is muted.
     page.client().set_audio_playback_mute_state(page.id(), m_mute_state);
+    page.client().set_audio_playback_volume(page.id(), m_page_volume);
     page.client().authorize_audio_playback(page.id());
     if (Application::browser_options().webdriver_browser_endpoint.has_value())
         Application::the().push_webdriver_session_config(page);
@@ -5531,6 +5540,7 @@ struct DiscardedTabState {
     // NB: sessionStorage lasts as long as the tab, so a page must find it again when the tab is loaded again.
     NonnullOwnPtr<StorageJar> session_storage;
     Web::HTML::MuteState mute_state { Web::HTML::MuteState::Unmuted };
+    float volume { 1 };
 };
 
 }
@@ -5570,7 +5580,7 @@ Optional<u64> ViewImplementation::keep_state_for_discarding()
 
     auto session_storage = StorageJar::create();
     session_storage->clone_from(traversable().session_storage());
-    discarded_tab_states().set(discarded_tab_state_id, { .session_storage = move(session_storage), .mute_state = m_mute_state });
+    discarded_tab_states().set(discarded_tab_state_id, { .session_storage = move(session_storage), .mute_state = m_mute_state, .volume = m_page_volume });
     m_discarded_tab_state_id = discarded_tab_state_id;
     return discarded_tab_state_id;
 }
@@ -5591,6 +5601,7 @@ void ViewImplementation::restore_state_of_discarded_tab(u64 discarded_tab_state_
         return;
     traversable().session_storage().clone_from(*state->session_storage);
     set_page_mute_state(state->mute_state);
+    set_page_volume(state->volume);
 }
 
 void ViewImplementation::forget_state_of_discarded_tab(u64 discarded_tab_state_id)

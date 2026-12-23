@@ -52,6 +52,13 @@ ConnectionFromUI::ConnectionFromUI(FFI::Service const& service)
         .on_close = [this](u64 id) { send<Messages::HubClient::WebUiClosed>(id); },
     });
     (void)WebView::TabPerformanceMonitor::the();
+    Application::the().media_session_coordinator().on_view_state_change = [this](u64 view_id, auto const& state) {
+        auto state_for_ui = state;
+        // NB: The browser's own player shows the tab's favicon rather than the artwork.
+        if (state_for_ui.has_value())
+            state_for_ui->artwork = nullptr;
+        send<Messages::HubClient::ViewMediaSessionChanged>(view_id, state_for_ui);
+    };
 
     auto& browser_process = Application::the().browser_process();
     browser_process.on_new_tab = [this](auto const& urls) { send<Messages::HubClient::AppOpenNewTab>(urls); };
@@ -61,6 +68,7 @@ ConnectionFromUI::ConnectionFromUI(FFI::Service const& service)
 ConnectionFromUI::~ConnectionFromUI()
 {
     WebView::ApplicationWebUI::set_callbacks({});
+    Application::the().media_session_coordinator().on_view_state_change = nullptr;
     Application::settings().on_persist = nullptr;
     Application::settings().on_private_host_settings_forgotten = nullptr;
     auto& browser_process = Application::the().browser_process();

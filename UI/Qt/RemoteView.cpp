@@ -830,6 +830,13 @@ void RemoteView::set_state(Hub::ViewState state)
         on_state_change(previous_state);
 }
 
+void RemoteView::set_media_session(Optional<Web::MediaSession::MediaSessionState> state)
+{
+    auto previous_state = exchange(m_media_session, move(state));
+    if (on_media_session_change)
+        on_media_session_change(previous_state);
+}
+
 void RemoteView::did_make_link_to_highlight(Optional<URL::URL> url)
 {
     m_link_to_highlight = move(url);

@@ -183,6 +183,16 @@ void PlaybackStreamMixer::set_group_mute_state(PlaybackGroupId group, PlaybackGr
     }
 }
 
+void PlaybackStreamMixer::set_group_volume(PlaybackGroupId group, float volume)
+{
+    MutexLocker locker(m_state->m_mutex);
+    // NB: This also takes NaN as full volume.
+    if (volume < 1)
+        m_state->m_group_volumes.set(group, max(volume, 0.0f));
+    else
+        m_state->m_group_volumes.remove(group);
+}
+
 void PlaybackStreamMixer::group_became_audible(PlaybackGroupId group)
 {
     {
@@ -535,8 +545,9 @@ ReadonlySpan<float> PlaybackStreamMixer::MixState::mix_into(Span<float> output_b
                 group_mix.peak = max(group_mix.peak, fabsf(sample));
             if (m_muted_groups.contains(group))
                 continue;
+            auto volume = m_group_volumes.get(group).value_or(1);
             for (size_t i = 0; i < buffer.size(); ++i)
-                buffer[i] += samples[i];
+                buffer[i] += samples[i] * volume;
             if (group_mix.peak >= AUDIBLE_PEAK)
                 an_unmuted_group_is_audible = true;
         }

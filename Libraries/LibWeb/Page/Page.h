@@ -614,6 +614,7 @@ public:
     void toggle_media_statistics_state();
     void toggle_media_fullscreen_state();
     void toggle_media_picture_in_picture_state();
+    void toggle_picture_in_picture(HTML::HTMLVideoElement&);
     void toggle_media_controls_state();
     void set_media_playback_rate(double);
     void set_picture_in_picture_window_controls_in_use(bool);

@@ -883,6 +883,19 @@ void hub_view_paste(View* view, Arguments::ViewPaste& arguments)
     view->paste_from_clipboard(paste_mode);
 }
 
+void hub_view_set_page_volume(View* view, float volume)
+{
+    view->set_page_volume(volume);
+    // Turning a muted tab up or down is asking to hear it.
+    view->set_page_mute_state(Web::HTML::MuteState::Unmuted);
+}
+
+void hub_view_media_session_action(View* view, Arguments::ViewMediaSessionAction& arguments)
+{
+    auto& [action, seek_time] = arguments;
+    Application::the().media_session_coordinator().handle_action_for_view(view->view_id(), action, {}, seek_time);
+}
+
 void hub_view_dump_gc_graph(View* view)
 {
     auto gc_graph_path = view->dump_gc_graph();

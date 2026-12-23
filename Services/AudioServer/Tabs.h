@@ -48,6 +48,8 @@ public:
     // clients, present and future, since a client can reconnect while the Browser's word stands.
     void set_playback_group_authorization(u64 tab_id, Audio::PlaybackGroupId, Audio::PlaybackGroupAuthorization);
     void set_playback_group_mute_state(u64 tab_id, Audio::PlaybackGroupId, Audio::PlaybackGroupMuteState);
+    // personal: The volume the user gave the tab's streams of the group, which holds like the above.
+    void set_playback_group_volume(u64 tab_id, Audio::PlaybackGroupId, float volume);
 
 private:
     struct Tab {
@@ -64,6 +66,8 @@ private:
     HashTable<u64> m_tabs_with_capture_permission;
     HashMap<u64, HashTable<Audio::PlaybackGroupId>> m_authorized_playback_groups;
     HashMap<u64, HashTable<Audio::PlaybackGroupId>> m_muted_playback_groups;
+    // Only the groups that are not at full volume.
+    HashMap<u64, HashMap<Audio::PlaybackGroupId, float>> m_playback_group_volumes;
     RefPtr<Audio::CaptureDevices> m_capture_devices;
     int m_next_client_id { 1 };
     Audio::AudioOutput m_audio_output { Audio::AudioOutput::Platform };

@@ -23,22 +23,36 @@ void MediaSessionCoordinator::update(MediaSessionSource source, Optional<Web::Me
         entry.state = state.release_value();
         entry.fallback_title = move(fallback_title);
         publish();
+        report_view_state(source.view_id);
         return;
     }
     m_sources.append({ source, state.release_value(), move(fallback_title), ++m_activation_sequence });
     publish();
+    report_view_state(source.view_id);
 }
 
 void MediaSessionCoordinator::remove(MediaSessionSource source)
 {
-    m_sources.remove_all_matching([&](auto const& entry) { return entry.source == source; });
+    if (!m_sources.remove_all_matching([&](auto const& entry) { return entry.source == source; }))
+        return;
     publish();
+    report_view_state(source.view_id);
 }
 
 void MediaSessionCoordinator::remove_view(u64 view_id)
 {
-    m_sources.remove_all_matching([&](auto const& entry) { return entry.source.view_id == view_id; });
+    if (!m_sources.remove_all_matching([&](auto const& entry) { return entry.source.view_id == view_id; }))
+        return;
     publish();
+    report_view_state(view_id);
+}
+
+void MediaSessionCoordinator::report_view_state(u64 view_id)
+{
+    if (!on_view_state_change)
+        return;
+    auto const* selected = select_source(view_id);
+    on_view_state_change(view_id, selected ? selected->state : Optional<Web::MediaSession::MediaSessionState> {});
 }
 
 void MediaSessionCoordinator::set_fallback_title(u64 view_id, String const& title)

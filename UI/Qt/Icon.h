@@ -65,6 +65,11 @@ enum class ChromeIcon {
     Image,
     Warning,
     Pause,
+    // personal: For the mini player.
+    Play,
+    PreviousTrack,
+    NextTrack,
+    PictureInPicture,
     Feedback,
     Extensions,
     ExternalLink,

@@ -659,6 +659,8 @@ impl Handler for Rc<Service> {
         view_date_picker_closed => ViewDatePickerClosed,
         view_select_dropdown_closed => ViewSelectDropdownClosed,
         view_toggle_page_mute_state => ViewTogglePageMuteState,
+        view_set_page_volume => ViewSetPageVolume,
+        view_media_session_action => ViewMediaSessionAction,
         view_take_and_save_screenshot => ViewTakeAndSaveScreenshot,
         view_request_close => ViewRequestClose,
         view_exit_fullscreen => ViewExitFullscreen,

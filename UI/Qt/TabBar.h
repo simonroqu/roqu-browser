@@ -65,6 +65,7 @@ class AllTabsPopover;
 class ChromeHeaderButton;
 class LadybirdButton;
 
+class MiniPlayer;
 class TabBarButton;
 class TabCaptureIndicator;
 class ExtensionSidePanel;
@@ -85,6 +86,9 @@ enum class TabLayout : u8 {
     VerticalCollapsed,
     VerticalExpanded,
 };
+
+// personal: The mini player's card looks like the selected tab in the sidebar.
+void paint_selected_vertical_tab(QPainter&, QPalette const&, QRectF const& shape_rect, qreal radius);
 
 class TabBar final : public QTabBar {
     Q_OBJECT
@@ -417,6 +421,8 @@ public:
     void update_tab_layout();
     void place_horizontal_new_tab_button();
     int horizontal_tab_strip_drag_space() const;
+    // personal: Shows the first tab of the sidebar that plays in the background in the mini player.
+    void update_mini_player();
     void update_toolbar_button_visibility();
     void show_all_tabs();
     void update_all_tabs_entries();
@@ -536,6 +542,7 @@ private:
     void did_get_view_of(Tab&);
     void forget_view_of(Tab&);
     QToolButton* m_new_tab_button { nullptr };
+    MiniPlayer* m_mini_player { nullptr };
     QToolButton* m_all_tabs_button { nullptr };
     // personal: Turns focus mode on and off. It follows the all-tabs button wherever that goes.
     QToolButton* m_focus_mode_button { nullptr };
@@ -660,6 +667,8 @@ public:
     void set_revealed(bool, Reveal = Reveal::Fade);
     // A close button is dimmed, but on the hovered and the selected tabs.
     void set_tab_emphasized(bool);
+    // personal: The mouse wheel turned over the button, by this many steps.
+    Function<void(double steps)> on_scroll;
 
 protected:
     virtual bool event(QEvent* event) override;

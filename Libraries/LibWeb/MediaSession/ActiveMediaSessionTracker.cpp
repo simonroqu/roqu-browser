@@ -20,7 +20,9 @@
 #include <LibWeb/Fetch/Infrastructure/FetchAlgorithms.h>
 #include <LibWeb/Fetch/Infrastructure/FetchController.h>
 #include <LibWeb/Fetch/Infrastructure/HTTP/ResponseView.h>
+#include <LibWeb/HTML/AttributeNames.h>
 #include <LibWeb/HTML/HTMLMediaElement.h>
+#include <LibWeb/HTML/HTMLVideoElement.h>
 #include <LibWeb/HTML/Scripting/TemporaryExecutionContext.h>
 #include <LibWeb/HTML/Window.h>
 #include <LibWeb/MediaCapture/MediaStream.h>
@@ -36,6 +38,13 @@
 #include <math.h>
 
 namespace Web::MediaSession {
+
+// personal: The browser's own player offers Picture-in-Picture for a video that shows a picture.
+static bool can_enter_picture_in_picture(HTML::HTMLMediaElement const& element)
+{
+    auto const* video = as_if<HTML::HTMLVideoElement>(element);
+    return video && video->video_width() > 0 && !video->has_attribute(HTML::AttributeNames::disablepictureinpicture);
+}
 
 ActiveMediaSessionTracker::ActiveMediaSessionTracker(Page& page)
     : m_page(page)
@@ -238,6 +247,7 @@ void ActiveMediaSessionTracker::run_default_action(Bindings::MediaSessionAction 
     case Bindings::MediaSessionAction::Stop:
     case Bindings::MediaSessionAction::Seekbackward:
     case Bindings::MediaSessionAction::Seekforward:
+    case Bindings::MediaSessionAction::Enterpictureinpicture:
         break;
     case Bindings::MediaSessionAction::Seekto:
         if (!seek_time.has_value())
@@ -267,6 +277,15 @@ void ActiveMediaSessionTracker::run_default_action(Bindings::MediaSessionAction 
             latest_activation = entry.activation_order;
             most_recent_element = entry.element_id;
         }
+    }
+
+    if (action == Bindings::MediaSessionAction::Enterpictureinpicture) {
+        if (!most_recent_element.has_value())
+            return;
+        auto* video = as_if<HTML::HTMLVideoElement>(DOM::Node::from_unique_id(*most_recent_element));
+        if (video && can_enter_picture_in_picture(*video))
+            m_page->toggle_picture_in_picture(*video);
+        return;
     }
 
     if (action == Bindings::MediaSessionAction::Play) {
@@ -633,10 +652,12 @@ Optional<MediaSessionState> ActiveMediaSessionTracker::compute_state()
             ++controlled_element_count;
     }
     bool has_finite_duration = false;
+    bool has_video = false;
     for (auto const& entry : m_controlled_elements) {
         if (entry.document_id != *m_active_document)
             continue;
         auto& element = as<HTML::HTMLMediaElement>(*DOM::Node::from_unique_id(entry.element_id));
+        has_video |= can_enter_picture_in_picture(element);
         if (!isfinite(element.duration()))
             continue;
         has_finite_duration = true;
@@ -668,6 +689,8 @@ Optional<MediaSessionState> ActiveMediaSessionTracker::compute_state()
         add_default_action(Bindings::MediaSessionAction::Seekbackward);
         add_default_action(Bindings::MediaSessionAction::Seekforward);
     }
+    if (has_video)
+        add_default_action(Bindings::MediaSessionAction::Enterpictureinpicture);
     quick_sort(state.supported_actions);
     return state;
 }
