@@ -214,9 +214,10 @@ target_link_libraries(${LADYBIRD_TARGET} ${LADYBIRD_LIBS})
 target_link_libraries(${LADYBIRD_TARGET} OpenSSL::Crypto OpenSSL::SSL)
 
 if (WIN32)
-    set(windows_application_name "Ladybird")
-    set(windows_application_description "A truly independent web browser")
-    set(windows_prog_id "LadybirdHTML")
+    # NB: The name goes into a link to the Settings app, so it has no space.
+    set(windows_application_name "RoquBrowser")
+    set(windows_application_description "A browser on Ladybird's engine")
+    set(windows_prog_id "RoquBrowserHTML")
     set_property(GLOBAL PROPERTY LADYBIRD_WINDOWS_APPLICATION_NAME "${windows_application_name}")
     set_property(GLOBAL PROPERTY LADYBIRD_WINDOWS_APPLICATION_DESCRIPTION "${windows_application_description}")
     set_property(GLOBAL PROPERTY LADYBIRD_WINDOWS_PROG_ID "${windows_prog_id}")
