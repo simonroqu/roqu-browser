@@ -6441,6 +6441,11 @@ bool TabWidget::focus_mode_chrome_is_in_use() const
         if (auto* current = tab(index); current && current->is_loaded() && current->location_edit().hasFocus())
             return true;
     }
+    // NB: Out of the window, the pointer is only guessed to be at the edge it left through, and it may as well have gone
+    //     on to another screen, so there the edge reveals the chrome but does not hold it, and neither does the chrome
+    //     that the pointer was last seen over.
+    if (!window()->underMouse())
+        return false;
     auto cursor = m_focus_pointer_position.value_or(QCursor::pos());
     for (QWidget* widget : { m_tab_bar_row, static_cast<QWidget*>(m_toolbar), m_vertical_tab_bar_column }) {
         if (widget->isVisible() && QRect { widget->mapToGlobal(QPoint {}), widget->size() }.contains(cursor))
