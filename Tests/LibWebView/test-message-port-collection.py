@@ -57,7 +57,7 @@ def thread_count(pid):
         return len(output.splitlines()) - 1
     # The thread pool starts all of its threads for its first job, which has nothing to do with transports and can
     # come at any time.
-    return sum(1 for name in thread_names(pid) if not name.startswith("Pool/"))
+    return sum(1 for name in thread_names(pid) if not name.startswith(("Pool/", "JS compile")))
 
 
 def web_content_pids(root_pid):

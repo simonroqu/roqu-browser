@@ -818,6 +818,9 @@ impl SharedFunctionInstanceData {
         };
 
         shared_data.set_metadata(&precompiled.metadata);
+        if started.is_none() && !builtin_abstract_operations_enabled {
+            crate::compile_ahead::compile_functions_of(&precompiled.executable);
+        }
 
         let Some(started) = started else {
             return Ok(Executable::create_with_source_code(

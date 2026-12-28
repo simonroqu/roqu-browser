@@ -67,16 +67,16 @@ impl EmbedderCompiledProgram {
 impl EmbedderProgram {
     /// Parses `source` as a classic script or a module, with its lines counted from `line_number_offset`, except that
     /// a module's lines start at 1 or later, and compiles it if it has no syntax errors. The bytecode covers the top
-    /// level and the functions it invokes right away; every other function compiles on its first call. Any thread may
-    /// call this.
+    /// level and the functions it invokes right away; every other function compiles in the background, or on its first
+    /// call if that comes earlier. Any thread may call this.
     pub fn parse_and_compile(source: &ak::Utf16String, program_type: ProgramType, line_number_offset: usize) -> Self {
         let parsed = parse(source, program_type, line_number_offset);
         if parsed.has_errors() {
             return Self(Program::Parsed(parsed));
         }
-        Self(Program::Compiled(EmbedderCompiledProgram(
-            compile_parsed_program_off_thread(parsed),
-        )))
+        let compiled = compile_parsed_program_off_thread(parsed);
+        compiled.compile_functions_ahead();
+        Self(Program::Compiled(EmbedderCompiledProgram(compiled)))
     }
 
     pub fn from_compiled(compiled: EmbedderCompiledProgram) -> Self {

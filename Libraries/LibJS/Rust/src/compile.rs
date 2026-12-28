@@ -46,6 +46,7 @@ use ak::Utf16String;
 use libjs_parser::base::OutOfStack;
 use std::sync::Arc;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 // Compile-time assertion: what parse and compile produce travels from a worker thread to the main thread.
 const _: fn() = || {
@@ -281,6 +282,11 @@ pub fn compile_parsed_program_off_thread(parsed: ParsedProgram) -> CompiledProgr
 }
 
 impl CompiledProgram {
+    /// Compiles the functions at the top level of this program in the background, before anything calls them.
+    pub fn compile_functions_ahead(&self) {
+        crate::compile_ahead::compile_functions_of(&self.executable);
+    }
+
     /// Whether the code that functions of this program compile to stays with the program from now on, so that the
     /// next record of it finds them compiled. It is memory that nothing but such a record has a use for.
     pub fn set_retains_compiled_functions(&self, retains_compiled_functions: bool) {
@@ -927,12 +933,16 @@ pub struct FunctionPayload {
     /// The function's code, if it compiled ahead of its first call, or if it compiled and its script retains compiled
     /// functions. Dropped when the code of a function compiled from this payload is flushed (see `bytecode::flushing`).
     pub compiled: Mutex<Option<Box<bytecode::executable_data::PrecompiledFunction>>>,
+    /// Whether something has asked for the function's code, which leaves nothing to compile ahead. Only changes with
+    /// `compiled` locked.
+    pub asked_for: AtomicBool,
 }
 
 impl FunctionPayload {
     /// The code kept for the function, if there is some, which only stays if its script retains compiled functions.
     fn kept_code(&self) -> Option<bytecode::executable_data::PrecompiledFunction> {
         let mut compiled = self.compiled.lock().expect("nothing panics with the retained code");
+        self.asked_for.store(true, Ordering::Relaxed);
         if self.script.retains_compiled_functions() {
             return compiled.as_ref().map(|compiled| compiled.shared_copy());
         }
@@ -949,6 +959,41 @@ impl FunctionPayload {
             self.script.add_retained_code_size(code.memory_size());
             *compiled = Some(Box::new(code));
         }
+    }
+
+    /// Compiles the function on a background thread and keeps its code, unless something has asked for it already.
+    /// Returns whether it kept code.
+    pub(crate) fn compile_ahead(&self, stack_limit: usize) -> bool {
+        if self.asked_for.load(Ordering::Relaxed) {
+            return false;
+        }
+        let compiled = with_work_zone(|zone| {
+            bytecode::codegen::compile_function(zone, self, false, stack_limit.saturating_add(STACK_FOR_SMALL_WALKS))
+        });
+        let Ok(code) = compiled else {
+            return false;
+        };
+        let mut compiled = self.compiled.lock().expect("nothing panics with the retained code");
+        // NB: The main thread did not wait for this if it needed the function in the meantime.
+        if compiled.is_some() || self.asked_for.load(Ordering::Relaxed) {
+            return false;
+        }
+        self.script.add_retained_code_size(code.memory_size());
+        *compiled = Some(Box::new(code));
+        true
+    }
+
+    /// Drops the code that compile_ahead() kept, if nothing has asked for it since.
+    pub(crate) fn drop_unused_code_compiled_ahead(&self) {
+        let mut compiled = self.compiled.lock().expect("nothing panics with the retained code");
+        if self.asked_for.load(Ordering::Relaxed) {
+            return;
+        }
+        let Some(code) = compiled.take() else {
+            return;
+        };
+        drop(compiled);
+        self.script.remove_retained_code_size(code.memory_size());
     }
 
     /// Drops the code kept for the function, whose executable that runs `flushed` is flushed, unless another
@@ -1006,6 +1051,7 @@ impl SharedFunctionDescription {
                 enclosing_code: enclosing_code.clone(),
                 instance_elements,
                 compiled: Mutex::new(None),
+                asked_for: AtomicBool::new(false),
             }),
         }
     }
@@ -1480,6 +1526,40 @@ mod tests {
         assert!(!Arc::ptr_eq(&first.executable, &second.executable));
         assert!(!has_kept_code(&payload));
         assert_eq!(program.memory_size(), size);
+    }
+
+    #[test]
+    fn code_compiled_ahead_is_there_for_the_first_call() {
+        let program = compile(SOURCE);
+        let size = program.memory_size();
+        let payload = first_payload(&program);
+        let stack_limit = stack_limit_for_budget(1 << 23);
+        assert!(payload.compile_ahead(stack_limit));
+        assert!(!payload.compile_ahead(stack_limit));
+        assert!(has_kept_code(&payload));
+        assert!(program.memory_size() > size);
+
+        compile_with_enough_stack(&payload, false);
+        assert!(!has_kept_code(&payload));
+        assert_eq!(program.memory_size(), size);
+        assert!(!payload.compile_ahead(stack_limit));
+    }
+
+    #[test]
+    fn code_compiled_ahead_goes_unless_something_asked_for_it() {
+        let program = compile(SOURCE);
+        program.set_retains_compiled_functions(true);
+        let size = program.memory_size();
+        let payload = first_payload(&program);
+        assert!(payload.compile_ahead(stack_limit_for_budget(1 << 23)));
+        payload.drop_unused_code_compiled_ahead();
+        assert!(!has_kept_code(&payload));
+        assert_eq!(program.memory_size(), size);
+
+        assert!(payload.compile_ahead(stack_limit_for_budget(1 << 23)));
+        compile_with_enough_stack(&payload, false);
+        payload.drop_unused_code_compiled_ahead();
+        assert!(has_kept_code(&payload));
     }
 
     #[test]

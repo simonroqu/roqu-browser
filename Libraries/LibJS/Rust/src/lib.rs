@@ -92,6 +92,7 @@ pub mod breakpoint_positions;
 pub mod build_configuration;
 pub mod bytecode;
 pub mod compile;
+pub mod compile_ahead;
 #[cfg(not(test))]
 pub mod console;
 #[cfg(not(test))]
