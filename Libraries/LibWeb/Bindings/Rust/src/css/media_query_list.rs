@@ -19,7 +19,7 @@ use libweb_rust::{NativeMediaList, NativeMediaQueries};
 use crate::bindings::WebIdlResult;
 use crate::bindings::callback::CallbackInterface;
 use crate::bindings::cpp_cell::CppCell;
-use crate::bindings::event_target::{CppEventTarget, GetTheParent};
+use crate::bindings::event_target::{CppEventTarget, EventListenerListChanged, GetTheParent};
 use crate::bindings::interface::{Ref, Wrappable, allocate};
 use crate::bindings::world::BrandedCallContext;
 use crate::css::media_query_list_event::{MediaQueryListEvent, MediaQueryListEventInit};
@@ -57,6 +57,9 @@ pub(crate) struct MediaQueryList {
     // NB: Whether the media query list matched as of its last evaluation.
     matches: Cell<bool>,
     has_changed_state: Cell<bool>,
+    /// personal: Whether the document left the list out when it last evaluated its lists, as nothing listened to it, so
+    ///           that `matches` may be out of date.
+    was_left_out: Cell<bool>,
 }
 
 impl Wrappable for MediaQueryList {
@@ -75,6 +78,16 @@ impl GetTheParent for MediaQueryList {
     }
 }
 
+impl EventListenerListChanged for MediaQueryList {
+    fn event_listener_list_changed(this: Ref<Self>) {
+        // personal: Changes count from here on for a new listener. Evaluating also notes the viewport sizes that the
+        //           list changes at, for the document to evaluate its lists again there.
+        if this.was_left_out.get() && this.has_change_listener() {
+            this.evaluate();
+        }
+    }
+}
+
 impl MediaQueryList {
     pub(crate) fn create(vm: &Vm, realm: Gc<Realm>, document: CppCell, media: NativeMediaQueries) -> Ref<Self> {
         let object = allocate(vm, |_| MediaQueryList {
@@ -84,8 +97,10 @@ impl MediaQueryList {
             media,
             matches: Cell::new(false),
             has_changed_state: Cell::new(false),
+            was_left_out: Cell::new(false),
         });
         object.event_target.set_owner(object);
+        object.event_target.set_event_listener_list_changed_steps::<Self>();
         object.evaluate();
         object
     }
@@ -96,10 +111,16 @@ impl MediaQueryList {
             web_css_media_query_list_evaluate(self.document.as_ptr(), core::ptr::from_ref(&self.media).cast(), true)
         };
         self.matches.set(matches);
+        self.was_left_out.set(false);
         matches
     }
 
     fn current_matches(&self) -> bool {
+        // personal: Nothing listened when the list was left out, so whatever changed since is no change to report.
+        if self.was_left_out.get() {
+            self.evaluate();
+        }
+
         let did_match = self.matches.get();
 
         // NB: If our document is inside a frame, we need to update layout since that may cause our frame (and thus
@@ -123,6 +144,15 @@ impl MediaQueryList {
 
     // https://drafts.csswg.org/cssom-view/#evaluate-media-queries-and-report-changes
     pub(crate) fn evaluate_and_report_change(&self, vm: &Vm) {
+        // personal: The event is all that these steps can show, and matches evaluates a list that was left out itself.
+        //           Pages keep thousands of lists from matchMedia() alive until the GC runs, which made every change of
+        //           the media environment evaluate all of them.
+        if !self.has_change_listener() {
+            self.has_changed_state.set(false);
+            self.was_left_out.set(true);
+            return;
+        }
+
         let did_match = self.current_matches();
         let now_matches = self.evaluate();
         let did_change_internally = self.has_changed_state.replace(false);

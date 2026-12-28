@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<script src="../include.js"></script>
+<iframe id="frame" style="width: 500px; height: 100px"></iframe>
+<script>
+    asyncTest(async done => {
+        const nextFrame = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const resize = async width => {
+            frame.style.width = `${width}px`;
+            await nextFrame();
+        };
+        await nextFrame();
+
+        // A list that got its listener only after the document had left it out hears of changes from then on.
+        const list = frame.contentWindow.matchMedia("(min-width: 400px)");
+        println(`at 500px: ${list.matches}`);
+        const other = frame.contentWindow.matchMedia("(min-width: 350px)");
+        other.onchange = () => {};
+        await resize(300);
+
+        list.addEventListener("change", event => println(`change: ${event.matches}`));
+        await nextFrame();
+        println("listening at 300px");
+        await resize(390);
+        println("at 390px");
+        await resize(450);
+        await resize(300);
+        println(`at 300px: ${list.matches}`);
+        done();
+    });
+</script>

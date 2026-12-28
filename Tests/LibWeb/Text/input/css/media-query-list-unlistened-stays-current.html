@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<script src="../include.js"></script>
+<script>
+    asyncTest(async done => {
+        const nextFrame = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        internals.setPreferredColorScheme("light");
+        await nextFrame();
+
+        // Lists nobody listens to are not evaluated with the others, but their matches attribute stays current.
+        const unlistened = matchMedia("(prefers-color-scheme: dark)");
+        println(`unlistened before: ${unlistened.matches}`);
+
+        const listened = matchMedia("(prefers-color-scheme: dark)");
+        const events = [];
+        listened.addEventListener("change", event => events.push(`addEventListener matches=${event.matches}`));
+        const withHandler = matchMedia("(prefers-color-scheme: dark)");
+        withHandler.onchange = event => events.push(`onchange matches=${event.matches}`);
+
+        // Many lists without listeners, as pages that call matchMedia() every frame leave behind.
+        for (let i = 0; i < 1000; ++i)
+            matchMedia(`(max-width: ${i}px)`);
+
+        internals.setPreferredColorScheme("dark");
+        await nextFrame();
+        println(`unlistened after: ${unlistened.matches}`);
+        println(`listened after: ${listened.matches}`);
+        println(`events: [${events.join(", ")}]`);
+
+        internals.setPreferredColorScheme("light");
+        await nextFrame();
+        println(`unlistened back: ${unlistened.matches}`);
+        println(`events: [${events.join(", ")}]`);
+
+        internals.setPreferredColorScheme("auto");
+        done();
+    });
+</script>

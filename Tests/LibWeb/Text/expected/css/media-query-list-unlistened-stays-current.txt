@@ -1,0 +1,6 @@
+unlistened before: false
+unlistened after: true
+listened after: true
+events: [addEventListener matches=true, onchange matches=true]
+unlistened back: false
+events: [addEventListener matches=true, onchange matches=true, addEventListener matches=false, onchange matches=false]
